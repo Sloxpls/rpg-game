@@ -1,0 +1,13 @@
+[package]
+name = "game_app"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+bevy.workspace = true
+game_core.workspace = true
+game_world.workspace = true
+game_rendering.workspace = true
+game_physics.workspace = true
+serde.workspace = true

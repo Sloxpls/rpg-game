@@ -1,0 +1,10 @@
+[package]
+name = "game_physics"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+bevy.workspace = true
+game_core.workspace = true
+avian3d.workspace = true

@@ -1,0 +1,9 @@
+[package]
+name = "game_rendering"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+bevy.workspace = true
+game_core.workspace = true
