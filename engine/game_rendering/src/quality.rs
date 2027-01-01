@@ -190,6 +190,7 @@ mod tests {
         for render_percent in [100, 75, 50] {
             let mut app = App::new();
             app.init_resource::<Assets<Image>>()
+                .init_resource::<crate::Environment>()
                 .insert_resource(Quality {
                     render_percent,
                     shadow_size: 0,
@@ -249,6 +250,7 @@ mod tests {
     fn offscreen_app_does_not_create_desktop_canvas() {
         let mut app = App::new();
         app.init_resource::<Assets<Image>>()
+            .init_resource::<crate::Environment>()
             .insert_resource(Quality {
                 render_percent: 75,
                 ..default()
@@ -277,6 +279,7 @@ mod tests {
     fn only_scene_camera_receives_post_processing_and_no_device_skips_ssao() {
         let mut app = App::new();
         app.init_resource::<Assets<Image>>()
+            .init_resource::<crate::Environment>()
             .insert_resource(Quality {
                 render_percent: 75,
                 msaa: Msaa::Off,
@@ -321,6 +324,7 @@ mod tests {
         for enabled in [false, true] {
             let mut app = App::new();
             app.init_resource::<Assets<Image>>()
+                .init_resource::<crate::Environment>()
                 .insert_resource(Quality {
                     render_percent: 75,
                     depth_of_field: enabled.then_some(DepthOfField {

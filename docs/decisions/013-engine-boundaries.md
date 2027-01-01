@@ -41,6 +41,8 @@ The RPG courtyard and snowmobile course each own their startup, scene, camera se
 
 Both packages keep their small amounts of startup and scene code local. The shared engine API is the gameplay boundary. Common private-session transport and lobby features live outside the engine. See [decision 014](014-dev-portal-sessions.md). The checker reads the package paths from Cargo metadata and CI runs the same headless selections that the checker verifies.
 
+M1.05 moved the sky, fog, sun and startup camera pose into an `Environment` resource. Each app inserts its own values and the renderer reads them once at startup. The prototypes repeat the current default values so that a later engine change cannot alter their look. Changing the environment during play stays out of scope until a game needs it.
+
 ## Costs and alternatives
 
 - The first move leaves some sandbox concepts in infrastructure packages. Record those explicitly and keep M1 open until independent consumers work. Directory names alone cannot prove reuse.

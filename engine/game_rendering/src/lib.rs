@@ -1,9 +1,11 @@
+mod environment;
 #[cfg(feature = "gpu-timing")]
 pub mod gpu_time;
 mod grass;
 mod material;
 mod quality;
 mod shader_preview;
+pub use environment::Environment;
 pub use quality::Quality;
 pub use shader_preview::{SHADER_PREVIEW_PATH, ShaderPreviewPlugin};
 
@@ -11,8 +13,6 @@ use bevy::prelude::*;
 use game_core::{MainCamera, VerticalFov};
 pub use grass::GrassPlugin;
 use std::path::PathBuf;
-
-const SKY: Color = Color::srgb(0.55, 0.79, 0.96);
 
 pub struct PresentationPlugin {
     asset_root: PathBuf,
@@ -35,7 +35,7 @@ impl PresentationPlugin {
 impl Plugin for PresentationPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Quality>()
-            .insert_resource(ClearColor(SKY))
+            .init_resource::<Environment>()
             .insert_resource(material::Palette::new(self.asset_root.clone()))
             .add_systems(Startup, (setup, quality::scale_output).chain())
             .add_systems(Update, quality::resize)
@@ -50,8 +50,10 @@ fn setup(
     mut commands: Commands,
     fov: Option<Res<VerticalFov>>,
     quality: Res<Quality>,
+    environment: Res<Environment>,
     device: Option<Res<bevy::render::renderer::RenderDevice>>,
 ) {
+    commands.insert_resource(ClearColor(environment.sky));
     let mut lens = PerspectiveProjection::default();
     if let Some(fov) = fov {
         lens.fov = fov.0;
@@ -62,14 +64,11 @@ fn setup(
         quality.msaa,
         Projection::Perspective(lens),
         DistanceFog {
-            color: SKY,
-            falloff: FogFalloff::Linear {
-                start: 20.,
-                end: 54.,
-            },
+            color: environment.sky,
+            falloff: environment.fog.clone(),
             ..default()
         },
-        Transform::from_xyz(8., 7., 11.).looking_at(Vec3::Y, Vec3::Y),
+        environment.camera,
     ));
     quality::configure_camera(&quality, &mut camera, device.as_deref());
     if quality.shadow_size > 0 {
@@ -82,6 +81,6 @@ fn setup(
             shadow_maps_enabled: quality.shadow_size > 0,
             ..default()
         },
-        Transform::from_xyz(5., 8., 3.).looking_at(Vec3::ZERO, Vec3::Y),
+        environment.sun,
     ));
 }

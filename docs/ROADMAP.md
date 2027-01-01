@@ -4,6 +4,8 @@
 
 **M1.04 · Developer portal and local private sessions verified.** The temporary portal launches all three games. The RPG and snowmobile prototypes share a lobby and host-authoritative session adapter. Winter Valley retains its existing session flow. **M2.01 · Repeatable physics baseline** is proposed next and requires owner approval. MP.04 remains open for public relay and two-network testing.
 
+**M1.05 and M1.06 · Engine and transport independence verified.** Each app supplies its own scene environment and session protocol ID. Adding a game needs no change to the engine or the shared transport.
+
 [Architecture](ARCHITECTURE.md) · [Module map](MODULES.md) · [Development checks](DEVELOPMENT.md#full-verification) · [Decision 013](decisions/013-engine-boundaries.md) · [Existing checkpoints](#existing-checkpoints)
 
 ## How we work
@@ -19,7 +21,7 @@
 | Milestone | Outcome | Status and related work |
 | --- | --- | --- |
 | M0 | [Audit](../ENGINE_MIGRATION_PLAN.md#step-1-audit) and [boundary proposal](decisions/013-engine-boundaries.md) | Review complete. |
-| M1 | [Workspace and consumer boundaries](#m1-workspace-and-consumer-boundaries) | M1.01–M1.04 verified. Each prototype runs independently and uses the common private-session code. |
+| M1 | [Workspace and consumer boundaries](#m1-workspace-and-consumer-boundaries) | M1.01–M1.06 verified. Each prototype runs independently and uses the common private-session code. |
 | M2 | [Physics validation](#m2-through-m5-simulation) | Extend phase 3 with measurements and missing cases. |
 | M3 | Reusable mechanics | Compare with current winter driving. Requires M2 evidence. |
 | M4 | Object definitions and characters | Build from 4, 6, 7 and 11. |
@@ -35,6 +37,8 @@
 - [x] **M1.02** Isolate sandbox policy in separately reviewed pieces. Start with riding. Prove walking without sled state and unchanged winter steering, braking, obstacle clearance, parking, remounting and re-entry. Keep menu state, game-specific bindings, roster policy and concrete visuals with the consumer. Verify per-mode ownership in [Architecture](ARCHITECTURE.md).
 - [x] **M1.03** Prove independent composition. Launch minimal RPG and snowmobile consumers separately with their own startup and content selection. Neither may depend on the other or the sandbox. Retain the sandbox, test an invalid dependency edge and demonstrate simulation without desktop plugins. Update the checker and CI alongside new composition roots.
 - [x] **M1.04** Add a temporary developer portal that selects a game and mode. Launch separate host and guest windows from the portal. Reuse private sessions for both prototypes, preserve the Winter Valley session flow, reject cross-game invites and verify host authority, guest movement and disconnects.
+- [x] **M1.05** Let each app choose its sky, fog, sun and startup camera pose. Keep the current values as engine defaults. Prove an unchanged appearance in all three apps.
+- [x] **M1.06** Let each app supply its session protocol ID so that a new game needs no transport change. Keep the three existing IDs byte for byte and reject invitations from another game.
 
 **M1.01 verification on Windows against `f96d0b8`.** All 44 Rust files, the lockfile, configuration, content and assets matched by hash. After normalizing paths, Cargo reported the same nine packages, 14 targets, 14 local dependencies and features. Workspace, architecture, headless and feature checks passed before and after the move. Both runs passed 73 regular tests and all ten desktop probes run separately, including local host and guest windows. Both launchers worked.
 
@@ -49,6 +53,8 @@ All nine winter positions and parked states, 30 camera measurements and six fram
 **M1.03 verification.** The RPG courtyard and snowmobile course each built separately and opened a 1280 × 720 window from outside the repository root. Both responded to keyboard input and exited cleanly. Their independent headless tests passed, and the dependency checker rejected four sample edges covering game-to-sandbox, cross-game and reverse dependencies. Winter Valley's nine recorded positions, parked states and screenshots matched M1.02. Both local multiplayer window probes passed.
 
 **M1.04 verification.** On Windows, the portal opened RPG singleplayer and separate snowmobile host and join windows. It opened Winter Valley directly in singleplayer, and Escape returned to the normal menu. Direct local host-and-guest tests for both prototypes verified authority, guest movement and disconnect cleanup. A wrong-game invite was rejected. Winter Valley's host and guest desktop probes passed, and the nine winter drive samples matched M1.03. Public relays are tracked separately.
+
+**M1.05 and M1.06 verification.** On Windows, captures of the RPG courtyard and snowmobile course, all six framing images and the first three winter captures matched the previous build. Later winter captures and positions varied between two runs of the previous build, and the new build stayed within a similar range. Workspace, architecture, headless and feature checks passed, along with both local multiplayer window probes. A client with a different protocol ID was rejected. Old and new builds were not connected to each other, and public relays remain under MP.04.
 
 ## M2 through M5 simulation
 

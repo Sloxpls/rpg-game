@@ -17,25 +17,23 @@ use tokio::{
     time::{interval, timeout},
 };
 
-const ALPN: &[u8] = b"rpg-game/session/2";
-
-/// Isolates game lobbies while preserving the original Winter Valley protocol.
+/// Identifies one game and protocol version. Peers connect only when their IDs match exactly.
+/// Each consumer owns its ID and changes it when the session format becomes incompatible.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum SessionKind {
-    WinterValley,
-    Courtyard,
-    Snowmobile,
-}
+pub struct SessionProtocol(&'static str);
 
-impl SessionKind {
-    fn protocol(self) -> &'static [u8] {
-        match self {
-            Self::WinterValley => ALPN,
-            Self::Courtyard => b"rpg-courtyard/session/1",
-            Self::Snowmobile => b"snowmobile-course/session/1",
-        }
+impl SessionProtocol {
+    /// Panics unless the ID has 1 to 255 bytes, the limit for a TLS ALPN name.
+    /// Assign the result to a constant to check it at compile time.
+    pub const fn new(id: &'static str) -> Self {
+        assert!(
+            !id.is_empty() && id.len() <= 255,
+            "Session protocol ID must have 1 to 255 bytes"
+        );
+        Self(id)
     }
 }
+
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
 const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(5);
 const RELAY_TIMEOUT: Duration = Duration::from_secs(8);
@@ -123,30 +121,29 @@ pub struct NetworkSession {
 }
 
 impl NetworkSession {
-    pub fn host(connectivity: Connectivity) -> Result<Self, NetworkError> {
-        Self::host_for(SessionKind::WinterValley, connectivity)
+    pub fn host(
+        protocol: SessionProtocol,
+        connectivity: Connectivity,
+    ) -> Result<Self, NetworkError> {
+        Self::start(Request::Host, connectivity, protocol)
     }
 
-    pub fn join(code: &str, connectivity: Connectivity) -> Result<Self, NetworkError> {
-        Self::join_for(SessionKind::WinterValley, code, connectivity)
-    }
-
-    pub fn host_for(kind: SessionKind, connectivity: Connectivity) -> Result<Self, NetworkError> {
-        Self::start(Request::Host, connectivity, kind)
-    }
-
-    pub fn join_for(
-        kind: SessionKind,
+    pub fn join(
+        protocol: SessionProtocol,
         code: &str,
         connectivity: Connectivity,
     ) -> Result<Self, NetworkError> {
-        Self::start(Request::Join(Invitation::parse(code)?), connectivity, kind)
+        Self::start(
+            Request::Join(Invitation::parse(code)?),
+            connectivity,
+            protocol,
+        )
     }
 
     fn start(
         request: Request,
         connectivity: Connectivity,
-        kind: SessionKind,
+        protocol: SessionProtocol,
     ) -> Result<Self, NetworkError> {
         let (updates, receiver) = watch::channel(Snapshot {
             state: NetworkState::Starting,
@@ -169,7 +166,7 @@ impl NetworkSession {
                     runtime.block_on(run(
                         request,
                         connectivity,
-                        kind,
+                        protocol,
                         &updates,
                         cancellation,
                         &worker_game,
@@ -291,7 +288,7 @@ fn set_state(updates: &watch::Sender<Snapshot>, state: NetworkState) {
 async fn run(
     request: Request,
     connectivity: Connectivity,
-    kind: SessionKind,
+    protocol: SessionProtocol,
     updates: &watch::Sender<Snapshot>,
     mut cancellation: oneshot::Receiver<()>,
     game: &Arc<Mutex<GameState>>,
@@ -302,7 +299,7 @@ async fn run(
             Connectivity::DirectOnly => RelayMode::Disabled,
         })
         .alpns(if matches!(request, Request::Host) {
-            vec![kind.protocol().to_vec()]
+            vec![protocol.0.as_bytes().to_vec()]
         } else {
             vec![]
         })
@@ -330,7 +327,7 @@ async fn run(
         result = async {
             match request {
                 Request::Host => host(&endpoint, connectivity, updates, game).await,
-                Request::Join(invite) => join(&endpoint, invite, kind.protocol(), updates, game).await,
+                Request::Join(invite) => join(&endpoint, invite, protocol.0.as_bytes(), updates, game).await,
             }
         } => result,
     };
@@ -646,6 +643,8 @@ async fn guest_peer(
 mod tests {
     use super::*;
 
+    const PROTOCOL: SessionProtocol = SessionProtocol::new("network-test/session/2");
+
     #[test]
     fn internet_invitation_round_trips_relay_and_multiple_ips() {
         let address = EndpointAddr::new(iroh::SecretKey::from_bytes(&[7; 32]).public())
@@ -680,7 +679,7 @@ mod tests {
 
     #[tokio::test]
     async fn guest_can_join_an_older_host_with_a_mixed_address_invite() {
-        let host = NetworkSession::host(Connectivity::DirectOnly).unwrap();
+        let host = NetworkSession::host(PROTOCOL, Connectivity::DirectOnly).unwrap();
         wait_for(&host, |state| matches!(state, NetworkState::Hosting { .. })).await;
         let mut invite = Invitation::parse(&host.invite_code().unwrap()).unwrap();
         let mixed = decode_address(invite.address())
@@ -688,7 +687,8 @@ mod tests {
             .with_relay_url("https://relay.example.org./".parse().unwrap());
         invite.address = ron::to_string(&mixed).unwrap();
         // Keep the connection local while exercising the internet code format.
-        let guest = NetworkSession::join(&invite.code(), Connectivity::DirectOnly).unwrap();
+        let guest =
+            NetworkSession::join(PROTOCOL, &invite.code(), Connectivity::DirectOnly).unwrap();
         wait_for(&guest, |s| !matches!(s, NetworkState::Starting)).await;
         assert!(matches!(guest.state(), NetworkState::GuestConnected(_)));
         assert_eq!(host.lobby().players.len(), 2);
@@ -698,7 +698,7 @@ mod tests {
 
     #[tokio::test]
     async fn incompatible_alpn_bad_proof_and_offline_host_fail() {
-        let host = NetworkSession::host(Connectivity::DirectOnly).unwrap();
+        let host = NetworkSession::host(PROTOCOL, Connectivity::DirectOnly).unwrap();
         wait_for(&host, |state| matches!(state, NetworkState::Hosting { .. })).await;
         let code = host.invite_code().unwrap();
         let invite = Invitation::parse(&code).unwrap();
@@ -711,7 +711,7 @@ mod tests {
         assert!(
             timeout(
                 HANDSHAKE_TIMEOUT,
-                endpoint.connect(address.clone(), b"rpg-game/session/3")
+                endpoint.connect(address.clone(), b"network-test/session/3")
             )
             .await
             .is_ok_and(|result| result.is_err())
@@ -720,10 +720,13 @@ mod tests {
             (0, InviteError::UnsupportedVersion),
             (1, InviteError::Unauthorized),
         ] {
-            let connection = timeout(HANDSHAKE_TIMEOUT, endpoint.connect(address.clone(), ALPN))
-                .await
-                .unwrap()
-                .unwrap();
+            let connection = timeout(
+                HANDSHAKE_TIMEOUT,
+                endpoint.connect(address.clone(), PROTOCOL.0.as_bytes()),
+            )
+            .await
+            .unwrap()
+            .unwrap();
             let mut proof = invite.proof();
             proof[index] ^= 0x80;
             assert_eq!(
@@ -739,7 +742,7 @@ mod tests {
         }
         endpoint.close().await;
         host.stop_and_join().unwrap();
-        let guest = NetworkSession::join(&code, Connectivity::DirectOnly).unwrap();
+        let guest = NetworkSession::join(PROTOCOL, &code, Connectivity::DirectOnly).unwrap();
         wait_for(&guest, |state| {
             matches!(
                 state,

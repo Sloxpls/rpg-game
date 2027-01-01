@@ -6,6 +6,7 @@ mod map;
 use bevy::prelude::*;
 use game_camera::CameraTarget;
 use game_core::Player;
+use game_rendering::Environment;
 use game_world::Phase;
 use land::SIDE;
 use std::collections::{HashMap, HashSet};
@@ -13,10 +14,17 @@ use std::collections::{HashMap, HashSet};
 pub struct WildsPlugin;
 impl Plugin for WildsPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(OnEnter(Phase::Sandbox), begin)
-            .add_systems(PreUpdate, stream.run_if(in_state(Phase::Sandbox)))
-            .add_systems(Update, map::update.run_if(in_state(Phase::Sandbox)))
-            .add_systems(OnExit(Phase::Sandbox), end);
+        app.insert_resource(Environment {
+            fog: FogFalloff::Linear {
+                start: 66.,
+                end: 175.,
+            },
+            ..default()
+        })
+        .add_systems(OnEnter(Phase::Sandbox), begin)
+        .add_systems(PreUpdate, stream.run_if(in_state(Phase::Sandbox)))
+        .add_systems(Update, map::update.run_if(in_state(Phase::Sandbox)))
+        .add_systems(OnExit(Phase::Sandbox), end);
     }
 }
 
@@ -29,17 +37,7 @@ struct Stream {
     queue: Vec<IVec2>,
 }
 
-fn begin(
-    mut commands: Commands,
-    mut materials: ResMut<Assets<StandardMaterial>>,
-    mut fog: Query<&mut DistanceFog>,
-) {
-    for mut atmosphere in &mut fog {
-        atmosphere.falloff = FogFalloff::Linear {
-            start: 66.,
-            end: 175.,
-        };
-    }
+fn begin(mut commands: Commands, mut materials: ResMut<Assets<StandardMaterial>>) {
     commands.insert_resource(Stream {
         material: materials.add(StandardMaterial {
             perceptual_roughness: 0.87,

@@ -2,7 +2,9 @@
 use bevy::prelude::*;
 use game_core::{BodyKind, BoxSize, MotionRequest, Player, SteerPlayer, SurfaceMaterial};
 use game_physics::{ControllerPlugin, SimulationPlugin};
-use game_sessions::{Controls, RemoteControls, SessionKind, SessionPlugin};
+use game_sessions::{Controls, RemoteControls, SessionPlugin, SessionProtocol};
+
+const PROTOCOL: SessionProtocol = SessionProtocol::new("snowmobile-course/session/1");
 
 pub struct CoursePlugin;
 
@@ -12,7 +14,7 @@ struct DriveSpeed(f32);
 impl Plugin for CoursePlugin {
     fn build(&self, app: &mut App) {
         app.add_plugins(SessionPlugin {
-            kind: SessionKind::Snowmobile,
+            protocol: PROTOCOL,
             spawn_actor,
         })
         .add_plugins((SimulationPlugin, ControllerPlugin))

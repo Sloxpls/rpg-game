@@ -2,14 +2,16 @@
 use bevy::prelude::*;
 use game_core::{BodyKind, BoxSize, MotionRequest, Player, SteerPlayer, SurfaceMaterial};
 use game_physics::{ControllerPlugin, SimulationPlugin};
-use game_sessions::{Controls, RemoteControls, SessionKind, SessionPlugin};
+use game_sessions::{Controls, RemoteControls, SessionPlugin, SessionProtocol};
+
+const PROTOCOL: SessionProtocol = SessionProtocol::new("rpg-courtyard/session/1");
 
 pub struct CourtyardPlugin;
 
 impl Plugin for CourtyardPlugin {
     fn build(&self, app: &mut App) {
         app.add_plugins(SessionPlugin {
-            kind: SessionKind::Courtyard,
+            protocol: PROTOCOL,
             spawn_actor,
         })
         .add_plugins((SimulationPlugin, ControllerPlugin))

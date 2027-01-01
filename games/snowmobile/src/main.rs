@@ -37,10 +37,24 @@ fn run() -> Result<AppExit, String> {
         orbit,
         game_rendering::PresentationPlugin::with_asset_root(assets),
     ))
+    .insert_resource(environment())
     .add_systems(Update, select_target.after(SpawnPlayer))
     .add_systems(PreUpdate, read_keys.in_set(ReadActions).after(bevy::input::InputSystems).run_if(in_state(SessionPhase::Playing)))
     .add_systems(PostUpdate, clear_camera.in_set(CheckSightLine));
     Ok(app.run())
+}
+
+/// This game's own sky, fog and sun, independent of the engine defaults.
+fn environment() -> game_rendering::Environment {
+    game_rendering::Environment {
+        sky: Color::srgb(0.55, 0.79, 0.96),
+        fog: FogFalloff::Linear {
+            start: 20.,
+            end: 54.,
+        },
+        sun: Transform::from_xyz(5., 8., 3.).looking_at(Vec3::ZERO, Vec3::Y),
+        ..default()
+    }
 }
 
 fn select_target(mut commands: Commands, actors: Query<Entity, Added<LocalActor>>) {

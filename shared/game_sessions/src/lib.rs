@@ -3,7 +3,7 @@ use bevy::{prelude::*, state::app::StatesPlugin};
 use game_core::{ExternalMotion, GroundContact, SpawnPlayer, SteerPlayer};
 use game_network::{CAPACITY, HOST_ID, NetworkSession, NetworkState, PlayerInput, PlayerPose};
 
-pub use game_network::{Connectivity, SessionKind};
+pub use game_network::{Connectivity, SessionProtocol};
 #[cfg(feature = "desktop")]
 mod menu;
 #[cfg(feature = "desktop")]
@@ -83,7 +83,7 @@ struct SpawnActor(fn(&mut World, usize) -> Entity);
 
 #[derive(Resource)]
 pub struct Room {
-    kind: SessionKind,
+    protocol: SessionProtocol,
     connectivity: Connectivity,
     pub(crate) session: Option<NetworkSession>,
     pub(crate) screen: StartMode,
@@ -98,7 +98,7 @@ impl Room {
     pub fn host(&mut self) {
         self.stop();
         self.screen = StartMode::Host;
-        match NetworkSession::host_for(self.kind, self.connectivity) {
+        match NetworkSession::host(self.protocol, self.connectivity) {
             Ok(session) => self.session = Some(session),
             Err(error) => self.notice = error.to_string(),
         }
@@ -107,7 +107,7 @@ impl Room {
     pub fn join(&mut self, code: &str) {
         self.stop();
         self.screen = StartMode::Join;
-        match NetworkSession::join_for(self.kind, code, self.connectivity) {
+        match NetworkSession::join(self.protocol, code, self.connectivity) {
             Ok(session) => self.session = Some(session),
             Err(error) => self.notice = error.to_string(),
         }
@@ -125,7 +125,7 @@ impl Room {
 }
 
 pub struct SessionPlugin {
-    pub kind: SessionKind,
+    pub protocol: SessionProtocol,
     pub spawn_actor: fn(&mut World, usize) -> Entity,
 }
 
@@ -135,7 +135,7 @@ impl Plugin for SessionPlugin {
             app.add_plugins(StatesPlugin);
         }
         app.insert_resource(Room {
-            kind: self.kind,
+            protocol: self.protocol,
             connectivity: Connectivity::Internet,
             session: None,
             screen: StartMode::Menu,

@@ -93,7 +93,7 @@ For a focused edit, select one crate with `cargo test -p game_player` or `cargo 
 
 On Windows, open [Start-Dev-Portal.bat](../Start-Dev-Portal.bat) with PowerShell 7 and Cargo installed. Choose a game and mode. For a local multiplayer test, launch Host and Join for the same game, copy the host invitation, paste it in the guest window, then start from the host. The portal stays open while each game runs. The **Open logs** button opens the per-launch build and error logs under `target/dev-portal/`.
 
-Run `cargo test --locked --test local_session -p game_rpg -p game_snowmobile --no-default-features` for the two real local multiplayer paths. Run `cargo test --locked -p game_network --test session_kind` for wrong-game rejection. These tests use direct connections and leave the clipboard alone.
+Run `cargo test --locked --test local_session -p game_rpg -p game_snowmobile --no-default-features` for the two real local multiplayer paths. Run `cargo test --locked -p game_network --test session_protocol` for wrong-game rejection. These tests use direct connections and leave the clipboard alone.
 
 ## Standalone apps
 

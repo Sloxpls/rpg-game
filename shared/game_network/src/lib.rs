@@ -6,7 +6,7 @@ pub use gameplay::{
     CAPACITY, HOST_ID, Lobby, PlayerId, PlayerInput, PlayerPose, WorldSnapshot, player_name,
 };
 pub use transport::{
-    Connectivity, NetworkError, NetworkSession, NetworkState, PathKind, SessionKind,
+    Connectivity, NetworkError, NetworkSession, NetworkState, PathKind, SessionProtocol,
 };
 
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};

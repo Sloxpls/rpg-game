@@ -1,9 +1,12 @@
-use game_network::{Connectivity, NetworkSession, NetworkState, SessionKind};
+use game_network::{Connectivity, NetworkSession, NetworkState, SessionProtocol};
 use std::time::{Duration, Instant};
 
+const FIRST: SessionProtocol = SessionProtocol::new("first-game/session/1");
+const SECOND: SessionProtocol = SessionProtocol::new("second-game/session/1");
+
 #[test]
-fn a_snowmobile_client_cannot_join_a_courtyard_lobby() {
-    let host = NetworkSession::host_for(SessionKind::Courtyard, Connectivity::DirectOnly).unwrap();
+fn a_client_cannot_join_the_lobby_of_another_game() {
+    let host = NetworkSession::host(FIRST, Connectivity::DirectOnly).unwrap();
     let deadline = Instant::now() + Duration::from_secs(20);
     let invitation = loop {
         if let Ok(code) = host.invite_code() {
@@ -12,12 +15,7 @@ fn a_snowmobile_client_cannot_join_a_courtyard_lobby() {
         assert!(Instant::now() < deadline, "host did not start");
         std::thread::sleep(Duration::from_millis(20));
     };
-    let guest = NetworkSession::join_for(
-        SessionKind::Snowmobile,
-        &invitation,
-        Connectivity::DirectOnly,
-    )
-    .unwrap();
+    let guest = NetworkSession::join(SECOND, &invitation, Connectivity::DirectOnly).unwrap();
     let deadline = Instant::now() + Duration::from_secs(20);
     loop {
         match guest.state() {

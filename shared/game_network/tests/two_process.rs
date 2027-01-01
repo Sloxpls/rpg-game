@@ -1,5 +1,6 @@
 use game_network::{
     Connectivity, HOST_ID, NetworkSession, NetworkState, PathKind, PlayerInput, PlayerPose,
+    SessionProtocol,
 };
 use std::{
     fs,
@@ -8,6 +9,8 @@ use std::{
     thread,
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
+
+const PROTOCOL: SessionProtocol = SessionProtocol::new("network-test/session/1");
 
 fn wait_until(mut condition: impl FnMut() -> bool) {
     let deadline = Instant::now() + Duration::from_secs(30);
@@ -135,7 +138,7 @@ fn endpoint_child() {
         (Connectivity::DirectOnly, PathKind::Direct)
     };
     if role == "host" {
-        let session = NetworkSession::host(connectivity).unwrap();
+        let session = NetworkSession::host(PROTOCOL, connectivity).unwrap();
         wait_state(&session, |state| {
             state == NetworkState::Hosting { relay_ready: relay }
         });
@@ -166,7 +169,7 @@ fn endpoint_child() {
     } else {
         assert_eq!(role, "guest");
         let code = fs::read_to_string(path.join("invite")).unwrap();
-        let session = NetworkSession::join(&code, connectivity).unwrap();
+        let session = NetworkSession::join(PROTOCOL, &code, connectivity).unwrap();
         wait_state(&session, |state| {
             state == NetworkState::GuestConnected(expected_path)
         });
@@ -189,12 +192,12 @@ fn endpoint_child() {
 #[test]
 fn full_private_lobby_departure_and_late_join() {
     use game_network::{CAPACITY, NetworkError, player_name};
-    let host = NetworkSession::host(Connectivity::DirectOnly).unwrap();
+    let host = NetworkSession::host(PROTOCOL, Connectivity::DirectOnly).unwrap();
     wait_state(&host, |s| matches!(s, NetworkState::Hosting { .. }));
     let code = host.invite_code().unwrap();
     let mut guests = Vec::new();
     for _ in 1..CAPACITY {
-        let guest = NetworkSession::join(&code, Connectivity::DirectOnly).unwrap();
+        let guest = NetworkSession::join(PROTOCOL, &code, Connectivity::DirectOnly).unwrap();
         wait_state(&guest, |s| matches!(s, NetworkState::GuestConnected(_)));
         guests.push(guest);
     }
@@ -208,7 +211,7 @@ fn full_private_lobby_departure_and_late_join() {
     names.sort();
     names.dedup();
     assert_eq!(names.len(), CAPACITY);
-    let rejected = NetworkSession::join(&code, Connectivity::DirectOnly).unwrap();
+    let rejected = NetworkSession::join(PROTOCOL, &code, Connectivity::DirectOnly).unwrap();
     wait_until(|| rejected.state() == NetworkState::Failed(NetworkError::Full));
     let departed = guests.pop().unwrap();
     let old_id = departed.lobby().local_id;
@@ -222,7 +225,7 @@ fn full_private_lobby_departure_and_late_join() {
         crouched: true,
     };
     host.set_poses(vec![existing_pose]);
-    let late = NetworkSession::join(&code, Connectivity::DirectOnly).unwrap();
+    let late = NetworkSession::join(PROTOCOL, &code, Connectivity::DirectOnly).unwrap();
     wait_state(&late, |s| matches!(s, NetworkState::GuestConnected(_)));
     wait_until(|| late.lobby().started && late.lobby().players.len() == CAPACITY);
     wait_until(|| late.world_snapshot().poses == vec![existing_pose]);

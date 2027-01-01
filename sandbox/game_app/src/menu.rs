@@ -6,10 +6,13 @@ use bevy::{
 };
 use game_app::actors::NetworkPlay;
 use game_core::{Actions, ReadActions};
-use game_network::{Connectivity, NetworkSession, NetworkState, PathKind};
+use game_network::{Connectivity, NetworkSession, NetworkState, PathKind, SessionProtocol};
 use game_player::RideActions;
 use game_sessions::StartMode;
 use game_world::Phase;
+
+/// Winter Valley's session format. Change the version when older builds can no longer join.
+const PROTOCOL: SessionProtocol = SessionProtocol::new("rpg-game/session/2");
 
 pub(super) struct MenuPlugin;
 
@@ -153,7 +156,7 @@ impl Selection {
 
     fn host(&mut self) {
         self.show(Screen::Host);
-        match NetworkSession::host(self.connectivity) {
+        match NetworkSession::host(PROTOCOL, self.connectivity) {
             Ok(session) => self.session = Some(session),
             Err(error) => self.notice = error.to_string(),
         }
@@ -203,7 +206,7 @@ impl Selection {
     fn join_code(&mut self, code: &str) {
         // A failed previous attempt must not mask a new clipboard error.
         self.session = None;
-        match NetworkSession::join(code, self.connectivity) {
+        match NetworkSession::join(PROTOCOL, code, self.connectivity) {
             Ok(session) => {
                 self.session = Some(session);
                 self.notice.clear();
@@ -965,8 +968,9 @@ fn multiplayer_window() {
                 if smoke.guest.is_none()
                     && let Ok(code) = session.invite_code()
                 {
-                    smoke.guest =
-                        Some(NetworkSession::join(&code, Connectivity::DirectOnly).unwrap());
+                    smoke.guest = Some(
+                        NetworkSession::join(PROTOCOL, &code, Connectivity::DirectOnly).unwrap(),
+                    );
                 }
                 if session.lobby().players.len() == 2
                     && *phase.get() == Phase::Menu
@@ -1020,7 +1024,7 @@ fn multiplayer_guest_window() {
     };
 
     std::env::set_current_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/../..")).unwrap();
-    let host = NetworkSession::host(Connectivity::DirectOnly).unwrap();
+    let host = NetworkSession::host(PROTOCOL, Connectivity::DirectOnly).unwrap();
     let deadline = Instant::now() + Duration::from_secs(10);
     let code = loop {
         if let Ok(code) = host.invite_code() {

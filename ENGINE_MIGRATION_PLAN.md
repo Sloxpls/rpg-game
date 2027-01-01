@@ -28,10 +28,10 @@ The audit at `28cfc59` found nine packages in one workspace, one desktop binary 
 | `game_camera` | [`engine/game_camera`](engine/game_camera/) | Reuse orbit math. Consumers select which entity to follow with `CameraTarget`. |
 | `game_input` | [`engine/game_input`](engine/game_input/) | The app owns desktop sampling and the bindings that map jump to brake and E to ride. Keep stick normalization and the input sampling set here. The app owns debug input routing. |
 | `game_physics` | [`engine/game_physics`](engine/game_physics/) | Keep Avian, queries and capsule resolution. The app owns sled clearance and marks externally moved actors before capsule attachment. |
-| `game_rendering` | [`engine/game_rendering`](engine/game_rendering/) | Retain material loading, quality and GPU utilities. The app owns the avatar and sled model. Grass selection and scene defaults remain candidates for later work. |
+| `game_rendering` | [`engine/game_rendering`](engine/game_rendering/) | Retain material loading, quality and GPU utilities. The app owns the avatar and sled model. Each app supplies its scene `Environment`. Grass selection remains a candidate for later work. |
 | `game_world` | [`sandbox/game_world`](sandbox/game_world/) | The box schema, area path, walkable start and mounted flag describe this sandbox. Extract shared loading only when another world needs it. |
 | `game_player` | [`sandbox/game_player`](sandbox/game_player/) | Walking, riding, bounds and guest spawning share code. Separate walking from vehicle and session decisions with parity tests. |
-| `game_network` | [`shared/game_network`](shared/game_network/) | The Bevy-free transport serves all three applications. Each game uses an isolated private-session protocol. |
+| `game_network` | [`shared/game_network`](shared/game_network/) | The Bevy-free transport serves all three applications. Each game supplies its own `SessionProtocol` ID. Invitations still use the common `rpg1:` prefix. |
 | `game_app` | [`sandbox/game_app`](sandbox/game_app/) | Keep the runnable menu, plugin registration, input capture, camera clearance bridge, network adapter, diagnostics and probes together. |
 
 ### Mechanical changes

@@ -26,7 +26,7 @@ Arrows represent Cargo dependencies. [game_app](../sandbox/game_app/src/main.rs)
 
 The [RPG courtyard](../games/rpg/src/lib.rs) and [snowmobile course](../games/snowmobile/src/lib.rs) each spawn their own scene and publish a `MotionRequest` before the engine resolves capsule movement. The RPG consumes `Actions` for walking and jumping. The snowmobile owns a throttle, steering and brake sample and an acceleration model. Each desktop entry point samples its own keys, selects the chase target and loads its own presentation settings. Their headless builds use the same gameplay plugins with synthetic input and exclude the camera and rendering dependencies.
 
-The prototypes share the [session adapter](../shared/game_sessions/src/lib.rs) for their lobby and host-authoritative actor updates. Each provides a spawn function and interprets the common control sample. Winter Valley retains its existing Bevy adapter. All three use the same Bevy-free worker with distinct game protocol identifiers. The [temporary portal](../tools/dev-portal.ps1) launches one game and mode per process.
+The prototypes share the [session adapter](../shared/game_sessions/src/lib.rs) for their lobby and host-authoritative actor updates. Each provides a spawn function and interprets the common control sample. Winter Valley retains its existing Bevy adapter. All three use the same Bevy-free worker and pass it their own `SessionProtocol` ID. The [temporary portal](../tools/dev-portal.ps1) launches one game and mode per process.
 
 The sections below describe Winter Valley.
 
@@ -44,6 +44,7 @@ The sections below describe Winter Valley.
 | Admitted participants, input and pose packets | `game_network` worker | Desktop menu and multiplayer adapter |
 | Actor mapping, `RemoteControl` and guest replica poses | Multiplayer adapter with player spawning helpers | Host steering, guest camera and avatars |
 | Main camera transform | Presentation at creation, then orbit or detached debug flight | Bevy renderer |
+| `Environment` (sky, fog, sun, startup camera pose) | App composition before startup, with engine defaults as fallback | Presentation reads it once at startup |
 | Avatar parts and visible sled | Sandbox avatar plugin | Bevy renderer |
 
 Shape, body and material descriptors are independent. An invisible collider needs no material. A visual box can omit `BodyKind`. The current area loader supplies both. Respawn to change the box shape. Material reload changes renderer resources while preserving body geometry.
