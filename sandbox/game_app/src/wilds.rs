@@ -21,8 +21,8 @@ use std::collections::{HashMap, HashSet};
 pub struct WildsPlugin;
 impl Plugin for WildsPlugin {
     fn build(&self, app: &mut App) {
-        app.insert_resource(sky::environment())
-            .add_systems(OnEnter(Phase::Sandbox), (begin, share::begin, sky::spawn))
+        sky::install(app);
+        app.add_systems(OnEnter(Phase::Sandbox), (begin, share::begin))
             .add_systems(PreUpdate, stream.run_if(in_state(Phase::Sandbox)))
             .add_systems(
                 FixedUpdate,
@@ -35,7 +35,6 @@ impl Plugin for WildsPlugin {
                 (map::update, share::exchange, carve.after(share::exchange))
                     .run_if(in_state(Phase::Sandbox)),
             )
-            .add_systems(PostUpdate, sky::follow.before(TransformSystems::Propagate))
             .add_systems(
                 Last,
                 (save::regularly, save::finish.run_if(on_message::<AppExit>))

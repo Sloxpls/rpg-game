@@ -124,6 +124,18 @@ Every package under `engine/` and `sandbox/` sits two levels below the root. The
 
 ## Graphics quality probes
 
+### Winter Valley sky
+
+Run the dedicated desktop probe from the workspace root.
+
+```powershell
+cargo test --locked --release -p game_app --bin game_app wilds::sky::tests::cycle_desktop_probe -- --exact --ignored --nocapture
+```
+
+Inspect `target/sky-{default,overview,close}.png` for the three camera presets at dawn. The probe advances the local clock for the sun, dusk and moon captures. In `target/sky-{sun,dusk,moon}.png`, check the sun in two positions, the warm dusk haze, and the moon and stars over dark snow and ice. The probe also checks that the dome stays centered on the scene camera and that the moon appears in the rendered image.
+
+### Rendering settings
+
 Run `cargo test --locked -p game_app --bin game_app scaled_window -- --ignored --nocapture` separately from the native `debug_window` test. They share capture names and each needs its own desktop event loop. The scaled test checks 75% resolution before and after ultrawide resizing, MSAA off and 1024 shadows. Inspect target/debug-smoke-{45,75,105,815}.png for the three camera presets, diagnostic overlays and ultrawide HUD.
 
 For isolated graphics comparisons, run these GPU probes from PowerShell. Each starts a separate hidden window at the configured 1280 x 720 reference resolution, takes a screenshot of the same stationary scene, and exits. Restore the stock window configuration before running if it has been customized.

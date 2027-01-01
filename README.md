@@ -43,6 +43,8 @@ Iroh tries direct encrypted connectivity or uses its default public relays. No V
 
 ## Winter course
 
+Each visit to Winter Valley starts at sunrise. The sun crosses the sky over 30 minutes of play, then the stars appear and the moon crosses over the next 15 minutes. The cycle repeats, with changing light and haze at dawn and dusk. Each player’s sky follows their own time in the world, so players who join at different times can see different skies.
+
 Press **I** to open the backpack. Near the woodpile or supply cache at the start, press **E** to collect or open it, or **F** when a parked sled is within reach. The nine numbered slots are always available. Press **1–9** or turn the **mouse wheel** to select a tool. Hold **Left Alt** while scrolling to zoom the camera.
 
 - **I** releases the cursor and opens 27 backpack slots. **I** or **Esc** returns to the game.

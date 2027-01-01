@@ -10,6 +10,8 @@
 
 [Architecture](ARCHITECTURE.md) · [Module map](MODULES.md) · [Development checks](DEVELOPMENT.md#full-verification) · [Decision 013](decisions/013-engine-boundaries.md) · [Existing checkpoints](#existing-checkpoints)
 
+**Winter Valley sky verified locally.** [10.10 and 10.15–10.17](#phase-10) add a repeating 30-minute day and 15-minute night.
+
 ## How we work
 
 1. This file is the single checklist. Select the first open step in [version 0.1](#version-01). Use the linked existing IDs for its detailed work. Keep IDs stable. Earlier commits titled M1 and M2 refer to the original camera and debug work, now recorded in phases 1 and 2.
@@ -75,7 +77,7 @@ The goal is a complete loop for two players over the internet. Each drives to th
 | M3 | Reusable mechanics | Compare with current winter driving. Requires M2 evidence. |
 | M4 | Object definitions and characters | Build from 4, 6, 7 and 11. |
 | M5 | Terrain and traction | 6.02–6.04 unlock 1.12. See 9 and 16 for test scenes. |
-| M6 | [Presentation and shared gameplay](#m6-through-m9-products-and-tools) | V0.1.4e verified Blender sled presentation. Select from 5, 7–13 as real game slices need them. |
+| M6 | [Presentation and shared gameplay](#m6-through-m9-products-and-tools) | V0.1.4e verified Blender sled presentation. 10.10 and 10.15–10.17 verified the Winter Valley sky locally. Select from 5, 7–13 as real game slices need them. |
 | M7 | Saves and networked simulation | 14 and [MP](#phase-mp). MP.13 verified locally for seed, equipment and woodpile. MP.04 remains open before MP.09–10. |
 | M8 | [Independent game slices](#game-directions) | Winter Valley V0.1.5 verified locally through ice fishing. Trade and upgrades remain open. Design approval required for each slice. |
 | M9 | Optimization and tooling | 2, 5.28, 15 and 16. Measure throughout development. |
@@ -440,14 +442,14 @@ Part of M7. Keep singleplayer offline and simulation on the local host. The prot
 - [ ] **10.07** Add point lights
 - [ ] **10.08** Add spotlights
 - [ ] **10.09** Expose lighting quality settings
-- [ ] **10.10** Replace the flat sky color with a sky renderer
+- [x] **10.10** Replace the flat sky color with a sky renderer
 - [ ] **10.11** Add clouds
 - [ ] **10.12** Evaluate atmospheric scattering
 - [x] **10.13** Apply distance fog
 - [ ] **10.14** Evaluate volumetric fog
-- [ ] **10.15** Position sun and moon
-- [ ] **10.16** Prototype a day and night cycle
-- [ ] **10.17** Configure time progression
+- [x] **10.15** Position sun and moon
+- [x] **10.16** Prototype a day and night cycle
+- [x] **10.17** Configure time progression
 - [ ] **10.18** Evaluate rain
 - [ ] **10.19** Evaluate snow
 - [ ] **10.20** Evaluate thunder and lightning
@@ -455,6 +457,8 @@ Part of M7. Keep singleplayer offline and simulation on the local host. The prot
 - [ ] **10.22** Test wet surfaces
 - [ ] **10.23** Blend weather transitions
 - [ ] **10.24** Measure weather particle cost
+
+**10.10 and 10.15–10.17 verification.** The Winter Valley sky follows the camera. The sun and moon cross it in 30-minute and 15-minute arcs, respectively. The existing simulation pause and speed controls also apply to the sky. Tests cover the phase boundaries, lighting continuity, pause and world re-entry. On Windows with an RTX 3060 and Vulkan at 1280 × 720, the [desktop probe](DEVELOPMENT.md#winter-valley-sky) captured the three camera presets at dawn, the sun in two positions, and the moon and stars over the lake. Each player’s clock starts at sunrise on entry. The probe samples the cycle by advancing the clock.
 
 ## Phase 11
 
