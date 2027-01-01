@@ -1,7 +1,6 @@
 mod cursor;
 #[cfg(feature = "debug-tools")]
 mod debug;
-mod display;
 mod gear;
 mod menu;
 mod multiplayer;
@@ -19,7 +18,7 @@ use game_app::{
 use game_camera::OrbitPlugin;
 use game_physics::SimulationPlugin;
 use game_player::PlayerPlugin;
-use game_rendering::{GrassPlugin, PresentationPlugin};
+use game_rendering::{GrassPlugin, PresentationPlugin, display};
 use game_world::{Area, Phase, WorldPlugin};
 
 fn main() -> AppExit {

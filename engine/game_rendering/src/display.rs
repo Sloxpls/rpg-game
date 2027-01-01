@@ -27,9 +27,10 @@ impl Mode {
     }
 }
 
+/// A game's window and graphics choices, read from its own RON file.
 #[derive(Deserialize, Resource, Clone)]
 #[serde(deny_unknown_fields)]
-pub(super) struct Settings {
+pub struct Settings {
     title: String,
     width: u32,
     height: u32,
@@ -37,12 +38,12 @@ pub(super) struct Settings {
     vsync: bool,
     fps_limit: u32,
     #[serde(default)]
-    pub(super) graphics: Graphics,
+    pub graphics: Graphics,
 }
 
 #[derive(Deserialize, Clone, Copy)]
 #[serde(default, deny_unknown_fields)]
-pub(super) struct Graphics {
+pub struct Graphics {
     pub render_percent: u32,
     pub msaa: u8,
     pub anisotropy: u16,
@@ -58,12 +59,13 @@ pub(super) struct Graphics {
     pub dof_aperture_f_stops: f32,
     pub motion_blur_shutter: f32,
     pub motion_blur_samples: u32,
+    /// The game decides where its `ShaderPreviewPlugin` appears.
     pub shader_preview: bool,
 }
 
 #[derive(Deserialize, Clone, Copy, Default)]
 #[serde(rename_all = "snake_case")]
-pub(super) enum AmbientOcclusion {
+pub enum AmbientOcclusion {
     #[default]
     Off,
     Low,
@@ -73,7 +75,7 @@ pub(super) enum AmbientOcclusion {
 
 #[derive(Deserialize, Clone, Copy, Default)]
 #[serde(rename_all = "snake_case")]
-pub(super) enum ToneMapping {
+pub enum ToneMapping {
     #[default]
     TonyMcMapface,
     Linear,
@@ -84,7 +86,7 @@ pub(super) enum ToneMapping {
 
 #[derive(Deserialize, Clone, Copy, Default)]
 #[serde(rename_all = "snake_case")]
-pub(super) enum FocusMode {
+pub enum FocusMode {
     #[default]
     Off,
     Gaussian,
@@ -115,7 +117,7 @@ impl Default for Graphics {
 }
 
 impl Graphics {
-    pub fn quality(self) -> Result<game_rendering::Quality, &'static str> {
+    pub fn quality(self) -> Result<crate::Quality, &'static str> {
         if !(50..=100).contains(&self.render_percent) {
             return Err("Expected render_percent 50..100");
         }
@@ -165,7 +167,7 @@ impl Graphics {
             max_circle_of_confusion_diameter: 16.,
             ..default()
         });
-        Ok(game_rendering::Quality {
+        Ok(crate::Quality {
             render_percent: self.render_percent,
             msaa: match self.msaa {
                 1 => Msaa::Off,
@@ -199,7 +201,7 @@ impl Graphics {
 }
 
 impl Settings {
-    pub(super) fn load(path: &str) -> Result<Self, String> {
+    pub fn load(path: &str) -> Result<Self, String> {
         let settings: Self = game_core::read_ron(path)?;
         settings.validate().map_err(String::from)?;
         Ok(settings)
@@ -226,7 +228,7 @@ impl Settings {
             PresentMode::AutoNoVsync
         }
     }
-    pub(super) fn window(&self, visible: bool) -> Window {
+    pub fn window(&self, visible: bool) -> Window {
         Window {
             title: self.title.clone(),
             visible,
@@ -238,8 +240,8 @@ impl Settings {
         }
     }
 
-    #[cfg(feature = "debug-tools")]
-    pub(super) fn change(world: &mut World, words: &[&str]) -> Result<String, &'static str> {
+    /// Applies a console-style request, such as `["mode", "fullscreen"]`, to the open window.
+    pub fn change(world: &mut World, words: &[&str]) -> Result<String, &'static str> {
         let mut next = world.resource::<Self>().clone();
         match words {
             ["resolution", w, h] => {
@@ -288,8 +290,8 @@ impl Settings {
     }
 }
 
-// Real wall time keeps a debug pause from affecting frame pacing.
-pub(super) fn pace(settings: Res<Settings>, mut previous: Local<Option<Instant>>) {
+/// Caps the frame rate. Real wall time keeps a debug pause from affecting frame pacing.
+pub fn pace(settings: Res<Settings>, mut previous: Local<Option<Instant>>) {
     if settings.fps_limit == 0 {
         *previous = None;
         return;
@@ -303,7 +305,7 @@ pub(super) fn pace(settings: Res<Settings>, mut previous: Local<Option<Instant>>
     *previous = Some(Instant::now());
 }
 
-#[cfg(all(test, feature = "debug-tools"))]
+#[cfg(test)]
 mod tests {
     use super::*;
     use bevy::window::PrimaryWindow;
