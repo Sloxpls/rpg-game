@@ -1,6 +1,6 @@
 Unresolved bug list
--Joining and rejoining a server will spawn an aditional snowmobile this causes multiple snowmobiles to exist per player.
+-FIXED 2027-01-01: Joining and rejoining a server will spawn an aditional snowmobile this causes multiple snowmobiles to exist per player.
 
 -you are only able to get White fish while fishing below 6m, you should still be able to Catch other types of fishes below 6m
--you use scroll for both changing view and switching though inventory slots at the same time
+-FIXED 2027-01-01: you use scroll for both changing view and switching though inventory slots at the same time
 

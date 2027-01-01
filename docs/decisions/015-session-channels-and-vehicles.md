@@ -26,6 +26,6 @@ The host numbers every change of driver. Each pose carries that number, so a lat
 
 Others see a machine about 100 ms late plus the network delay. Each pose carries the driver's own time, so uneven packets still play back at an even speed. The same smoothing for walking can follow if it is needed.
 
-A session holds at most eight machines. A newcomer to a full world gets a free one moved to the start, preferably one whose owner has left. V0.1.4 can replace this with lasting ownership.
+A session holds at most eight machines. A newcomer to a full world gets a free one moved to the start, preferably one whose owner has left. Someone who returns under the same [lasting identity](016-world-saves.md) gets their own machine back, moved to the start, so rejoining never adds one. If another player is riding it, the newcomer gets a new one.
 
 The cost is weaker protection against cheating, which is acceptable between invited friends. Collisions between machines can look slightly wrong. The host keeps lasting values and refuses movement above 110 m/s beyond a short allowance. Walking keeps its current host simulation. Towing between two drivers needs its own design after version 0.1.

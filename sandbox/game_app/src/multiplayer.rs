@@ -40,6 +40,7 @@ impl Plugin for MultiplayerPlugin {
             .init_resource::<SnowCommands>()
             .init_resource::<SledCommands>()
             .init_resource::<vehicles::GuestRide>()
+            .init_resource::<vehicles::Visitors>()
             .add_systems(
                 Update,
                 (sync_session, vehicles::request, interpolate, track::play)
@@ -90,6 +91,7 @@ fn cleanup(mut commands: Commands) {
     commands.insert_resource(SnowCommands::default());
     commands.insert_resource(SledCommands::default());
     commands.insert_resource(vehicles::GuestRide::default());
+    commands.insert_resource(vehicles::Visitors::default());
 }
 
 fn actor(world: &mut World, id: u64) -> Option<Entity> {
@@ -119,6 +121,11 @@ fn sync_session(world: &mut World) {
     }
     let inputs = if authoritative {
         session.remote_inputs()
+    } else {
+        Vec::new()
+    };
+    let identities = if authoritative {
+        session.peer_identities()
     } else {
         Vec::new()
     };
@@ -152,6 +159,10 @@ fn sync_session(world: &mut World) {
     }
 
     if authoritative {
+        world
+            .resource_mut::<vehicles::Visitors>()
+            .0
+            .extend(identities);
         for (id, input) in inputs {
             let entity = existing
                 .iter()

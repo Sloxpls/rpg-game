@@ -10,6 +10,7 @@ use game_player::{RemoteControl, RemotePlayer, RideActions, Snowmobile, Snowmobi
 use game_world::{Phase, SnowmobileStart};
 
 use crate::menu::Selection;
+use std::collections::BTreeMap;
 
 /// A driver can move this fast before the host refuses the pose. `movement.ron` allows 100 m/s.
 const MAX_SPEED: f32 = 110.;
@@ -44,6 +45,11 @@ impl SessionVehicle {
     }
 }
 
+/// The lasting identity behind every session number that the host has seen. A returning guest
+/// has a new number.
+#[derive(Resource, Default)]
+pub(super) struct Visitors(pub BTreeMap<u64, String>);
+
 /// The machine this guest simulates.
 #[derive(Resource, Default)]
 pub(super) struct GuestRide(Option<Held>);
@@ -74,7 +80,8 @@ fn machines(world: &mut World) -> Vec<(Entity, u8)> {
 
 // Host
 
-/// Give a newcomer a machine. A full world reuses a free one, preferably from someone who left.
+/// Give a newcomer a machine. Someone who returns gets their own back, unless another player
+/// rides it. A full world reuses a free one, preferably from someone who left.
 pub(super) fn provide(world: &mut World, guest: Entity, id: u64, roster: &[u64]) {
     if world
         .query_filtered::<(), With<SnowmobileStart>>()
@@ -86,25 +93,34 @@ pub(super) fn provide(world: &mut World, guest: Entity, id: u64, roster: &[u64])
     }
     let pose = *world.get::<Transform>(guest).unwrap();
     let known = machines(world);
-    if known.len() < CAPACITY {
-        world.spawn((
-            Snowmobile::ridden_by(guest),
-            pose,
-            DespawnOnExit(Phase::Sandbox),
-        ));
-        return;
-    }
-    let free = known
+    let full = known.len() >= CAPACITY;
+    let free: Vec<_> = known
         .into_iter()
         .map(|(machine, _)| machine)
         .filter(|&machine| {
             let rider = world.get::<Snowmobile>(machine).unwrap().rider;
             rider.is_none_or(|rider| world.get_entity(rider).is_err())
         })
-        .min_by_key(|&machine| {
-            roster.contains(&world.get::<SessionVehicle>(machine).unwrap().owner)
-        });
-    if let Some(machine) = free {
+        .collect();
+    let owner = |machine: Entity| world.get::<SessionVehicle>(machine).unwrap().owner;
+    let visitors = &world.resource::<Visitors>().0;
+    let me = visitors.get(&id);
+    let own = free
+        .iter()
+        .copied()
+        .find(|&machine| me.is_some() && visitors.get(&owner(machine)) == me);
+    let any = || {
+        free.iter()
+            .copied()
+            .min_by_key(|&machine| roster.contains(&owner(machine)))
+    };
+    if own.is_none() && !full {
+        world.spawn((
+            Snowmobile::ridden_by(guest),
+            pose,
+            DespawnOnExit(Phase::Sandbox),
+        ));
+    } else if let Some(machine) = own.or_else(any) {
         let mut machine = world.entity_mut(machine);
         *machine.get_mut::<Snowmobile>().unwrap() = Snowmobile::ridden_by(guest);
         machine.get_mut::<SessionVehicle>().unwrap().owner = id;
@@ -418,6 +434,7 @@ mod tests {
         });
         world.init_resource::<Time>();
         world.init_resource::<Time<Real>>();
+        world.init_resource::<Visitors>();
         world.spawn(SnowmobileStart);
         world
     }
@@ -464,6 +481,51 @@ mod tests {
         assert_eq!(world.get::<Transform>(at).unwrap().translation, Vec3::ZERO);
         assert!(world.get::<ExternalMotion>(at).is_some());
         machine(&mut world, resident);
+    }
+
+    #[test]
+    fn a_returning_guest_gets_the_same_machine_back() {
+        let mut world = host();
+        let join = |world: &mut World, id, name: &str| {
+            world
+                .resource_mut::<Visitors>()
+                .0
+                .insert(id, name.to_string());
+            guest(world, id)
+        };
+        let alice = join(&mut world, 2, "alice");
+        let (own, number, claim) = machine(&mut world, alice);
+        for id in 3..8 {
+            // Left far away, and found again at the start with a new claim.
+            world.get_mut::<Transform>(own).unwrap().translation.x = 500.;
+            let old = world.get::<Snowmobile>(own).unwrap().rider.unwrap();
+            world.despawn(old);
+            hand_off(&mut world);
+            let alice = join(&mut world, id, "alice");
+            let (at, again, newer) = machine(&mut world, alice);
+            assert_eq!((at, again), (own, number));
+            assert!(newer > claim);
+            assert_eq!(world.get::<Transform>(at).unwrap().translation, Vec3::ZERO);
+            assert_eq!(world.get::<SessionVehicle>(at).unwrap().owner(), id);
+            assert_eq!(machines(&mut world).len(), 1);
+        }
+        // Another player gets one of their own. Nobody is thrown off a borrowed machine.
+        let bob = join(&mut world, 8, "bob");
+        let (spare, ..) = machine(&mut world, bob);
+        let alice = world.get::<Snowmobile>(own).unwrap().rider.unwrap();
+        world.despawn(alice);
+        world.get_mut::<Snowmobile>(own).unwrap().rider = Some(bob);
+        world.get_mut::<Snowmobile>(spare).unwrap().rider = None;
+        hand_off(&mut world);
+        let alice = join(&mut world, 9, "alice");
+        let (third, ..) = machine(&mut world, alice);
+        assert!(third != own && third != spare);
+        assert_eq!(world.get::<Snowmobile>(own).unwrap().rider, Some(bob));
+        // Even then the number stops growing.
+        world.despawn(alice);
+        let alice = join(&mut world, 10, "alice");
+        assert_eq!(machine(&mut world, alice).0, third);
+        assert_eq!(machines(&mut world).len(), 3);
     }
 
     #[test]

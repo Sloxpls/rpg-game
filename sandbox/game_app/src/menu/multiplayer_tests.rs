@@ -864,3 +864,63 @@ fn guest_machine(app: &mut App) -> u8 {
 fn guest_drive(app: &mut App, drive: f32) {
     app.world_mut().resource_mut::<Actions>().drive = drive;
 }
+
+#[test]
+fn rejoining_a_running_game_never_adds_a_machine() {
+    let dir = std::env::temp_dir().join(format!("wv-again-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let guest = || {
+        let mut guest = app();
+        guest.world_mut().resource_mut::<Selection>().profile = Some(dir.join("guest.key"));
+        guest
+    };
+    let (mut h, mut g) = connect_pair(app(), guest());
+    until(&mut h, &mut g, |h, g| {
+        !poses(g)[1].3 && machines(h).len() == 2 && machines(g).len() == 2
+    });
+    let id = guest_machine(&mut g);
+    for round in 0..3 {
+        // Burn some fuel, then leave while riding, on foot, or by closing the game.
+        guest_drive(&mut g, 1.);
+        let fuel = |app: &App| app.world().resource::<Camp>().sleds[&id].fuel;
+        let before = fuel(&h);
+        until(&mut h, &mut g, |h, _| fuel(h) + 5 < before);
+        guest_drive(&mut g, 0.);
+        if round == 1 {
+            press_ride(&mut g);
+            until(&mut h, &mut g, |h, g| {
+                poses(g)[1].3 && machines(h)[usize::from(id) - 1].1.is_none()
+            });
+        }
+        let burnt = fuel(&h);
+        if round < 2 {
+            tap(&mut g, KeyCode::Escape);
+        }
+        drop(g);
+        g = guest();
+        until(&mut h, &mut g, |h, _| poses(h).len() == 1);
+        assert_eq!(machines(&mut h).len(), 2);
+        let code = {
+            let session = h.world().resource::<Selection>().session.as_ref();
+            session.unwrap().invite_code().unwrap()
+        };
+        {
+            let mut menu = g.world_mut().resource_mut::<Selection>();
+            menu.show(Screen::Join);
+            menu.join_code(&code);
+        }
+        until(&mut h, &mut g, |h, g| {
+            poses(h).len() == 2 && poses(g).len() == 2 && !poses(g)[1].3
+        });
+        until(&mut h, &mut g, |_, g| {
+            g.world().resource::<Camp>().sleds.len() == 2 && machines(g).len() == 2
+        });
+        assert_eq!(machines(&mut h).len(), 2);
+        assert_eq!(guest_machine(&mut g), id);
+        // The same machine, with the fuel that was left.
+        let left = fuel(&h);
+        assert!(left <= burnt && left + 200 > burnt, "{left} {burnt}");
+    }
+    drop((h, g));
+    std::fs::remove_dir_all(dir).unwrap();
+}
