@@ -75,14 +75,13 @@ fn build_area(
     asset_root: &str,
     id: &str,
 ) -> Result<App, String> {
-    let quality = settings.graphics.quality()?;
     let shader_preview = settings.graphics.shader_preview;
     let area = if id == "wilderness" {
         Area::wilderness()
     } else {
         Area::load(id).map_err(|e| context("game_world", id, e))?
     };
-    let window = settings.window(visible);
+    let display = display::DisplayPlugin::new(settings)?;
     // All sandbox content is resolved from the workspace working directory.
     // Bevy otherwise bases its asset root on CARGO_MANIFEST_DIR or the executable.
     let file_path = std::path::absolute(asset_root)
@@ -93,7 +92,7 @@ fn build_area(
     let mut app = App::new();
     app.insert_resource(game_app::avatar::SledVisual::load("config/sled_visual.ron"));
     let presentation = PresentationPlugin::with_asset_root(&file_path);
-    let plugins = DefaultPlugins.set(quality.image_plugin()).set(AssetPlugin {
+    let plugins = DefaultPlugins.set(display.image_plugin()).set(AssetPlugin {
         file_path,
         ..default()
     });
@@ -124,20 +123,14 @@ fn build_area(
         Bindings::load("config/controls.ron")
             .map_err(|e| context("game_input", "config/controls.ron", e))?,
     )
-    .insert_resource(quality)
-    .insert_resource(settings)
     .add_systems(
         PreUpdate,
         cursor::sync
             .after(bevy::input::InputSystems)
             .before(game_core::ReadActions),
     )
-    .add_systems(Last, display::pace)
     .insert_resource(area)
-    .add_plugins(plugins.set(WindowPlugin {
-        primary_window: Some(window),
-        ..default()
-    }))
+    .add_plugins((plugins.set(display.window(visible)), display))
     .add_plugins((
         WorldPlugin,
         SandboxPlayerPlugin,

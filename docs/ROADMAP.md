@@ -72,7 +72,7 @@ The goal is a complete loop for two players over the internet. Each drives to th
 | Milestone | Outcome | Status and related work |
 | --- | --- | --- |
 | M0 | [Audit](../ENGINE_MIGRATION_PLAN.md#step-1-audit) and [boundary proposal](decisions/013-engine-boundaries.md) | Review complete. |
-| M1 | [Workspace and consumer boundaries](#m1-workspace-and-consumer-boundaries) | M1.01–M1.06 verified. Each prototype runs independently and uses the common private-session code. |
+| M1 | [Workspace and consumer boundaries](#m1-workspace-and-consumer-boundaries) | M1.01–M1.08 verified. Each prototype runs independently and uses the common private-session code. |
 | M2 | [Physics validation](#m2-through-m5-simulation) | Extend phase 3 with measurements and missing cases. |
 | M3 | Reusable mechanics | Compare with current winter driving. Requires M2 evidence. |
 | M4 | Object definitions and characters | Build from 4, 6, 7 and 11. |
@@ -91,6 +91,7 @@ The goal is a complete loop for two players over the internet. Each drives to th
 - [x] **M1.05** Let each app choose its sky, fog, sun and startup camera pose. Keep the current values as engine defaults. Prove an unchanged appearance in all three apps.
 - [x] **M1.06** Let each app supply its session protocol ID so that a new game needs no transport change. Keep the three existing IDs byte for byte and reject invitations from another game.
 - [x] **M1.07** Give the engine one package for safe save files and use it for the Winter Valley world and its pressed snow. Keep file names, formats and behavior. Add a checklist to `AGENTS.md` for where new code belongs.
+- [x] **M1.08** Move window and graphics settings into the engine. Each app supplies its own `config/window.ron`. Keep the look and startup window of all three apps.
 
 **M1.01 verification on Windows against `f96d0b8`.** All 44 Rust files, the lockfile, configuration, content and assets matched by hash. After normalizing paths, Cargo reported the same nine packages, 14 targets, 14 local dependencies and features. Workspace, architecture, headless and feature checks passed before and after the move. Both runs passed 73 regular tests and all ten desktop probes run separately, including local host and guest windows. Both launchers worked.
 
@@ -107,6 +108,8 @@ All nine winter positions and parked states, 30 camera measurements and six fram
 **M1.04 verification.** On Windows, the portal opened RPG singleplayer and separate snowmobile host and join windows. It opened Winter Valley directly in singleplayer, and Escape returned to the normal menu. Direct local host-and-guest tests for both prototypes verified authority, guest movement and disconnect cleanup. A wrong-game invite was rejected. Winter Valley's host and guest desktop probes passed, and the nine winter drive samples matched M1.03. Public relays are tracked separately.
 
 **M1.05 and M1.06 verification.** On Windows, captures of the RPG courtyard and snowmobile course, all six framing images and the first three winter captures matched the previous build. Later winter captures and positions varied between two runs of the previous build, and the new build stayed within a similar range. Workspace, architecture, headless and feature checks passed, along with both local multiplayer window probes. A client with a different protocol ID was rejected. Old and new builds were not connected to each other, and public relays remain under MP.04.
+
+**M1.08 verification.** On Windows, captures of the RPG courtyard and snowmobile course matched the previous build in every sampled pixel, with the same titles and window sizes. A changed size and render scale took effect in the snowmobile course. Workspace, architecture, headless and feature checks passed, along with all seven Winter Valley window probes and two quality probes.
 
 ## M2 through M5 simulation
 

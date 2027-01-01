@@ -1,6 +1,7 @@
 use bevy::prelude::*;
 use game_camera::{CameraTarget, CheckSightLine, OrbitPlugin, SightLine};
 use game_core::{ReadActions, SpawnPlayer};
+use game_rendering::display::DisplayPlugin;
 use game_rpg::CourtyardPlugin;
 use game_sessions::{Controls, LobbyMenuPlugin, LocalActor, SessionPhase, StartMode};
 
@@ -17,6 +18,7 @@ fn main() -> AppExit {
 fn run() -> Result<AppExit, String> {
     let assets = concat!(env!("CARGO_MANIFEST_DIR"), "/assets");
     let orbit = OrbitPlugin::load(concat!(env!("CARGO_MANIFEST_DIR"), "/config/camera.ron"))?;
+    let display = DisplayPlugin::load(concat!(env!("CARGO_MANIFEST_DIR"), "/config/window.ron"))?;
     let mut app = App::new();
     app.insert_resource(StartMode::parse(std::env::args_os().skip(1))?);
     app.add_plugins(
@@ -25,16 +27,11 @@ fn run() -> Result<AppExit, String> {
                 file_path: assets.into(),
                 ..default()
             })
-            .set(WindowPlugin {
-                primary_window: Some(Window {
-                    title: "RPG Courtyard  |  W/S walk  A/D turn  Shift run  Space jump".into(),
-                    resolution: (1280, 720).into(),
-                    ..default()
-                }),
-                ..default()
-            }),
+            .set(display.window(true))
+            .set(display.image_plugin()),
     )
     .add_plugins((
+        display,
         CourtyardPlugin,
         LobbyMenuPlugin("RPG Courtyard"),
         orbit,
@@ -90,4 +87,14 @@ fn read_keys(keys: Res<ButtonInput<KeyCode>>, mut actions: ResMut<Controls>) {
         jump: keys.just_pressed(KeyCode::Space),
         ..default()
     };
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn window_settings_are_valid() {
+        DisplayPlugin::load("config/window.ron").unwrap();
+    }
 }

@@ -43,6 +43,8 @@ Both packages keep their small amounts of startup and scene code local. The shar
 
 M1.05 moved the sky, fog, sun and startup camera pose into an `Environment` resource. Each app inserts its own values and the renderer reads them once at startup. The prototypes repeat the current default values so that a later engine change cannot alter their look. Changing the environment during play stays out of scope until a game needs it.
 
+M1.08 moved window and graphics settings into `game_rendering` because they only choose values for its `Quality`. Each app reads its own `window.ron` through `DisplayPlugin`. The debug console that changes the window during play stays in Winter Valley.
+
 ## Costs and alternatives
 
 - The first move leaves some sandbox concepts in infrastructure packages. Record those explicitly and keep M1 open until independent consumers work. Directory names alone cannot prove reuse.

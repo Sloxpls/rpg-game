@@ -228,7 +228,7 @@ impl Settings {
             PresentMode::AutoNoVsync
         }
     }
-    pub fn window(&self, visible: bool) -> Window {
+    fn window(&self, visible: bool) -> Window {
         Window {
             title: self.title.clone(),
             visible,
@@ -290,8 +290,44 @@ impl Settings {
     }
 }
 
+/// Applies one game's [`Settings`]. Pass `window` and `image_plugin` to Bevy's `DefaultPlugins`.
+pub struct DisplayPlugin {
+    settings: Settings,
+    quality: crate::Quality,
+}
+
+impl DisplayPlugin {
+    pub fn load(path: &str) -> Result<Self, String> {
+        Ok(Self::new(Settings::load(path)?)?)
+    }
+
+    pub fn new(settings: Settings) -> Result<Self, &'static str> {
+        let quality = settings.graphics.quality()?;
+        Ok(Self { settings, quality })
+    }
+
+    pub fn window(&self, visible: bool) -> WindowPlugin {
+        WindowPlugin {
+            primary_window: Some(self.settings.window(visible)),
+            ..default()
+        }
+    }
+
+    pub fn image_plugin(&self) -> ImagePlugin {
+        self.quality.image_plugin()
+    }
+}
+
+impl Plugin for DisplayPlugin {
+    fn build(&self, app: &mut App) {
+        app.insert_resource(self.quality)
+            .insert_resource(self.settings.clone())
+            .add_systems(Last, pace);
+    }
+}
+
 /// Caps the frame rate. Real wall time keeps a debug pause from affecting frame pacing.
-pub fn pace(settings: Res<Settings>, mut previous: Local<Option<Instant>>) {
+fn pace(settings: Res<Settings>, mut previous: Local<Option<Instant>>) {
     if settings.fps_limit == 0 {
         *previous = None;
         return;
@@ -351,6 +387,27 @@ mod tests {
 #[cfg(test)]
 mod graphics_tests {
     use super::*;
+
+    #[test]
+    fn plugin_applies_the_chosen_settings() {
+        let mut settings = Settings::load("../../config/window.ron").unwrap();
+        settings.width = 1920;
+        settings.graphics.render_percent = 75;
+        settings.graphics.anisotropy = 8;
+        let display = DisplayPlugin::new(settings.clone()).unwrap();
+        let window = display.window(false).primary_window.unwrap();
+        assert_eq!(window.physical_width(), 1920);
+        assert!(!window.visible);
+        assert_eq!(display.image_plugin().default_sampler.anisotropy_clamp, 8);
+        let mut app = App::new();
+        app.add_plugins(display);
+        app.update();
+        assert_eq!(app.world().resource::<crate::Quality>().render_percent, 75);
+        assert_eq!(app.world().resource::<Settings>().width, 1920);
+
+        settings.graphics.render_percent = 10;
+        assert!(DisplayPlugin::new(settings).is_err());
+    }
 
     #[test]
     fn legacy_defaults_and_invalid_quality_values() {

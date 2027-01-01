@@ -157,7 +157,7 @@ Console changes last for this session. Edit [window settings](config/window.ron)
 
 ### Graphics quality
 
-Edit the graphics block in the same file and restart the game. Missing values use the defaults below.
+Edit the graphics block in the same file and restart the game. The prototypes use the same settings in [games/rpg/config/window.ron](games/rpg/config/window.ron) and [games/snowmobile/config/window.ron](games/snowmobile/config/window.ron), except `shader_preview`, which only Winter Valley shows. Missing values use the defaults below.
 
 | Setting | Default | Options |
 |---|---:|---|

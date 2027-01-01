@@ -1,0 +1,8 @@
+(
+    title: "Snowmobile Test Course  |  W/S throttle and reverse  A/D steer  Space brake",
+    width: 1280, height: 720,
+    mode: windowed,
+    vsync: true,
+    fps_limit: 0,
+    graphics: (render_percent: 100, msaa: 4, shadow_size: 2048),
+)
