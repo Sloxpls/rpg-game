@@ -4,7 +4,7 @@ use game_core::{BodyKind, BoxSize, MotionRequest, Player, SteerPlayer, SurfaceMa
 use game_physics::{ControllerPlugin, SimulationPlugin};
 use game_sessions::{Controls, RemoteControls, SessionPlugin, SessionProtocol};
 
-const PROTOCOL: SessionProtocol = SessionProtocol::new("rpg-courtyard/session/1");
+const PROTOCOL: SessionProtocol = SessionProtocol::new("rpg-courtyard/session/2");
 
 pub struct CourtyardPlugin;
 

@@ -1,7 +1,7 @@
 //! Sandbox locomotion. Does not read hardware, own a camera or create meshes.
 mod riding;
 mod snowmobile;
-pub use riding::{PlaceSnowmobiles, RideActions, Snowmobile, Snowmobiles};
+pub use riding::{PlaceSnowmobiles, RideActions, Snowmobile, Snowmobiles, take_over};
 
 /// An actor driven by a separate input provider, such as a guest on the host.
 #[derive(Component)]
@@ -13,6 +13,8 @@ pub struct RemoteControl {
     pub actions: Actions,
     pub yaw: f32,
     pub manual_yaw: f32,
+    /// One request to mount or step off, kept until the next simulated frame.
+    pub toggle_ride: bool,
 }
 
 use bevy::prelude::*;
@@ -167,7 +169,7 @@ pub fn spawn_guest(world: &mut World, slot: usize) -> Option<Entity> {
     };
     let center = surface.translation.xz();
     let half = (size.xz() * 0.5 - Vec2::splat(settings.edge_margin)).max(Vec2::ZERO);
-    let offset = Vec2::new((slot % 4) as f32 * 2., (slot / 4) as f32 * 2.);
+    let offset = Vec2::new((slot % 4) as f32 * 2., (slot / 4) as f32 * 4.);
     let at = (center + offset).clamp(center - half, center + half);
     Some(
         world
@@ -213,7 +215,10 @@ fn walk(
                     remote.actions,
                     remote.yaw,
                     std::mem::take(&mut remote.manual_yaw),
-                    RideActions::default(),
+                    RideActions {
+                        toggle_ride: dt > 0. && std::mem::take(&mut remote.toggle_ride),
+                        ..default()
+                    },
                 );
                 remote.actions.jump = false;
                 sample

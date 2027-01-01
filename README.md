@@ -1,6 +1,6 @@
 # Winter Valley
 
-Explore a streamed winter landscape on foot, on a snowmobile in singleplayer, or on foot with friends in a private session. Two standalone prototypes share its Bevy engine and have their own startup, controls and content.
+Explore a streamed winter landscape on foot or on a snowmobile, alone or with friends in a private session. Two standalone prototypes share its Bevy engine and have their own startup, controls and content.
 
 **For contributors** · [Current architecture](docs/ARCHITECTURE.md) · [Where to make changes](docs/MODULES.md) · [Engine migration](ENGINE_MIGRATION_PLAN.md) · [Roadmap](docs/ROADMAP.md)
 
@@ -31,15 +31,15 @@ In the host window, copy the invitation. Open the **same game** as a guest, past
 
 Each command opens its game's mode menu. Press Esc during play to return to the menu, or close the window to quit. The courtyard exercises walking and collision. The snowmobile course exercises throttle, braking and steering with the current kinematic capsule. See the [standalone verification commands](docs/DEVELOPMENT.md#standalone-apps).
 
-## Private multiplayer (walking co-op)
+## Private multiplayer
 
 1. Select **Host Game** and wait for the private session to start.
 2. Select **Copy Invite** and send the code privately to your friend. The bearer invitation contains the host's public endpoint address and a temporary token, valid for 15 minutes.
 3. Your friend copies the code, opens **Join Game** and selects **Paste & Connect** (or Ctrl+V).
 4. Both sides show the private lobby and connected players. The host selects **Start Game** and everyone enters Winter Valley. Up to eight players (including the host) can join, including after the game starts.
-5. Walk using the usual movement controls. Every player has their own camera. Esc disconnects a guest or ends the game if pressed by the host.
+5. Everyone starts on a snowmobile. Drive, park and walk with the usual controls. You can take any free snowmobile. Every player has their own camera. Esc disconnects a guest or ends the game if pressed by the host.
 
-Iroh tries direct encrypted connectivity or uses its default public relays. No VPN installation or manual router configuration is needed by the protocol. If the relay is unavailable, the host displays a direct-only warning; remote reachability then depends on the network. The host automatically replaces the code every 15 minutes. If it expires, select **Copy Invite** again and send the new code privately. Connected players stay in the session. Walking, jumping, crouching and avatar poses are simulated by the host. Guests receive authoritative snapshots at 20 Hz. Snowmobiles are available in Singleplayer only until ownership is synchronized. Physics props, save synchronization, reconnect and prediction are future checkpoints. Direct local connections are verified; public-relay and cross-network availability still require verification. See [network verification](docs/DEVELOPMENT.md#network-verification).
+Iroh tries direct encrypted connectivity or uses its default public relays. No VPN installation or manual router configuration is needed by the protocol. If the relay is unavailable, the host displays a direct-only warning; remote reachability then depends on the network. The host automatically replaces the code every 15 minutes. If it expires, select **Copy Invite** again and send the new code privately. Connected players stay in the session. Walking, jumping and crouching are simulated by the host. Each snowmobile is simulated by its driver's computer, so steering responds at once. The host decides who rides which machine. A machine stays where it is when its driver leaves the game. Physics props, save synchronization, reconnect and prediction are future checkpoints. Direct local connections are verified; public-relay and cross-network availability still require verification. See [network verification](docs/DEVELOPMENT.md#network-verification).
 
 ## Winter course
 
@@ -49,7 +49,7 @@ Press **M** to toggle a north-up map covering 768 m. The orange arrow is you, wh
 
 The world streams in 48 m sections with no course walls. Every player uses the same fixed seed. Both sides should run the same build. The old [winter course](content/areas/winter.ron) remains a test fixture.
 
-In Singleplayer you start on a snowmobile. Hold **W** to accelerate, **A/D** to steer and **S** or **Space** to brake. Release the throttle to coast. Hold **R** for one second to select reverse. The two rear warning lights flash red in reverse. Release **R** and use **W** to back up. Hold **R** again for one second to select forward. On the left stick, push forward for throttle, pull back to brake and steer sideways. Press **E** on the ground to park and step off, then press **E** within two metres to ride again. The parked sled is visual only. Riding uses the character capsule with additional clearance checks. Snow and frozen lakes currently use the same handling.
+You start on a snowmobile. Hold **W** to accelerate, **A/D** to steer and **S** or **Space** to brake. Release the throttle to coast. Hold **R** for one second to select reverse. The two rear warning lights flash red in reverse. Release **R** and use **W** to back up. Hold **R** again for one second to select forward. On the left stick, push forward for throttle, pull back to brake and steer sideways. Press **E** on the ground to park and step off, then press **E** within two metres to ride again. The parked sled is visual only. Riding uses the character capsule with additional clearance checks. Snow and frozen lakes currently use the same handling.
 
 On foot, hold W to move forward or S to back up. Hold A or D to turn left or right, in place or while moving. Release the key to stop turning. The left stick uses camera-relative movement. Hold Left Alt to walk slowly, Shift to sprint or Ctrl to crouch. Press Space to jump from supported ground. Release Ctrl to stand when there is room. Edit [controls](config/controls.ron) and restart to rebind keys. The camera follows from above and swings behind you as you turn. During play the game locks and hides the cursor while focused. Move the mouse horizontally to turn, even when standing still, or vertically to adjust camera pitch. Hold the right mouse button to use the pointer. Release it to resume aiming. Press W to move in the direction you aimed. Close the window to exit. The [meadow](content/areas/meadow.ron) and [cube scene](content/areas/test.ron) are test fixtures.
 

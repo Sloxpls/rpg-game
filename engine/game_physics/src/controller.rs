@@ -1,5 +1,5 @@
 use super::*;
-use game_core::{GroundContact, MotionRequest, Player, SteerPlayer};
+use game_core::{ExternalMotion, GroundContact, MotionRequest, Player, SteerPlayer};
 
 pub struct ControllerPlugin;
 
@@ -10,6 +10,7 @@ pub struct LimitPlayerMotion;
 impl Plugin for ControllerPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Limits>()
+            .add_observer(resume)
             .add_systems(
                 Update,
                 attach
@@ -29,11 +30,14 @@ struct Motor {
     platform: Option<(Entity, Vec3)>,
 }
 
-type NewWalker = (
-    With<Player>,
-    Without<RigidBody>,
-    Without<game_core::ExternalMotion>,
-);
+type NewWalker = (With<Player>, Without<RigidBody>, Without<ExternalMotion>);
+
+/// An actor that returns from external motion starts without old momentum or platform contact.
+fn resume(returned: On<Remove<ExternalMotion>>, mut motors: Query<&mut Motor>) {
+    if let Ok(mut motor) = motors.get_mut(returned.entity) {
+        *motor = Motor::default();
+    }
+}
 
 fn attach(mut commands: Commands, players: Query<Entity, NewWalker>) {
     for entity in &players {
@@ -92,7 +96,10 @@ fn resize(
     mut commands: Commands,
     time: Res<Time>,
     spatial: SpatialQuery,
-    mut players: Query<(Entity, &Transform, &MotionRequest, &mut GroundContact)>,
+    mut players: Query<
+        (Entity, &Transform, &MotionRequest, &mut GroundContact),
+        Without<ExternalMotion>,
+    >,
 ) {
     if time.delta().is_zero() {
         return;
@@ -132,13 +139,16 @@ fn move_player(
     movement: MoveAndSlide,
     spatial: SpatialQuery,
     platforms: Query<&Position, With<MovingPlatform>>,
-    mut players: Query<(
-        &mut Transform,
-        &Collider,
-        &mut Motor,
-        &mut MotionRequest,
-        &mut GroundContact,
-    )>,
+    mut players: Query<
+        (
+            &mut Transform,
+            &Collider,
+            &mut Motor,
+            &mut MotionRequest,
+            &mut GroundContact,
+        ),
+        Without<ExternalMotion>,
+    >,
 ) {
     let dt = time.delta_secs();
     if dt <= 0. {

@@ -1,21 +1,37 @@
+mod track;
+mod vehicles;
+
+#[cfg(test)]
+pub(super) use vehicles::SessionVehicle;
+
 use bevy::prelude::*;
 use game_app::actors::{NetworkPlay, SessionPlayer};
 use game_core::{
     Actions, ExternalMotion, GroundContact, ManualYawDelta, Player, SpawnPlayer, ViewYaw,
 };
 use game_network::{NetworkState, PlayerInput, PlayerPose};
-use game_player::{RemoteControl, RemotePlayer};
+use game_player::{PlaceSnowmobiles, RemoteControl, RemotePlayer};
 use game_world::Phase;
 
 use crate::menu::Selection;
+
+/// First byte of a command from a guest. The rest belongs to the feature that reads it.
+pub(super) const EQUIPMENT: u8 = 1;
+const RIDE: u8 = 2;
+
+/// Equipment commands received by the host, waiting for the gear rules.
+#[derive(Resource, Default)]
+pub(super) struct EquipmentCommands(pub Vec<(u64, Vec<u8>)>);
 
 pub(super) struct MultiplayerPlugin;
 impl Plugin for MultiplayerPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<GuestSample>()
+            .init_resource::<EquipmentCommands>()
+            .init_resource::<vehicles::GuestRide>()
             .add_systems(
                 Update,
-                (sync_session, sample_guest, interpolate)
+                (sync_session, vehicles::request, interpolate, track::play)
                     .chain()
                     .before(SpawnPlayer)
                     .run_if(in_state(Phase::Sandbox))
@@ -23,7 +39,13 @@ impl Plugin for MultiplayerPlugin {
             )
             .add_systems(
                 PostUpdate,
-                publish_host
+                (
+                    sample_guest,
+                    vehicles::hand_off,
+                    (publish_host, vehicles::publish),
+                )
+                    .chain()
+                    .after(PlaceSnowmobiles)
                     .run_if(in_state(Phase::Sandbox))
                     .run_if(resource_exists::<NetworkPlay>),
             )
@@ -50,9 +72,19 @@ struct TargetPose {
     sequence: u64,
 }
 
-fn cleanup(mut commands: Commands, mut sample: ResMut<GuestSample>) {
+fn cleanup(mut commands: Commands) {
     commands.remove_resource::<NetworkPlay>();
-    *sample = default();
+    commands.insert_resource(GuestSample::default());
+    commands.insert_resource(EquipmentCommands::default());
+    commands.insert_resource(vehicles::GuestRide::default());
+}
+
+fn actor(world: &mut World, id: u64) -> Option<Entity> {
+    world
+        .query::<(Entity, &SessionPlayer)>()
+        .iter(world)
+        .find(|(_, player)| player.0 == id)
+        .map(|(entity, _)| entity)
 }
 
 /// Network worker handles transport and validates datagrams. Only this app adapter
@@ -74,6 +106,11 @@ fn sync_session(world: &mut World) {
     }
     let inputs = if authoritative {
         session.remote_inputs()
+    } else {
+        Vec::new()
+    };
+    let commands = if authoritative {
+        session.take_commands()
     } else {
         Vec::new()
     };
@@ -117,6 +154,7 @@ fn sync_session(world: &mut World) {
                         SessionPlayer(id),
                         DespawnOnExit(Phase::Sandbox),
                     ));
+                    vehicles::provide(world, entity, id, &roster);
                     Some(entity)
                 });
             let Some(entity) = entity else {
@@ -142,9 +180,31 @@ fn sync_session(world: &mut World) {
                 cursor.look = input.look;
                 cursor.jumps = input.jump_count;
             }
+            if let Some(driven) = input.vehicle {
+                vehicles::accept(world, entity, driven);
+            }
+        }
+        for (id, command) in commands {
+            match command.split_first() {
+                Some((&EQUIPMENT, message)) => world
+                    .resource_mut::<EquipmentCommands>()
+                    .0
+                    .push((id, message.to_vec())),
+                Some((&RIDE, message)) => {
+                    if let Some(rider) = actor(world, id) {
+                        vehicles::command(world, rider, message);
+                    }
+                }
+                _ => {}
+            }
         }
     } else if let Some(snapshot) = snapshot {
+        vehicles::follow(world, local_id, &snapshot.vehicles);
+        let held = world.resource::<vehicles::GuestRide>().is_held();
         for pose in snapshot.poses {
+            if held && pose.id == local_id {
+                continue;
+            }
             let transform = Transform::from_translation(Vec3::from_array(pose.position))
                 .with_rotation(Quat::from_array(pose.rotation).normalize());
             let entity =
@@ -197,6 +257,7 @@ fn sample_guest(
     yaw: Res<ViewYaw>,
     manual: Res<ManualYawDelta>,
     mut sample: ResMut<GuestSample>,
+    (ride, driven): (Res<vehicles::GuestRide>, vehicles::Driven),
 ) {
     if mode.is_none_or(|mode| mode.authoritative) {
         return;
@@ -218,6 +279,7 @@ fn sample_guest(
         sprint: actions.sprint,
         slow: actions.slow,
         crouch: actions.crouch,
+        vehicle: driven.vehicle(&ride),
     });
 }
 

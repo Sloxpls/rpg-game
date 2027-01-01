@@ -23,6 +23,59 @@ pub struct PlayerInput {
     pub sprint: bool,
     pub slow: bool,
     pub crouch: bool,
+    /// The machine this player simulates. The game checks the claim and the pose.
+    pub vehicle: Option<DrivenVehicle>,
+}
+
+/// The pose of a machine, measured on the clock of the computer that simulates it.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct VehiclePose {
+    /// Seconds on that clock. Only differences between poses are meaningful.
+    pub time: f64,
+    pub position: [f32; 3],
+    pub rotation: [f32; 4],
+    /// Signed steering angle in radians.
+    pub steer: f32,
+    pub reverse: bool,
+    pub grounded: bool,
+}
+
+/// The host raises `claim` whenever the driver changes, so late packets from an earlier
+/// driver never match.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct DrivenVehicle {
+    pub id: u8,
+    pub claim: u32,
+    pub pose: VehiclePose,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct VehicleState {
+    pub vehicle: DrivenVehicle,
+    pub driver: Option<PlayerId>,
+}
+
+impl DrivenVehicle {
+    /// The wire format, also for games that put a pose in a reliable command.
+    pub fn to_bytes(&self) -> Vec<u8> {
+        let mut bytes = vec![self.id];
+        bytes.extend(self.claim.to_le_bytes());
+        bytes.extend(self.pose.time.to_le_bytes());
+        let pose = &self.pose;
+        for value in pose.position.into_iter().chain(pose.rotation) {
+            bytes.extend(value.to_le_bytes());
+        }
+        bytes.extend(pose.steer.to_le_bytes());
+        bytes.push(u8::from(pose.reverse) | u8::from(pose.grounded) << 1);
+        bytes
+    }
+
+    /// Returns None for a wrong length, invalid numbers or a rotation that is not normalized.
+    pub fn from_bytes(bytes: &[u8]) -> Option<Self> {
+        let mut r = Reader(bytes);
+        let vehicle = r.vehicle()?;
+        r.0.is_empty().then_some(vehicle)
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -39,6 +92,7 @@ pub struct WorldSnapshot {
     pub started: bool,
     pub players: Vec<PlayerId>,
     pub poses: Vec<PlayerPose>,
+    pub vehicles: Vec<VehicleState>,
 }
 
 #[derive(Clone, Debug)]
@@ -71,6 +125,8 @@ pub(super) struct GameState {
     pub snapshot: WorldSnapshot,
     pub local_input: PlayerInput,
     pub local_sampled: Option<Instant>,
+    /// Diagnostics only. Applied to everything this side receives.
+    pub receive_delay: Duration,
     peers: BTreeMap<PlayerId, Peer>,
     next_id: PlayerId,
 }
@@ -160,6 +216,18 @@ impl GameState {
                 .filter(|pose| lobby.players.contains(&pose.id))
                 .copied()
                 .collect(),
+            vehicles: if lobby.started {
+                self.snapshot
+                    .vehicles
+                    .iter()
+                    .map(|state| VehicleState {
+                        driver: state.driver.filter(|id| lobby.players.contains(id)),
+                        ..*state
+                    })
+                    .collect()
+            } else {
+                Vec::new()
+            },
             players: lobby.players,
         }
     }
@@ -191,7 +259,15 @@ pub(super) fn encode_input(sequence: u64, input: PlayerInput) -> Vec<u8> {
         bytes.extend(value.to_le_bytes());
     }
     bytes.extend(input.jump_count.to_le_bytes());
-    bytes.push(u8::from(input.sprint) | u8::from(input.slow) << 1 | u8::from(input.crouch) << 2);
+    bytes.push(
+        u8::from(input.sprint)
+            | u8::from(input.slow) << 1
+            | u8::from(input.crouch) << 2
+            | u8::from(input.vehicle.is_some()) << 3,
+    );
+    if let Some(vehicle) = input.vehicle {
+        bytes.extend(vehicle.to_bytes());
+    }
     bytes
 }
 
@@ -208,8 +284,13 @@ fn decode_input(bytes: &[u8]) -> Option<(u64, PlayerInput)> {
     let look = r.float()?;
     let jump_count = u32::from_le_bytes(r.take()?);
     let flags = r.byte()?;
+    let vehicle = if flags & 8 != 0 {
+        Some(r.vehicle()?)
+    } else {
+        None
+    };
     if !r.0.is_empty()
-        || flags > 7
+        || flags > 15
         || [movement[0], movement[1], drive, turn]
             .iter()
             .any(|v| v.abs() > 1.)
@@ -230,6 +311,7 @@ fn decode_input(bytes: &[u8]) -> Option<(u64, PlayerInput)> {
             sprint: flags & 1 != 0,
             slow: flags & 2 != 0,
             crouch: flags & 4 != 0,
+            vehicle,
         },
     ))
 }
@@ -249,6 +331,11 @@ pub(super) fn encode_snapshot(snapshot: &WorldSnapshot) -> Vec<u8> {
             bytes.extend(v.to_le_bytes());
         }
         bytes.push(u8::from(pose.crouched));
+    }
+    bytes.push(snapshot.vehicles.len() as u8);
+    for state in &snapshot.vehicles {
+        bytes.extend(state.driver.unwrap_or_default().to_le_bytes());
+        bytes.extend(state.vehicle.to_bytes());
     }
     bytes
 }
@@ -285,11 +372,7 @@ fn decode_snapshot(bytes: &[u8]) -> Option<WorldSnapshot> {
         if !players.contains(&id) || poses.iter().any(|p| p.id == id) {
             return None;
         }
-        let position = [r.float()?, r.float()?, r.float()?];
-        let rotation = [r.float()?, r.float()?, r.float()?, r.float()?];
-        if !(0.99..=1.01).contains(&rotation.iter().map(|v| v * v).sum::<f32>()) {
-            return None;
-        }
+        let (position, rotation) = (r.position()?, r.rotation()?);
         poses.push(PlayerPose {
             id,
             position,
@@ -297,11 +380,29 @@ fn decode_snapshot(bytes: &[u8]) -> Option<WorldSnapshot> {
             crouched: r.boolean()?,
         });
     }
+    let count = usize::from(r.byte()?);
+    if count > CAPACITY || (!started && count != 0) {
+        return None;
+    }
+    let mut vehicles = Vec::<VehicleState>::with_capacity(count);
+    for _ in 0..count {
+        let driver = Some(r.id()?).filter(|id| *id != 0);
+        let vehicle = r.vehicle()?;
+        if driver.is_some_and(|id| !players.contains(&id))
+            || vehicles.iter().any(|other| {
+                other.vehicle.id == vehicle.id || (driver.is_some() && other.driver == driver)
+            })
+        {
+            return None;
+        }
+        vehicles.push(VehicleState { vehicle, driver });
+    }
     r.0.is_empty().then_some(WorldSnapshot {
         sequence,
         started,
         players,
         poses,
+        vehicles,
     })
 }
 
@@ -322,6 +423,38 @@ impl Reader<'_> {
         let value = f32::from_le_bytes(self.take()?);
         value.is_finite().then_some(value)
     }
+    fn position(&mut self) -> Option<[f32; 3]> {
+        Some([self.float()?, self.float()?, self.float()?])
+    }
+    fn rotation(&mut self) -> Option<[f32; 4]> {
+        let value = [self.float()?, self.float()?, self.float()?, self.float()?];
+        (0.99..=1.01)
+            .contains(&value.iter().map(|v| v * v).sum::<f32>())
+            .then_some(value)
+    }
+    fn vehicle(&mut self) -> Option<DrivenVehicle> {
+        let id = self.byte()?;
+        let claim = u32::from_le_bytes(self.take()?);
+        let time = f64::from_le_bytes(self.take()?);
+        let (position, rotation) = (self.position()?, self.rotation()?);
+        let steer = self.float()?;
+        let flags = self.byte()?;
+        if !(0. ..=1e9).contains(&time) || steer.abs() > 1. || flags > 3 {
+            return None;
+        }
+        Some(DrivenVehicle {
+            id,
+            claim,
+            pose: VehiclePose {
+                time,
+                position,
+                rotation,
+                steer,
+                reverse: flags & 1 != 0,
+                grounded: flags & 2 != 0,
+            },
+        })
+    }
     fn boolean(&mut self) -> Option<bool> {
         match self.byte()? {
             0 => Some(false),
@@ -334,6 +467,67 @@ impl Reader<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn vehicle(id: u8) -> DrivenVehicle {
+        DrivenVehicle {
+            id,
+            claim: u32::MAX,
+            pose: VehiclePose {
+                time: 1234.5678,
+                position: [8000., -4., -8000.],
+                rotation: [0., 0., 0., 1.],
+                steer: -0.5,
+                reverse: true,
+                grounded: true,
+            },
+        }
+    }
+
+    #[test]
+    fn driven_vehicles_survive_the_wire_and_reject_bad_values() {
+        let input = PlayerInput {
+            drive: 1.,
+            vehicle: Some(vehicle(3)),
+            ..Default::default()
+        };
+        let packet = encode_input(7, input);
+        assert_eq!(decode_input(&packet), Some((7, input)));
+        assert_eq!(decode_input(&packet[..packet.len() - 1]), None);
+        let good = vehicle(3);
+        assert_eq!(DrivenVehicle::from_bytes(&good.to_bytes()), Some(good));
+        for change in [
+            |pose: &mut VehiclePose| pose.time = f64::NAN,
+            |pose: &mut VehiclePose| pose.time = -1.,
+            |pose: &mut VehiclePose| pose.position[1] = f32::INFINITY,
+            |pose: &mut VehiclePose| pose.rotation = [0.; 4],
+            |pose: &mut VehiclePose| pose.steer = 2.,
+        ] {
+            let mut bad = good;
+            change(&mut bad.pose);
+            assert_eq!(DrivenVehicle::from_bytes(&bad.to_bytes()), None);
+        }
+    }
+
+    #[test]
+    fn snapshots_reject_a_shared_driver_and_drop_a_departed_one() {
+        let mut host = GameState::host();
+        let guest = host.admit().unwrap();
+        host.started = true;
+        let state = |id, driver| VehicleState {
+            vehicle: vehicle(id),
+            driver,
+        };
+        host.snapshot.vehicles = vec![state(1, Some(HOST_ID)), state(2, Some(guest))];
+        let sent = host.outgoing_snapshot(1);
+        assert_eq!(decode_snapshot(&encode_snapshot(&sent)), Some(sent.clone()));
+        for bad in [state(2, Some(HOST_ID)), state(1, None), state(2, Some(99))] {
+            let mut sent = sent.clone();
+            sent.vehicles[1] = bad;
+            assert_eq!(decode_snapshot(&encode_snapshot(&sent)), None);
+        }
+        host.depart(guest);
+        assert_eq!(host.outgoing_snapshot(2).vehicles[1].driver, None);
+    }
     #[test]
     fn capacity_names_departure_and_connection_bound_input() {
         let mut game = GameState::host();
@@ -369,7 +563,7 @@ mod tests {
     }
 
     #[test]
-    fn a_full_lobby_leaves_most_of_a_datagram_free() {
+    fn a_full_lobby_with_vehicles_fits_in_one_datagram() {
         let players: Vec<_> = (1..=CAPACITY as u64).collect();
         let snapshot = WorldSnapshot {
             sequence: u64::MAX,
@@ -383,12 +577,19 @@ mod tests {
                     crouched: true,
                 })
                 .collect(),
+            vehicles: players
+                .iter()
+                .map(|&id| VehicleState {
+                    vehicle: vehicle(id as u8),
+                    driver: Some(id),
+                })
+                .collect(),
             players,
         };
         let packet = encode_snapshot(&snapshot);
         assert_eq!(decode_snapshot(&packet), Some(snapshot));
-        // QUIC only promises a little over a kilobyte. Keep room for vehicle poses.
-        assert!(packet.len() <= 512, "{} bytes", packet.len());
+        // QUIC only promises a little over a kilobyte.
+        assert!(packet.len() <= 900, "{} bytes", packet.len());
     }
 
     #[test]
@@ -407,6 +608,7 @@ mod tests {
                 rotation: [0., 0., 0., 1.],
                 crouched: false,
             }],
+            vehicles: Vec::new(),
         };
         guest.accept_snapshot(&encode_snapshot(&snapshot));
         let mut stale = snapshot.clone();

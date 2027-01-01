@@ -3,6 +3,7 @@ pub(crate) mod model;
 mod state;
 mod view;
 
+use crate::multiplayer::{EQUIPMENT, EquipmentCommands};
 use bevy::prelude::*;
 use game_app::actors::{NetworkPlay, SessionPlayer};
 use game_camera::CameraTarget;
@@ -153,7 +154,7 @@ fn sync(
     defs: Res<Catalog>,
     mut request: ResMut<Request>,
     mut panel: ResMut<Panel>,
-    net: Option<Res<NetworkPlay>>,
+    (net, mut received): (Option<Res<NetworkPlay>>, ResMut<EquipmentCommands>),
     menu: Res<crate::menu::Selection>,
     players: Query<(&Transform, Option<&SessionPlayer>), With<game_core::Player>>,
 ) {
@@ -169,12 +170,12 @@ fn sync(
             panel.cached = raw;
         }
         if request.command != 0 && !request.sent {
-            request.sent = session.send_command(request.command.to_le_bytes().to_vec());
+            let mut message = vec![EQUIPMENT];
+            message.extend(request.command.to_le_bytes());
+            request.sent = session.send_command(message);
         }
     } else {
-        let mut commands: Vec<_> = session
-            .map(|s| s.take_commands())
-            .unwrap_or_default()
+        let mut commands: Vec<_> = std::mem::take(&mut received.0)
             .into_iter()
             .filter_map(|(id, raw)| Some((id, u64::from_le_bytes(raw.try_into().ok()?))))
             .collect();

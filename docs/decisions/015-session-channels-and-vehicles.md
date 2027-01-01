@@ -1,6 +1,6 @@
 # 015 · Separate reliable session data from poses, and let drivers simulate their machines
 
-**Accepted by the owner on 2027-01-01.** The channel is implemented in step V0.1.1. Driver simulation is the plan for V0.1.3.
+**Accepted by the owner on 2027-01-01.** The channel is implemented in step V0.1.1. Driver simulation is implemented in step V0.1.3.
 
 ## Two kinds of data
 
@@ -21,4 +21,10 @@ The whole shared state is resent after a change. That is simple and sufficient f
 
 Host simulation would delay a guest's steering by a full round trip plus smoothing. Prediction with correction would hide the delay, but it is the hardest option to build with suspension and snow contact. The driver's computer therefore simulates the machine being driven and the host relays its pose. Every computer already builds the same terrain collision.
 
-The cost is weaker protection against cheating, which is acceptable between invited friends. Collisions between machines can look slightly wrong. The host keeps lasting values and can refuse impossible positions. Walking keeps its current host simulation. Towing between two drivers needs its own design after version 0.1.
+The host numbers every change of driver. Each pose carries that number, so a late packet can never move a machine that has changed hands. Stepping off sends the final pose over the reliable channel, which keeps the machine exactly where the driver left it.
+
+Others see a machine about 100 ms late plus the network delay. Each pose carries the driver's own time, so uneven packets still play back at an even speed. The same smoothing for walking can follow if it is needed.
+
+A session holds at most eight machines. A newcomer to a full world gets a free one moved to the start, preferably one whose owner has left. V0.1.4 can replace this with lasting ownership.
+
+The cost is weaker protection against cheating, which is acceptable between invited friends. Collisions between machines can look slightly wrong. The host keeps lasting values and refuses movement above 110 m/s beyond a short allowance. Walking keeps its current host simulation. Towing between two drivers needs its own design after version 0.1.

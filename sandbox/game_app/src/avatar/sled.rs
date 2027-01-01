@@ -178,7 +178,7 @@ pub(super) fn build_sled(
 }
 
 impl Rig {
-    fn advance(&mut self, pose: &Transform, sled: &Snowmobile, grounded: bool, dt: f32) {
+    fn advance(&mut self, pose: &Transform, sled: &Snowmobile, dt: f32) {
         self.steering = sled.ski_angle;
         self.warning = if sled.reverse && sled.rider.is_some() {
             Some((self.warning.unwrap_or(0.) + dt) % 0.64)
@@ -188,7 +188,7 @@ impl Rig {
         self.emitted = 0;
         self.speed = 0.;
         let previous = self.previous.take();
-        if !grounded || sled.rider.is_none() {
+        if !sled.grounded || sled.rider.is_none() {
             self.carry = 0.;
             return;
         }
@@ -212,15 +212,10 @@ impl Rig {
 
 pub(super) fn advance_rig(
     time: Res<Time>,
-    riders: Query<&GroundContact>,
     mut machines: Query<(&Transform, &Snowmobile, &mut Rig)>,
 ) {
     for (pose, sled, mut rig) in &mut machines {
-        let grounded = sled
-            .rider
-            .and_then(|rider| riders.get(rider).ok())
-            .is_some_and(|contact| contact.normal.is_some());
-        rig.advance(pose, sled, grounded, time.delta_secs());
+        rig.advance(pose, sled, time.delta_secs());
     }
 }
 
@@ -301,25 +296,28 @@ pub(super) fn spray(
 fn track_follows_ground_travel_only_and_warning_flashes() {
     let mut rig = Rig::default();
     let mut sled = Snowmobile::ridden_by(Entity::PLACEHOLDER);
+    sled.grounded = true;
     let mut pose = Transform::default();
-    rig.advance(&pose, &sled, true, 0.1);
+    rig.advance(&pose, &sled, 0.1);
     pose.translation.z = -1.;
-    rig.advance(&pose, &sled, true, 0.1);
+    rig.advance(&pose, &sled, 0.1);
     assert_eq!(rig.phase, 1.);
     assert!(rig.emitted > 0);
-    rig.advance(&pose, &sled, true, 0.1);
+    rig.advance(&pose, &sled, 0.1);
     assert_eq!(rig.emitted, 0);
     sled.reverse = true;
     pose.translation.z = 0.;
-    rig.advance(&pose, &sled, true, 0.1);
+    rig.advance(&pose, &sled, 0.1);
     assert_eq!(rig.phase, 0.);
     assert!(rig.warning.unwrap() < 0.32);
     pose.translation.z = 1.;
-    rig.advance(&pose, &sled, false, 0.25);
+    sled.grounded = false;
+    rig.advance(&pose, &sled, 0.25);
+    sled.grounded = true;
     assert!(rig.warning.unwrap() > 0.32);
     assert_eq!((rig.phase, rig.emitted), (0., 0));
     sled.rider = None;
-    rig.advance(&pose, &sled, true, 0.1);
+    rig.advance(&pose, &sled, 0.1);
     assert!(rig.warning.is_none());
     assert!(belt(0, -0.01).translation.distance(belt(0, 0.).translation) < 0.011);
 }

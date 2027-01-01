@@ -1,7 +1,7 @@
 //! Ordered, lossless messages next to the datagrams. The host publishes one shared state and
 //! guests send commands. Each direction uses its own QUIC stream, so a large state never
 //! delays poses and a slow guest never delays the others.
-use crate::PlayerId;
+use crate::{PlayerId, gameplay::GameState};
 use iroh::endpoint::{Connection, RecvStream, SendStream};
 use std::sync::{Arc, Mutex};
 use tokio::sync::{mpsc, watch};
@@ -65,6 +65,13 @@ async fn read(stream: &mut RecvStream, limit: usize) -> Option<Vec<u8>> {
     Some(message)
 }
 
+async fn hold(game: &Mutex<GameState>) {
+    let delay = game.lock().unwrap().receive_delay;
+    if !delay.is_zero() {
+        tokio::time::sleep(delay).await;
+    }
+}
+
 // Each loop below owns its stream and runs until the connection or session ends. Reads are not
 // cancel-safe, so poll these futures to completion rather than recreating them in a select loop.
 
@@ -84,10 +91,12 @@ pub(crate) async fn publish_state(
 pub(crate) async fn receive_state(
     connection: &Connection,
     shared: &watch::Sender<Arc<[u8]>>,
+    game: &Mutex<GameState>,
 ) -> Option<()> {
     let mut stream = connection.accept_uni().await.ok()?;
     loop {
         let state = read(&mut stream, MAX_SHARED_STATE).await?;
+        hold(game).await;
         shared.send_replace(state.into());
     }
 }
@@ -107,10 +116,12 @@ pub(crate) async fn receive_commands(
     connection: &Connection,
     id: PlayerId,
     commands: &mpsc::Sender<(PlayerId, Vec<u8>)>,
+    game: &Mutex<GameState>,
 ) -> Option<()> {
     let mut stream = connection.accept_uni().await.ok()?;
     loop {
         let command = read(&mut stream, MAX_COMMAND).await?;
+        hold(game).await;
         commands.send((id, command)).await.ok()?;
     }
 }

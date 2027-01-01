@@ -37,9 +37,12 @@ fn prepare_local_player(
         if let Some(network) = &network {
             entity.insert(SessionPlayer(network.local_id));
             if !network.authoritative {
+                // The host supplies the pose and the machines.
                 entity.insert(ExternalMotion);
+                continue;
             }
-        } else if !start.is_empty() {
+        }
+        if !start.is_empty() {
             commands.spawn((
                 Snowmobile::ridden_by(player),
                 *pose,

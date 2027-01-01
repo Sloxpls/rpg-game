@@ -1,0 +1,458 @@
+//! Two complete headless games on a real local connection.
+use super::*;
+use crate::gear::model::{Camp, LOCKER};
+use bevy::{state::app::StatesPlugin, time::TimeUpdateStrategy};
+use game_app::actors::SessionPlayer;
+use game_core::{ExternalMotion, MainCamera, Player};
+use game_player::{RemotePlayer, Snowmobile};
+use std::{
+    thread,
+    time::{Duration, Instant},
+};
+
+fn app() -> App {
+    let mut app = App::new();
+    app.add_plugins((MinimalPlugins, StatesPlugin, TransformPlugin))
+        .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_secs_f64(
+            1. / 60.,
+        )))
+        .init_resource::<ButtonInput<KeyCode>>()
+        .init_resource::<ButtonInput<MouseButton>>()
+        .insert_resource(game_world::Area::wilderness())
+        .init_resource::<Assets<Mesh>>()
+        .init_resource::<Assets<Image>>()
+        .init_resource::<Assets<StandardMaterial>>()
+        .init_resource::<RideActions>()
+        .insert_resource(crate::gear::model::Catalog::load("../../content/items.ron").unwrap())
+        .add_plugins((crate::wilds::WildsPlugin, crate::gear::GearPlugin))
+        .add_plugins((
+            game_world::WorldPlugin,
+            game_app::actors::SandboxPlayerPlugin,
+            game_player::PlayerPlugin::load("../../config/movement.ron").unwrap(),
+            game_camera::OrbitPlugin::load("../../config/camera.ron").unwrap(),
+            game_physics::SimulationPlugin,
+            game_physics::ControllerPlugin,
+            MenuPlugin,
+        ));
+    app.world_mut().spawn((MainCamera, Transform::default()));
+    app.finish();
+    app.cleanup();
+    app.update();
+    app.world_mut().resource_mut::<Selection>().connectivity = Connectivity::DirectOnly;
+    app
+}
+fn tap(app: &mut App, key: KeyCode) {
+    app.world_mut()
+        .resource_mut::<ButtonInput<KeyCode>>()
+        .press(key);
+    app.update();
+    app.world_mut()
+        .resource_mut::<ButtonInput<KeyCode>>()
+        .reset_all();
+    app.update();
+}
+fn poses(app: &mut App) -> Vec<(u64, Vec3, bool, bool)> {
+    let world = app.world_mut();
+    let mut players: Vec<_> = world
+        .query::<(
+            &SessionPlayer,
+            &Transform,
+            Has<RemotePlayer>,
+            Has<ExternalMotion>,
+        )>()
+        .iter(world)
+        .map(|(id, pose, remote, replica)| (id.0, pose.translation, remote, replica))
+        .collect();
+    players.sort_by_key(|p| p.0);
+    players
+}
+fn tick(host: &mut App, guest: &mut App) {
+    host.update();
+    guest.update();
+    thread::sleep(Duration::from_millis(12));
+}
+#[track_caller]
+fn until(host: &mut App, guest: &mut App, mut condition: impl FnMut(&mut App, &mut App) -> bool) {
+    let deadline = Instant::now() + Duration::from_secs(20);
+    while !condition(host, guest) {
+        assert!(
+            Instant::now() < deadline,
+            "host/guest gameplay transition timed out: {:?} {:?}",
+            (machines(host), poses(host)),
+            (machines(guest), poses(guest))
+        );
+        tick(host, guest);
+    }
+}
+
+/// Host and join through the real menus. Returns both games in the world.
+fn connect() -> (App, App) {
+    let (mut host, mut guest) = (app(), app());
+    tap(&mut host, KeyCode::ArrowDown);
+    tap(&mut host, KeyCode::Enter);
+    until(&mut host, &mut guest, |h, _| {
+        h.world()
+            .resource::<Selection>()
+            .session
+            .as_ref()
+            .unwrap()
+            .invite_code()
+            .is_ok()
+    });
+    let code = host
+        .world()
+        .resource::<Selection>()
+        .session
+        .as_ref()
+        .unwrap()
+        .invite_code()
+        .unwrap();
+    {
+        let mut menu = guest.world_mut().resource_mut::<Selection>();
+        menu.show(Screen::Join);
+        menu.join_code(&code);
+    }
+    until(&mut host, &mut guest, |h, g| {
+        h.world()
+            .resource::<Selection>()
+            .session
+            .as_ref()
+            .unwrap()
+            .lobby()
+            .players
+            .len()
+            == 2
+            && g.world()
+                .resource::<Selection>()
+                .session
+                .as_ref()
+                .unwrap()
+                .lobby()
+                .players
+                .len()
+                == 2
+    });
+    tap(&mut host, KeyCode::ArrowDown);
+    tap(&mut host, KeyCode::Enter);
+    until(&mut host, &mut guest, |h, g| {
+        poses(h).len() == 2 && poses(g).len() == 2
+    });
+    (host, guest)
+}
+
+/// Every machine as its position and the session ID of its driver, in a stable order.
+fn machines(app: &mut App) -> Vec<(Vec3, Option<u64>)> {
+    let world = app.world_mut();
+    let players: Vec<_> = world
+        .query::<(Entity, &SessionPlayer)>()
+        .iter(world)
+        .map(|(entity, id)| (entity, id.0))
+        .collect();
+    let mut machines: Vec<_> = world
+        .query::<(&crate::multiplayer::SessionVehicle, &Snowmobile, &Transform)>()
+        .iter(world)
+        .map(|(vehicle, sled, pose)| {
+            let driver = players
+                .iter()
+                .find(|(entity, _)| sled.rider == Some(*entity));
+            (vehicle.id, pose.translation, driver.map(|(_, id)| *id))
+        })
+        .collect();
+    machines.sort_by_key(|machine| machine.0);
+    machines
+        .into_iter()
+        .map(|(_, at, driver)| (at, driver))
+        .collect()
+}
+fn press_ride(app: &mut App) {
+    app.world_mut().resource_mut::<RideActions>().toggle_ride = true;
+    app.update();
+    app.world_mut().resource_mut::<RideActions>().toggle_ride = false;
+}
+fn move_player(app: &mut App, id: u64, to: Vec3) {
+    let world = app.world_mut();
+    let mut actors = world.query::<(&SessionPlayer, &mut Transform)>();
+    for (player, mut pose) in actors.iter_mut(world) {
+        if player.0 == id {
+            pose.translation = to;
+        }
+    }
+}
+fn agree(host: &mut App, guest: &mut App) -> bool {
+    let (host, guest) = (machines(host), machines(guest));
+    host.len() == guest.len()
+        && host
+            .iter()
+            .zip(&guest)
+            .all(|(h, g)| h.1 == g.1 && h.0.distance(g.0) < 0.02)
+}
+
+#[test]
+fn multiplayer_walkers_share_authoritative_world_and_keep_independent_cameras() {
+    let (mut host, mut guest) = connect();
+    until(&mut host, &mut guest, |_, g| !poses(g)[1].3);
+    tick(&mut host, &mut guest);
+    for (app, authoritative) in [(&mut host, true), (&mut guest, false)] {
+        let world = app.world_mut();
+        let local_id = world.resource::<NetworkPlay>().local_id;
+        let mut actors = world.query::<(
+            &SessionPlayer,
+            Has<game_core::MotionRequest>,
+            Has<game_camera::CameraTarget>,
+        )>();
+        for (session, has_controller, camera_target) in actors.iter(world) {
+            // A guest simulates itself while it rides its own machine.
+            assert_eq!(has_controller, authoritative || session.0 == local_id);
+            assert_eq!(camera_target, session.0 == local_id);
+        }
+    }
+    press_ride(&mut host);
+    press_ride(&mut guest);
+    until(&mut host, &mut guest, |h, g| {
+        [h, g]
+            .iter_mut()
+            .all(|app| machines(app).iter().all(|m| m.1.is_none()))
+    });
+    for _ in 0..20 {
+        tick(&mut host, &mut guest);
+    }
+    let initial = poses(&mut host);
+    assert!(!initial[0].2 && !initial[0].3 && initial[1].2 && !initial[1].3);
+    let guest_initial = poses(&mut guest);
+    assert!(guest_initial[0].2 && guest_initial[0].3 && !guest_initial[1].2 && guest_initial[1].3);
+    host.world_mut().resource_mut::<Actions>().movement = Vec2::NEG_Y;
+    guest.world_mut().resource_mut::<Actions>().movement = Vec2::X;
+    for _ in 0..90 {
+        tick(&mut host, &mut guest);
+    }
+    *host.world_mut().resource_mut::<Actions>() = default();
+    *guest.world_mut().resource_mut::<Actions>() = default();
+    for _ in 0..40 {
+        tick(&mut host, &mut guest);
+    }
+
+    let host_poses = poses(&mut host);
+    let guest_poses = poses(&mut guest);
+    assert!(
+        host_poses[0].1.distance(initial[0].1) > 2.,
+        "{host_poses:?}"
+    );
+    assert!(
+        host_poses[1].1.distance(initial[1].1) > 2.,
+        "{host_poses:?}"
+    );
+    let host_move = (host_poses[0].1 - initial[0].1).xz().normalize();
+    let guest_move = (host_poses[1].1 - initial[1].1).xz().normalize();
+    assert!(
+        host_move.dot(guest_move).abs() < 0.4,
+        "{host_move:?} {guest_move:?}"
+    );
+    for (h, g) in host_poses.iter().zip(&guest_poses) {
+        assert!(h.1.distance(g.1) < 0.15, "{h:?} != {g:?}");
+    }
+    for (app, local) in [(&mut host, host_poses[0].1), (&mut guest, guest_poses[1].1)] {
+        let world = app.world_mut();
+        let camera = world
+            .query_filtered::<&Transform, With<MainCamera>>()
+            .single(world)
+            .unwrap();
+        assert!(camera.translation.distance(local + Vec3::Y * 1.8) < 9.);
+        assert!(
+            camera
+                .forward()
+                .dot((local + Vec3::Y * 1.8 - camera.translation).normalize())
+                > 0.98
+        );
+        assert_eq!(
+            world
+                .query_filtered::<Entity, With<Snowmobile>>()
+                .iter(world)
+                .count(),
+            2
+        );
+    }
+    let guest_id = guest.world().resource::<NetworkPlay>().local_id;
+    {
+        let w = host.world_mut();
+        let mut actors = w.query::<(&SessionPlayer, &mut Transform)>();
+        for (player, mut pose) in actors.iter_mut(w) {
+            if player.0 == guest_id {
+                pose.translation = LOCKER + Vec3::Z;
+            }
+        }
+    }
+    until(&mut host, &mut guest, |_, g| {
+        poses(g)[1].1.distance(LOCKER) < 1.5
+    });
+    tap(&mut guest, KeyCode::KeyF);
+    tap(&mut guest, KeyCode::Enter);
+    until(&mut host, &mut guest, |h, g| {
+        [h, g].iter().all(|app| {
+            let camp = app.world().resource::<Camp>();
+            camp.members
+                .get(&guest_id)
+                .is_some_and(|m| m.pack.0.get(&2) == Some(&1))
+                && !camp.chest.0.contains_key(&2)
+        })
+    });
+    tap(&mut guest, KeyCode::Escape);
+    until(&mut host, &mut guest, |h, _| poses(h).len() == 1);
+    assert!(guest.world().get_resource::<NetworkPlay>().is_none());
+    assert_eq!(
+        guest
+            .world_mut()
+            .query::<&Mesh3d>()
+            .iter(guest.world())
+            .count(),
+        0
+    );
+    let world = guest.world_mut();
+    assert_eq!(
+        world
+            .query_filtered::<Entity, With<Player>>()
+            .iter(world)
+            .count(),
+        0
+    );
+    tap(&mut host, KeyCode::Escape);
+    assert!(host.world().resource::<Selection>().session.is_none());
+}
+
+#[test]
+fn each_driver_simulates_its_own_machine_across_a_slow_connection() {
+    let (mut host, mut guest) = connect();
+    for app in [&mut host, &mut guest] {
+        let session = &app.world().resource::<Selection>().session;
+        session
+            .as_ref()
+            .unwrap()
+            .set_receive_delay(Duration::from_millis(80));
+    }
+    let id = guest.world().resource::<NetworkPlay>().local_id;
+    // Index 0 is the machine the host started on and 1 the guest's. IDs have no fixed order.
+    let swap = std::cell::Cell::new(false);
+    let machines = |app: &mut App| {
+        let mut list = machines(app);
+        if swap.get() {
+            list.reverse();
+        }
+        list
+    };
+    until(&mut host, &mut guest, |h, g| {
+        [h, g]
+            .iter_mut()
+            .all(|app| machines(app).iter().filter(|m| m.1.is_some()).count() == 2)
+            && !poses(g)[1].3
+    });
+    swap.set(machines(&mut host)[0].1 != Some(1));
+
+    // The guest's machine answers at once, before the host can know about it.
+    let start = machines(&mut guest)[1].0;
+    guest.world_mut().resource_mut::<Actions>().drive = 1.;
+    for _ in 0..4 {
+        tick(&mut host, &mut guest);
+    }
+    assert!(machines(&mut guest)[1].0.distance(start) > 0.05);
+    assert!(machines(&mut host)[1].0.distance(start) < 0.01);
+    host.world_mut().resource_mut::<Actions>().drive = 0.5;
+    for _ in 0..90 {
+        tick(&mut host, &mut guest);
+    }
+    for app in [&mut host, &mut guest] {
+        *app.world_mut().resource_mut::<Actions>() = default();
+        app.world_mut().resource_mut::<RideActions>().brake = true;
+    }
+    for _ in 0..30 {
+        tick(&mut host, &mut guest);
+    }
+    until(&mut host, &mut guest, agree);
+    let at = machines(&mut host);
+    assert!(
+        at[1].0.distance(start) > 10. && at[0].0.length() > 4.,
+        "{at:?}"
+    );
+    // The avatar sits on its machine in both games.
+    for app in [&mut host, &mut guest] {
+        for (pose, machine) in poses(app).iter().zip(machines(app)) {
+            assert!(pose.1.distance(machine.0) < 0.001);
+        }
+    }
+
+    // The host refuses an impossible jump and the guest continues from the accepted place.
+    move_player(&mut guest, id, at[1].0 + Vec3::X * 900.);
+    for _ in 0..3 {
+        tick(&mut host, &mut guest);
+    }
+    assert!(machines(&mut guest)[1].0.distance(at[1].0) > 800.);
+    until(&mut host, &mut guest, |h, g| {
+        agree(h, g) && machines(g)[1].0.distance(at[1].0) < 1.
+    });
+    assert!(machines(&mut host)[1].0.distance(at[1].0) < 1.);
+
+    // Step off while rolling. The machine stays where the guest left it.
+    guest.world_mut().resource_mut::<RideActions>().brake = false;
+    guest.world_mut().resource_mut::<Actions>().drive = 1.;
+    for _ in 0..40 {
+        tick(&mut host, &mut guest);
+    }
+    let left = machines(&mut guest)[1].0;
+    press_ride(&mut guest);
+    *guest.world_mut().resource_mut::<Actions>() = default();
+    until(&mut host, &mut guest, |h, g| {
+        agree(h, g) && machines(g)[1].1.is_none() && poses(g)[1].3
+    });
+    assert!(machines(&mut host)[1].0.distance(left) < 0.05);
+    until(&mut host, &mut guest, |_, g| {
+        (1. ..1.3).contains(&poses(g)[1].1.xz().distance(left.xz()))
+    });
+
+    // Both reach for the same machine in the same moment. Exactly one gets it.
+    press_ride(&mut host);
+    for player in [1, id] {
+        move_player(&mut host, player, left + Vec3::X * 0.8);
+    }
+    until(&mut host, &mut guest, |h, g| {
+        agree(h, g) && poses(g).iter().all(|p| p.1.distance(left) < 1.2)
+    });
+    press_ride(&mut guest);
+    for _ in 0..12 {
+        tick(&mut host, &mut guest);
+    }
+    press_ride(&mut host);
+    for _ in 0..40 {
+        tick(&mut host, &mut guest);
+    }
+    until(&mut host, &mut guest, agree);
+    let driver = machines(&mut host)[1].1;
+    assert!(driver.is_some());
+    assert_eq!(machines(&mut host)[0].1, None);
+
+    // Hand the machine to the guest, who then leaves the game at full speed.
+    if driver == Some(1) {
+        press_ride(&mut host);
+        until(&mut host, &mut guest, |h, g| {
+            agree(h, g) && machines(g)[1].1.is_none()
+        });
+        press_ride(&mut guest);
+    }
+    until(&mut host, &mut guest, |h, g| {
+        machines(h)[1].1 == Some(id) && !poses(g)[1].3
+    });
+    guest.world_mut().resource_mut::<Actions>().drive = 1.;
+    for _ in 0..60 {
+        tick(&mut host, &mut guest);
+    }
+    tap(&mut guest, KeyCode::Escape);
+    until(&mut host, &mut guest, |h, _| poses(h).len() == 1);
+    tick(&mut host, &mut guest);
+    let parked = machines(&mut host);
+    assert!(parked[1].1.is_none() && parked[1].0.distance(left) > 3.);
+    for _ in 0..20 {
+        tick(&mut host, &mut guest);
+    }
+    assert_eq!(machines(&mut host), parked);
+    // The host can take the machine that stayed behind.
+    move_player(&mut host, 1, parked[1].0);
+    press_ride(&mut host);
+    assert_eq!(machines(&mut host)[1].1, Some(1));
+}

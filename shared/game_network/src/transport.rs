@@ -2,13 +2,14 @@ use crate::gameplay::{GameState, TICK, encode_input, encode_snapshot};
 use crate::reliable;
 use crate::{
     HOST_ID, Invitation, InviteError, InviteIssuer, Lobby, PROOF_LEN, PlayerId, PlayerInput,
-    PlayerPose, WorldSnapshot,
+    PlayerPose, VehicleState, WorldSnapshot,
 };
 use iroh::{
     Endpoint, EndpointAddr, RelayMode,
     endpoint::{Connection, QuicTransportConfig, presets},
 };
 use std::{
+    collections::VecDeque,
     sync::{Arc, Mutex},
     thread,
     time::{Duration, Instant},
@@ -255,6 +256,19 @@ impl NetworkSession {
         }
     }
 
+    /// Machines and their drivers. At most `CAPACITY` with distinct IDs and distinct drivers.
+    pub fn set_vehicles(&self, vehicles: Vec<VehicleState>) {
+        let mut game = self.game.lock().unwrap();
+        if game.local_id == HOST_ID {
+            game.snapshot.vehicles = vehicles;
+        }
+    }
+
+    /// Diagnostics only. Hold everything this side receives for a while, as a distant peer would.
+    pub fn set_receive_delay(&self, delay: Duration) {
+        self.game.lock().unwrap().receive_delay = delay;
+    }
+
     /// Publish the state every guest should hold, such as inventories and the shared world.
     /// Guests always receive the newest state but can skip intermediate ones.
     /// Returns false on a guest or above `MAX_SHARED_STATE` bytes. The previous state then stays.
@@ -480,7 +494,7 @@ async fn host(
                             tokio::select! {
                                 _ = host_peer(&connection, id, &shared, &updates) => {}
                                 _ = reliable::publish_state(&connection, state) => {}
-                                _ = reliable::receive_commands(&connection, id, &commands) => {}
+                                _ = reliable::receive_commands(&connection, id, &commands, &shared) => {}
                             }
                             connection.close(0u8.into(), b"session ended");
                             id
@@ -585,7 +599,7 @@ async fn join(
     game.lock().unwrap().local_id = id;
     tokio::select! {
         _ = guest_peer(&connection, game, updates) => {}
-        _ = reliable::receive_state(&connection, &reliable.shared) => {}
+        _ = reliable::receive_state(&connection, &reliable.shared, game) => {}
         _ = reliable::send_commands(&connection, &mut reliable.outgoing) => {}
     }
     connection.close(0u8.into(), b"session ended");
@@ -641,6 +655,30 @@ fn path_kind(connection: &Connection) -> PathKind {
         })
 }
 
+/// The next datagram, held back by the diagnostic delay. Cancel-safe while `held` outlives it.
+async fn receive(
+    connection: &Connection,
+    held: &mut VecDeque<(tokio::time::Instant, Vec<u8>)>,
+    game: &Mutex<GameState>,
+) -> Option<Vec<u8>> {
+    loop {
+        let due = held.front().map(|(due, _)| *due);
+        tokio::select! {
+            data = connection.read_datagram() => {
+                let data = data.ok()?.to_vec();
+                let delay = game.lock().unwrap().receive_delay;
+                if delay.is_zero() && held.is_empty() {
+                    return Some(data);
+                }
+                held.push_back((tokio::time::Instant::now() + delay, data));
+            }
+            _ = async { tokio::time::sleep_until(due.unwrap()).await }, if due.is_some() => {
+                return held.pop_front().map(|(_, data)| data);
+            }
+        }
+    }
+}
+
 async fn host_peer(
     connection: &Connection,
     id: PlayerId,
@@ -650,11 +688,12 @@ async fn host_peer(
     let mut poll = interval(TICK);
     poll.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
     let mut sequence = 0;
+    let mut held = VecDeque::new();
     loop {
         tokio::select! {
             _ = connection.closed() => break,
-            data = connection.read_datagram() => {
-                let Ok(data) = data else { break; };
+            data = receive(connection, &mut held, game) => {
+                let Some(data) = data else { break; };
                 game.lock().unwrap().accept_input(id, &data);
             }
             _ = poll.tick() => {
@@ -675,12 +714,13 @@ async fn guest_peer(
     let mut poll = interval(TICK);
     poll.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
     let mut sequence = 0;
+    let mut held = VecDeque::new();
     set_state(updates, NetworkState::GuestConnected(path_kind(connection)));
     loop {
         tokio::select! {
             _ = connection.closed() => break,
-            data = connection.read_datagram() => {
-                let Ok(data) = data else { break; };
+            data = receive(connection, &mut held, game) => {
+                let Some(data) = data else { break; };
                 game.lock().unwrap().accept_snapshot(&data);
             }
             _ = poll.tick() => {

@@ -341,14 +341,16 @@ cargo test -p game_network --test two_process forced_relay -- --ignored --nocapt
 
 The forced-relay diagnostic disables all direct IP transports and checks that both processes report the relay path. It requires the public relay service and is ignored by default. For MP.04 acceptance, additionally test on two separate networks (for example home broadband and mobile hotspot) using the actual host and join menus. Copy the invitation over a private channel, paste it on the guest, confirm both sides show the same authenticated session and record direct or relay path. Stop the host and confirm the guest disconnects. Repeat on a network that cannot establish a direct connection and observe relay. Never include the invitation in logs or screenshots. No router changes or VPN installation should be required. Do not mark MP.04 complete until the cross-network checks pass.
 
-For walking co-op, the default transport tests also exercise the seven-guest capacity, full rejection, unique session labels, departure, late join and movement/pose datagrams exchanged by separate processes. The game app test runs two independent headless Bevy worlds using the real menu, transport, movement controller, physics and cameras:
+For co-op, the default transport tests also exercise the seven-guest capacity, full rejection, unique session labels, departure, late join and movement/pose datagrams exchanged by separate processes. The game app tests run two independent headless Bevy worlds using the real menu, transport, movement controller, physics and cameras:
 
 ```sh
-cargo test -p game_app --bin game_app multiplayer_walkers_share_authoritative_world_and_keep_independent_cameras
+cargo test -p game_app --bin game_app multiplayer_
 cargo test -p game_app --bin game_app multiplayer_window -- --ignored --nocapture
 cargo test -p game_app --bin game_app multiplayer_guest_window -- --ignored --nocapture
 ```
 
-The desktop smoke starts a direct private lobby and walks a connected guest on the host. Inspect `target/multiplayer-lobby.png` and `target/multiplayer-world.png` for the connected roster and two avatar rigs. The guest desktop probe joins a running session and receives changing poses from a headless host; inspect `target/multiplayer-guest.png` for the local camera and remote avatar. Use the actual host and join menus across two devices for public internet verification. While hosting, copy the invite before starting if you want to send it to a late joiner. Stop hosting to revoke the invite. Snowmobiles remain singleplayer-only pending MP.10.
+The headless tests cover driving, a refused jump, stepping off at speed, two players reaching for one machine and leaving at full speed. They delay everything received by 80 ms on both sides with `set_receive_delay`.
+
+The desktop smoke starts a direct private lobby and shows a guest driving its snowmobile on the host. Inspect `target/multiplayer-lobby.png` and `target/multiplayer-world.png` for the connected roster and two mounted riders. The guest desktop probe joins a running session and receives changing poses from a headless host; inspect `target/multiplayer-guest.png` for the local camera and the host driving beside a walking guest. Use the actual host and join menus across two devices for public internet verification. While hosting, copy the invite before starting if you want to send it to a late joiner. Stop hosting to revoke the invite.
 
 **Previous network results at `28cfc59`.** Host, guest and winter desktop probes passed on Windows with an RTX 3060 and Vulkan at 1280 × 720. The forced public-relay diagnostic failed with `Failed(NoAddress)`. Four default public relay DNS lookups failed from that environment. Keep MP.04 open pending the OS clipboard and direct and relayed tests between separate networks.
