@@ -1,5 +1,6 @@
 //! Camera-relative sky and local time of day for Winter Valley.
 use super::land::noise;
+use bevy::time::{Real, Virtual};
 use bevy::{
     asset::RenderAssetUsages,
     camera::visibility::NoFrustumCulling,
@@ -11,6 +12,7 @@ use bevy::{
     },
     shader::ShaderRef,
 };
+use game_app::actors::NetworkPlay;
 use game_rendering::Environment;
 use game_world::Phase;
 use std::{
@@ -20,6 +22,7 @@ use std::{
 
 const DAY: Duration = Duration::from_secs(30 * 60);
 const NIGHT: Duration = Duration::from_secs(15 * 60);
+const CYCLE: Duration = DAY.saturating_add(NIGHT);
 // Both bodies stay within the highest view the chase camera can reach.
 const MAX_ELEVATION: f32 = 22. * PI / 180.;
 const DAY_HAZE: Vec3 = Vec3::new(0.66, 0.74, 0.86);
@@ -27,19 +30,103 @@ const NIGHT_HAZE: Vec3 = Vec3::new(0.018, 0.035, 0.075);
 const DUSK_HAZE: Vec3 = Vec3::new(0.55, 0.28, 0.22);
 
 #[derive(Resource)]
-struct SkyClock {
-    dawn: Duration,
-    #[cfg(test)]
-    offset: Duration,
+pub(super) struct SkyClock {
+    anchor: Duration,
+    phase: Duration,
+    networked: bool,
+    pub(super) revision: u64,
 }
 
 impl SkyClock {
-    fn elapsed(&self, time: &Time) -> Duration {
-        let elapsed = time.elapsed().saturating_sub(self.dawn);
-        #[cfg(test)]
-        let elapsed = elapsed + self.offset;
-        elapsed
+    fn now(&self, real: &Time<Real>, game: &Time<Virtual>) -> Duration {
+        if self.networked {
+            real.elapsed()
+        } else {
+            game.elapsed()
+        }
     }
+
+    fn elapsed(&self, now: Duration) -> Duration {
+        self.phase + now.saturating_sub(self.anchor)
+    }
+
+    fn set(&mut self, now: Duration, phase: Duration) {
+        self.anchor = now;
+        self.phase = phase;
+        self.revision += 1;
+    }
+
+    pub(super) fn sample(&self, now: Duration) -> [u8; 4] {
+        let millis = self.elapsed(now).as_millis() % CYCLE.as_millis();
+        (millis as u32).to_le_bytes()
+    }
+
+    pub(super) fn receive(&mut self, now: Duration, message: &[u8]) {
+        let Ok(bytes) = message.try_into() else {
+            return;
+        };
+        let phase = Duration::from_millis(u32::from_le_bytes(bytes).into());
+        if phase < CYCLE {
+            self.set(now, phase);
+        }
+    }
+}
+
+fn hour_phase(hour: u8) -> Option<Duration> {
+    match hour {
+        6..18 => Some(DAY * u32::from(hour - 6) / 12),
+        0..24 => Some(DAY + NIGHT * u32::from((hour + 6) % 24) / 12),
+        _ => None,
+    }
+}
+
+fn set_phase(world: &mut World, phase: Duration) -> Result<(), &'static str> {
+    let clock = world
+        .get_resource::<SkyClock>()
+        .ok_or("Enter Winter Valley first")?;
+    let now = clock.now(
+        world.resource::<Time<Real>>(),
+        world.resource::<Time<Virtual>>(),
+    );
+    world.resource_mut::<SkyClock>().set(now, phase);
+    Ok(())
+}
+
+pub(crate) fn accept_hour(world: &mut World, command: &[u8]) {
+    if let [hour] = command
+        && let Some(phase) = hour_phase(*hour)
+    {
+        let _ = set_phase(world, phase);
+    }
+}
+
+#[cfg(feature = "debug-tools")]
+pub(crate) fn request_hour(world: &mut World, hour: u8) -> Result<bool, &'static str> {
+    let phase = hour_phase(hour).ok_or("Hour must be a whole number from 0 to 23")?;
+    if world
+        .get_resource::<NetworkPlay>()
+        .is_some_and(|mode| !mode.authoritative)
+    {
+        let session = world
+            .get_resource::<crate::menu::Selection>()
+            .and_then(|menu| menu.session.as_ref())
+            .ok_or("No multiplayer session")?;
+        if !session.send_command(vec![crate::multiplayer::TIME_SET, hour]) {
+            return Err("Could not send time change. Try again.");
+        }
+        return Ok(false);
+    }
+    set_phase(world, phase)?;
+    Ok(true)
+}
+
+#[cfg(test)]
+pub(crate) fn elapsed(world: &World) -> Duration {
+    let clock = world.resource::<SkyClock>();
+    clock.elapsed(clock.now(
+        world.resource::<Time<Real>>(),
+        world.resource::<Time<Virtual>>(),
+    ))
 }
 
 struct SkyFrame {
@@ -52,9 +139,7 @@ struct SkyFrame {
 
 impl SkyFrame {
     fn at(elapsed: Duration) -> Self {
-        let phase = elapsed
-            .as_secs_f64()
-            .rem_euclid((DAY + NIGHT).as_secs_f64());
+        let phase = elapsed.as_secs_f64().rem_euclid(CYCLE.as_secs_f64());
         let angle = if phase < DAY.as_secs_f64() {
             PI * (phase / DAY.as_secs_f64()) as f32
         } else {
@@ -235,17 +320,21 @@ fn dome() -> Mesh {
 
 fn spawn(
     mut commands: Commands,
-    time: Res<Time>,
+    (real, game): (Res<Time<Real>>, Res<Time<Virtual>>),
+    network: Option<Res<NetworkPlay>>,
     mut images: ResMut<Assets<Image>>,
     mut meshes: ResMut<Assets<Mesh>>,
     camera: Query<Entity, With<Camera3d>>,
     materials: Option<ResMut<Assets<SkyMaterial>>>,
 ) {
-    commands.insert_resource(SkyClock {
-        dawn: time.elapsed(),
-        #[cfg(test)]
-        offset: Duration::ZERO,
-    });
+    let mut clock = SkyClock {
+        anchor: Duration::ZERO,
+        phase: Duration::ZERO,
+        networked: network.is_some(),
+        revision: 0,
+    };
+    clock.anchor = clock.now(&real, &game);
+    commands.insert_resource(clock);
     let (Some(mut materials), Ok(camera)) = (materials, camera.single()) else {
         return;
     };
@@ -274,14 +363,14 @@ fn end(mut commands: Commands) {
 
 fn paint(
     clock: Res<SkyClock>,
-    time: Res<Time>,
+    (real, game): (Res<Time<Real>>, Res<Time<Virtual>>),
     dome: Query<&MeshMaterial3d<SkyMaterial>, With<Sky>>,
     materials: Option<ResMut<Assets<SkyMaterial>>>,
     camera: Query<(&mut AmbientLight, &mut DistanceFog), With<Camera3d>>,
     light: Query<(&mut DirectionalLight, &mut Transform)>,
     clear: Option<ResMut<ClearColor>>,
 ) {
-    let frame = SkyFrame::at(clock.elapsed(&time));
+    let frame = SkyFrame::at(clock.elapsed(clock.now(&real, &game)));
     if let (Ok(handle), Some(mut materials)) = (dome.single(), materials)
         && let Some(mut material) = materials.get_mut(&handle.0)
     {
@@ -358,6 +447,32 @@ mod tests {
     }
 
     #[test]
+    fn clock_hours_and_network_samples_respect_cycle_boundaries() {
+        assert_eq!(hour_phase(6), Some(Duration::ZERO));
+        assert_eq!(hour_phase(12), Some(DAY / 2));
+        assert_eq!(hour_phase(15), Some(DAY * 3 / 4));
+        assert_eq!(hour_phase(18), Some(DAY));
+        assert_eq!(hour_phase(0), Some(DAY + NIGHT / 2));
+        assert_eq!(hour_phase(23), Some(DAY + NIGHT * 5 / 12));
+        assert_eq!(hour_phase(24), None);
+
+        let now = Duration::from_secs(31);
+        let mut clock = SkyClock {
+            anchor: now,
+            phase: DAY,
+            networked: true,
+            revision: 0,
+        };
+        clock.receive(now, &[1, 2]);
+        clock.receive(now, &(CYCLE.as_millis() as u32).to_le_bytes());
+        assert_eq!(clock.elapsed(now), DAY);
+        let after_wrap = now + NIGHT + Duration::from_millis(17);
+        assert_eq!(clock.sample(after_wrap), 17_u32.to_le_bytes());
+        clock.receive(after_wrap, &17_u32.to_le_bytes());
+        assert_eq!(clock.elapsed(after_wrap), Duration::from_millis(17));
+    }
+
+    #[test]
     fn local_clock_starts_on_entry_and_resets_on_reentry() {
         let step = Duration::from_millis(100);
         let mut app = App::new();
@@ -375,17 +490,19 @@ mod tests {
                 .resource_mut::<NextState<Phase>>()
                 .set(Phase::Sandbox);
             app.update();
-            let elapsed = |app: &App| {
-                app.world()
-                    .resource::<SkyClock>()
-                    .elapsed(app.world().resource::<Time>())
-            };
-            assert_eq!(elapsed(&app), Duration::ZERO);
+            assert_eq!(elapsed(app.world()), Duration::ZERO);
             app.update();
-            assert_eq!(elapsed(&app), step);
+            assert_eq!(elapsed(app.world()), step);
             app.world_mut().resource_mut::<Time<Virtual>>().pause();
             app.update();
-            assert_eq!(elapsed(&app), step);
+            assert_eq!(elapsed(app.world()), step);
+            #[cfg(feature = "debug-tools")]
+            {
+                assert!(request_hour(app.world_mut(), 0).unwrap());
+                assert!(request_hour(app.world_mut(), 24).is_err());
+                app.update();
+                assert_eq!(elapsed(app.world()), DAY + NIGHT / 2);
+            }
             app.world_mut().resource_mut::<Time<Virtual>>().unpause();
             app.world_mut()
                 .resource_mut::<NextState<Phase>>()
@@ -399,7 +516,14 @@ mod tests {
     #[test]
     #[ignore = "requires a desktop GPU"]
     fn cycle_desktop_probe() {
-        use bevy::render::view::screenshot::{Screenshot, ScreenshotCaptured, save_to_disk};
+        use bevy::{
+            input::{
+                ButtonState,
+                keyboard::{Key, KeyboardInput},
+            },
+            render::view::screenshot::{Screenshot, ScreenshotCaptured, save_to_disk},
+        };
+        use game_app::debug_input::DebugControls;
         use game_core::MainCamera;
 
         #[derive(Resource, Default)]
@@ -415,7 +539,9 @@ mod tests {
             PreUpdate,
             (|mut tick: Local<u32>,
               mut keys: ResMut<ButtonInput<KeyCode>>,
-              mut clock: Option<ResMut<SkyClock>>,
+              mut debug: ResMut<DebugControls>,
+              mut keyboard: MessageWriter<KeyboardInput>,
+              window: Single<Entity, With<Window>>,
               mut camera: Single<(Entity, &mut Transform), With<Camera3d>>,
               mut commands: Commands| {
                 *tick += 1;
@@ -428,12 +554,22 @@ mod tests {
                         commands.entity(camera.0).remove::<MainCamera>();
                     }
                     135 | 165 | 195 => {
-                        let time = match *tick {
-                            135 => Duration::from_secs(310),
-                            165 => DAY - Duration::from_secs(65),
-                            _ => DAY + Duration::from_secs(150),
+                        let hour = match *tick {
+                            135 => 8,
+                            165 => 17,
+                            _ => 20,
                         };
-                        clock.as_mut().unwrap().offset = time;
+                        debug.console = true;
+                        debug.line = format!("time set {hour}");
+                        keyboard.write(KeyboardInput {
+                            key_code: KeyCode::Enter,
+                            logical_key: Key::Enter,
+                            state: ButtonState::Pressed,
+                            text: None,
+                            repeat: false,
+                            window: *window,
+                        });
+                        let time = hour_phase(hour).unwrap();
                         let frame = SkyFrame::at(time);
                         let direction = if time < DAY { frame.sun } else { frame.moon };
                         camera.1.translation.y = 25.;
@@ -441,6 +577,7 @@ mod tests {
                             .1
                             .look_to(Vec3::new(direction.x, 0.02, direction.z), Vec3::Y);
                     }
+                    136 | 166 | 196 => debug.console = false,
                     _ => {}
                 }
             })
@@ -452,6 +589,8 @@ mod tests {
             |mut tick: Local<u32>,
              sky: Query<&GlobalTransform, With<Sky>>,
              camera: Single<&GlobalTransform, With<Camera3d>>,
+             clock: Option<Res<SkyClock>>,
+             game: Res<Time<Virtual>>,
              moon: Res<MoonCapture>,
              mut commands: Commands,
              mut exit: MessageWriter<AppExit>| {
@@ -470,6 +609,19 @@ mod tests {
                     }
                     _ => return,
                 };
+                let expected_hour = match label {
+                    "sun" => 8,
+                    "dusk" => 17,
+                    "moon" => 20,
+                    _ => 6,
+                };
+                assert!(
+                    clock
+                        .unwrap()
+                        .elapsed(game.elapsed())
+                        .abs_diff(hour_phase(expected_hour).unwrap())
+                        < Duration::from_secs(3)
+                );
                 assert_eq!(sky.single().unwrap().translation(), camera.translation());
                 let mut capture = commands.spawn(Screenshot::primary_window());
                 capture.observe(save_to_disk(format!("target/sky-{label}.png")));

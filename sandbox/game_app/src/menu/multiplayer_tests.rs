@@ -143,6 +143,64 @@ fn connect_pair(mut host: App, mut guest: App) -> (App, App) {
     (host, guest)
 }
 
+#[cfg(feature = "debug-tools")]
+#[test]
+fn time_changes_reach_the_host_existing_guests_and_late_guests() {
+    use crate::{multiplayer::TIME_SET, wilds::sky};
+    use bevy::time::Virtual;
+
+    let (mut host, mut guest) = connect();
+    assert!(sky::request_hour(host.world_mut(), 15).unwrap());
+    let near = |app: &App, seconds| {
+        sky::elapsed(app.world()).abs_diff(Duration::from_secs(seconds))
+            < Duration::from_millis(500)
+    };
+    until(&mut host, &mut guest, |h, g| near(h, 1350) && near(g, 1350));
+
+    let session = guest
+        .world()
+        .resource::<Selection>()
+        .session
+        .as_ref()
+        .unwrap();
+    assert!(session.send_command(vec![TIME_SET, 24]));
+    assert!(session.send_command(vec![TIME_SET, 1, 2]));
+    for _ in 0..10 {
+        tick(&mut host, &mut guest);
+    }
+    assert!(near(&host, 1350));
+
+    guest.world_mut().resource_mut::<Time<Virtual>>().pause();
+    let before = sky::elapsed(guest.world());
+    tick(&mut host, &mut guest);
+    assert!(sky::elapsed(guest.world()) > before);
+    assert!(!sky::request_hour(guest.world_mut(), 0).unwrap());
+    until(&mut host, &mut guest, |h, g| near(h, 2250) && near(g, 2250));
+
+    let code = host
+        .world()
+        .resource::<Selection>()
+        .session
+        .as_ref()
+        .unwrap()
+        .invite_code()
+        .unwrap();
+    let mut late = app();
+    {
+        let mut menu = late.world_mut().resource_mut::<Selection>();
+        menu.show(Screen::Join);
+        menu.join_code(&code);
+    }
+    until(&mut host, &mut late, |h, late| {
+        guest.update();
+        late.world().resource::<State<Phase>>().get() == &Phase::Sandbox
+            && sky::elapsed(h.world()).abs_diff(sky::elapsed(late.world()))
+                < Duration::from_millis(150)
+            && sky::elapsed(h.world()).abs_diff(sky::elapsed(guest.world()))
+                < Duration::from_millis(150)
+    });
+}
+
 /// Every machine as its position and the session ID of its driver, in a stable order.
 fn machines(app: &mut App) -> Vec<(Vec3, Option<u64>)> {
     let world = app.world_mut();

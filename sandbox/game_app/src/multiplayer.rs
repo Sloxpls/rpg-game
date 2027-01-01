@@ -19,6 +19,7 @@ pub(super) const EQUIPMENT: u8 = 1;
 const RIDE: u8 = 2;
 pub(super) const SNOW: u8 = 3;
 pub(super) const SLED: u8 = 4;
+pub(super) const TIME_SET: u8 = 5;
 
 /// Equipment commands received by the host, waiting for the gear rules.
 #[derive(Resource, Default)]
@@ -226,6 +227,9 @@ fn sync_session(world: &mut World) {
                     if let Some(rider) = actor(world, id) {
                         vehicles::command(world, rider, message);
                     }
+                }
+                Some((&TIME_SET, message)) if roster.contains(&id) => {
+                    crate::wilds::sky::accept_hour(world, message);
                 }
                 _ => {}
             }

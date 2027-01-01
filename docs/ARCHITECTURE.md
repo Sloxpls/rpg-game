@@ -47,6 +47,7 @@ The sections below describe Winter Valley.
 | Main camera transform | Presentation at creation, then orbit or detached debug flight | Bevy renderer |
 | `GroundCover` (loose depth and slickness at a point) | Winter Valley's terrain, from the world seed | Vehicle simulation. Without it the ground is firm. |
 | `Environment` (sky, fog, sun, sky light, startup camera pose) | App composition before startup, with engine defaults as fallback | Presentation reads it once at startup |
+| Winter Valley sky clock | The local world in singleplayer and the host in multiplayer | Guests advance between reliable phase samples. The sky, lighting, and fog read the resulting time. |
 | Avatar parts and visible sled | Sandbox avatar plugin | Bevy renderer |
 
 Shape, body and material descriptors are independent. An invisible collider needs no material. A visual box can omit `BodyKind`. The current area loader supplies both. Respawn to change the box shape. Material reload changes renderer resources while preserving body geometry.

@@ -1,18 +1,21 @@
-//! Pressed snow between players. Drivers send the strokes of their own machines to the host, which
-//! checks them and passes them on. Newcomers also get every quad that was pressed before.
+//! Reliable world messages for pressed snow and the sky clock.
 use super::{
     save::{read_quad, write_quad},
+    sky::SkyClock,
     trail::{Field, Stroke, Trails},
 };
 use crate::{
     menu::Selection,
     multiplayer::{SNOW, SnowCommands},
 };
-use bevy::prelude::*;
+use bevy::{prelude::*, time::Real};
 use flate2::{Compression, read::ZlibDecoder, write::ZlibEncoder};
 use game_app::actors::{NetworkPlay, SessionPlayer};
 use game_network::{MAX_COMMAND, MAX_MESSAGE, NetworkSession};
-use std::collections::{HashSet, VecDeque};
+use std::{
+    collections::{HashSet, VecDeque},
+    time::Duration,
+};
 
 /// Seconds between messages, as often as poses.
 const TICK: f32 = 0.05;
@@ -27,10 +30,13 @@ const BACKLOG: usize = 4000;
 /// The newest strokes always travel as strokes, since quads may not include them yet.
 const RECENT: usize = 1000;
 
-// Messages from the host start with one of these and the world seed.
+// Snow messages carry the world seed after their tag.
 const STROKES: u8 = 1;
 const QUADS: u8 = 2;
 const HEAD: usize = 5;
+
+const CLOCK: u8 = 3;
+const CLOCK_INTERVAL: Duration = Duration::from_secs(1);
 
 /// What one guest has not received yet.
 struct Feed {
@@ -38,6 +44,7 @@ struct Feed {
     strokes: Vec<Stroke>,
     /// The next one is last.
     quads: Vec<IVec2>,
+    clock_update: Option<(u64, Duration)>,
 }
 
 #[derive(Resource, Default)]
@@ -95,6 +102,19 @@ impl Feed {
             id,
             strokes: vec![],
             quads,
+            clock_update: None,
+        }
+    }
+
+    fn send_clock(&mut self, session: &NetworkSession, clock: &SkyClock, now: Duration) {
+        if self.clock_update.is_none_or(|(revision, sent)| {
+            revision != clock.revision || now - sent >= CLOCK_INTERVAL
+        }) {
+            let mut message = vec![CLOCK];
+            message.extend(clock.sample(now));
+            if session.send_message(self.id, message) {
+                self.clock_update = Some((clock.revision, now));
+            }
         }
     }
 
@@ -137,6 +157,7 @@ impl Exchange {
         commands: Vec<(u64, Vec<u8>)>,
         players: &[(u64, Vec2)],
         send: bool,
+        (clock, now): (&SkyClock, Duration),
     ) {
         self.feeds
             .retain(|feed| players.iter().any(|(id, _)| *id == feed.id));
@@ -167,6 +188,9 @@ impl Exchange {
             }
             self.arrivals.push_back((self.now + DELAY, strokes));
         }
+        for feed in &mut self.feeds {
+            feed.send_clock(session, clock, now);
+        }
         if send {
             let field = trails.read();
             for feed in &mut self.feeds {
@@ -175,7 +199,13 @@ impl Exchange {
         }
     }
 
-    fn guest(&mut self, trails: &Trails, session: &NetworkSession, send: bool) {
+    fn guest(
+        &mut self,
+        trails: &Trails,
+        session: &NetworkSession,
+        send: bool,
+        (clock, now): (&mut SkyClock, Duration),
+    ) {
         self.outgoing.extend(trails.write().take_drawn());
         while send && !self.outgoing.is_empty() {
             let count = self.outgoing.len().min((MAX_COMMAND - 1) / Stroke::BYTES);
@@ -190,7 +220,13 @@ impl Exchange {
         }
         // Unread messages wait in the network queue, which slows the host down.
         if self.inbox.is_empty() {
-            self.inbox.extend(session.take_messages());
+            for message in session.take_messages() {
+                if let Some((&CLOCK, bytes)) = message.split_first() {
+                    clock.receive(now, bytes);
+                } else {
+                    self.inbox.push_back(message);
+                }
+            }
         }
         let seed = trails.read().seed();
         while let Some(message) = self.inbox.front() {
@@ -218,11 +254,12 @@ impl Exchange {
 }
 
 pub fn exchange(
-    time: Res<Time>,
+    (time, real): (Res<Time>, Res<Time<Real>>),
     mode: Option<Res<NetworkPlay>>,
     (selection, mut commands): (Option<Res<Selection>>, Option<ResMut<SnowCommands>>),
     trails: Option<Res<Trails>>,
     mut exchange: ResMut<Exchange>,
+    mut clock: ResMut<SkyClock>,
     players: Query<(&SessionPlayer, &Transform)>,
 ) {
     let Some(trails) = trails else { return };
@@ -249,9 +286,16 @@ pub fn exchange(
             .filter(|(player, _)| player.0 != mode.local_id)
             .map(|(player, pose)| (player.0, pose.translation.xz()))
             .collect();
-        exchange.host(&trails, session, commands, &players, send);
+        exchange.host(
+            &trails,
+            session,
+            commands,
+            &players,
+            send,
+            (&clock, real.elapsed()),
+        );
     } else {
-        exchange.guest(&trails, session, send);
+        exchange.guest(&trails, session, send, (&mut clock, real.elapsed()));
     }
     while exchange
         .arrivals

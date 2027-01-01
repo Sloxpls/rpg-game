@@ -132,7 +132,7 @@ Run the dedicated desktop probe from the workspace root.
 cargo test --locked --release -p game_app --bin game_app wilds::sky::tests::cycle_desktop_probe -- --exact --ignored --nocapture
 ```
 
-Inspect `target/sky-{default,overview,close}.png` for the three camera presets at dawn. The probe advances the local clock for the sun, dusk and moon captures. In `target/sky-{sun,dusk,moon}.png`, check the sun in two positions, the warm dusk haze, and the moon and stars over dark snow and ice. The probe also checks that the dome stays centered on the scene camera and that the moon appears in the rendered image.
+Inspect `target/sky-{default,overview,close}.png` for the three camera presets at dawn. The probe submits `time set 8`, `time set 17` and `time set 20` through the debug console. In `target/sky-{sun,dusk,moon}.png`, check the sun in two positions, the warm dusk haze, and the moon and stars over dark snow and ice. The probe also checks that the dome stays centered on the scene camera and that the moon appears in the rendered image.
 
 ### Rendering settings
 

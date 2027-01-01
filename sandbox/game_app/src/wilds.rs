@@ -5,7 +5,7 @@ mod land;
 mod map;
 mod save;
 mod share;
-mod sky;
+pub(crate) mod sky;
 mod surface;
 mod trail;
 pub(crate) mod village;

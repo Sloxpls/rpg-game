@@ -43,7 +43,7 @@ Iroh tries direct encrypted connectivity or uses its default public relays. No V
 
 ## Winter course
 
-Each visit to Winter Valley starts at sunrise. The sun crosses the sky over 30 minutes of play, then the stars appear and the moon crosses over the next 15 minutes. The cycle repeats, with changing light and haze at dawn and dusk. Each player’s sky follows their own time in the world, so players who join at different times can see different skies.
+Winter Valley starts at sunrise. The sun crosses the sky over 30 minutes of play, then the stars appear and the moon crosses over the next 15 minutes. The cycle repeats, with changing light and haze at dawn and dusk. In multiplayer, everyone follows the host’s sky clock, including players who join after sunrise.
 
 Press **I** to open the backpack. Near the woodpile or supply cache at the start, press **E** to collect or open it, or **F** when a parked sled is within reach. The nine numbered slots are always available. Press **1–9** or turn the **mouse wheel** to select a tool. Hold **Left Alt** while scrolling to zoom the camera.
 
@@ -145,6 +145,7 @@ Type `help` in the console for a command list. While typing, movement and orbit 
 | `spawn cube`, `spawn pillar` | Drop a dynamic cube or place a static pillar three metres ahead. Both leave with the area. |
 | `speed 0.5` | Set simulation speed from 0.1 to 4. Use 1 for normal speed. |
 | `pause`, `resume` | Freeze or resume virtual time at the selected speed. The HUD and free camera use real time. |
+| `time set 15` | Set the sky to 15:00. Use a whole hour from 0 to 23. Sunrise is 6:00 and sunset is 18:00. In multiplayer any player can set the shared time, and the sky continues at normal speed during a local debug pause. |
 | `resolution 3440 1440` | Select a physical pixel size and switch to windowed mode. |
 | `mode windowed`, `mode borderless`, `mode fullscreen` | Choose a decorated window, a window without borders or fullscreen at the desktop resolution. |
 | `vsync on`, `vsync off` | Request synchronized or low-latency presentation, with driver fallback. |
