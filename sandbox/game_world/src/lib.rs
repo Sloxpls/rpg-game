@@ -1,5 +1,5 @@
 use bevy::prelude::*;
-use game_core::{BodyKind, BoxSize, Phase, SurfaceMaterial, Walkable, read_ron, valid_id};
+use game_core::{BodyKind, BoxSize, SurfaceMaterial, Walkable, read_ron, valid_id};
 use serde::Deserialize;
 
 #[derive(Resource, Deserialize)]
@@ -57,6 +57,14 @@ impl Area {
         }
         Ok(())
     }
+}
+
+#[derive(States, Default, Debug, Clone, PartialEq, Eq, Hash)]
+pub enum Phase {
+    #[default]
+    Loading,
+    Menu,
+    Sandbox,
 }
 
 pub struct WorldPlugin;

@@ -1,9 +1,6 @@
 //! Utilities for desktop action providers and optional debug routing.
 use bevy::prelude::*;
 
-#[cfg(feature = "debug-tools")]
-pub mod debug;
-
 /// Desktop action providers publish their sample here before debug routing.
 #[derive(SystemSet, Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct SampleDesktopActions;

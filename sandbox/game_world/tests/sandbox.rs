@@ -1,6 +1,6 @@
 use bevy::{prelude::*, state::app::StatesPlugin};
-use game_core::{BodyKind, Phase, read_ron};
-use game_world::{Area, WorldPlugin};
+use game_core::{BodyKind, read_ron};
+use game_world::{Area, Phase, WorldPlugin};
 
 #[test]
 fn loads_and_unloads_without_a_window() {

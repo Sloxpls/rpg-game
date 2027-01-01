@@ -4,8 +4,11 @@ use bevy::{
     text::FontSize,
     ui::{FocusPolicy, RelativeCursorPosition},
 };
-use game_core::{Actions, Phase, ReadActions};
+use game_app::actors::NetworkPlay;
+use game_core::{Actions, ReadActions};
 use game_network::{Connectivity, NetworkSession, NetworkState, PathKind};
+use game_player::RideActions;
+use game_world::Phase;
 
 pub(super) struct MenuPlugin;
 
@@ -31,7 +34,7 @@ impl Plugin for MenuPlugin {
 fn leave_game(
     keys: Res<ButtonInput<KeyCode>>,
     mut next: ResMut<NextState<Phase>>,
-    #[cfg(feature = "debug-tools")] debug: Option<Res<game_input::debug::DebugControls>>,
+    #[cfg(feature = "debug-tools")] debug: Option<Res<game_app::debug_input::DebugControls>>,
 ) {
     #[cfg(feature = "debug-tools")]
     if debug.is_some_and(|d| d.console) {
@@ -45,8 +48,9 @@ fn leave_game(
 fn reset(
     mut selection: ResMut<Selection>,
     mut actions: ResMut<Actions>,
+    mut ride_actions: ResMut<RideActions>,
     mut clock: ResMut<Time<Virtual>>,
-    #[cfg(feature = "debug-tools")] debug: Option<ResMut<game_input::debug::DebugControls>>,
+    #[cfg(feature = "debug-tools")] debug: Option<ResMut<game_app::debug_input::DebugControls>>,
 ) {
     let disconnected = selection.session.as_ref().is_some_and(|s| {
         matches!(
@@ -59,6 +63,7 @@ fn reset(
         selection.notice = "Connection to host closed.".into();
     }
     *actions = default();
+    *ride_actions = default();
     clock.unpause();
     #[cfg(feature = "debug-tools")]
     if let Some(mut debug) = debug {
@@ -384,7 +389,7 @@ fn navigate(
             (Screen::Host, 1) => {
                 if let Some(session) = &s.session {
                     if session.start_game() {
-                        commands.insert_resource(game_core::NetworkPlay {
+                        commands.insert_resource(NetworkPlay {
                             local_id: game_network::HOST_ID,
                             authoritative: true,
                         });
@@ -403,7 +408,7 @@ fn navigate(
         && matches!(session.state(), NetworkState::GuestConnected(_))
         && session.lobby().started
     {
-        commands.insert_resource(game_core::NetworkPlay {
+        commands.insert_resource(NetworkPlay {
             local_id: session.lobby().local_id,
             authoritative: false,
         });
@@ -452,6 +457,7 @@ fn menu_routes_and_recreates_one_player() {
         .insert_resource(read_ron::<game_world::Area>("../../content/areas/winter.ron").unwrap())
         .add_plugins((
             game_world::WorldPlugin,
+            game_app::actors::SandboxPlayerPlugin,
             game_player::PlayerPlugin::load("../../config/movement.ron").unwrap(),
             MenuPlugin,
         ));
@@ -618,9 +624,9 @@ fn drive_pointer(
 #[test]
 fn multiplayer_walkers_share_authoritative_world_and_keep_independent_cameras() {
     use bevy::{state::app::StatesPlugin, time::TimeUpdateStrategy};
-    use game_core::{
-        MainCamera, NetworkPlay, Player, RemotePlayer, Replica, SessionPlayer, read_ron,
-    };
+    use game_app::actors::SessionPlayer;
+    use game_core::{ExternalMotion, MainCamera, Player, read_ron};
+    use game_player::RemotePlayer;
     use game_player::Snowmobile;
     use std::{
         thread,
@@ -640,7 +646,7 @@ fn multiplayer_walkers_share_authoritative_world_and_keep_independent_cameras() 
             )
             .add_plugins((
                 game_world::WorldPlugin,
-                game_app::MountedSpawnPlugin,
+                game_app::actors::SandboxPlayerPlugin,
                 game_player::PlayerPlugin::load("../../config/movement.ron").unwrap(),
                 game_camera::OrbitPlugin::load("../../config/camera.ron").unwrap(),
                 game_physics::SimulationPlugin,
@@ -667,7 +673,12 @@ fn multiplayer_walkers_share_authoritative_world_and_keep_independent_cameras() 
     fn poses(app: &mut App) -> Vec<(u64, Vec3, bool, bool)> {
         let world = app.world_mut();
         let mut players: Vec<_> = world
-            .query::<(&SessionPlayer, &Transform, Has<RemotePlayer>, Has<Replica>)>()
+            .query::<(
+                &SessionPlayer,
+                &Transform,
+                Has<RemotePlayer>,
+                Has<ExternalMotion>,
+            )>()
             .iter(world)
             .map(|(id, pose, remote, replica)| (id.0, pose.translation, remote, replica))
             .collect();
@@ -744,6 +755,19 @@ fn multiplayer_walkers_share_authoritative_world_and_keep_independent_cameras() 
     until(&mut host, &mut guest, |h, g| {
         poses(h).len() == 2 && poses(g).len() == 2
     });
+    for (app, authoritative) in [(&mut host, true), (&mut guest, false)] {
+        let world = app.world_mut();
+        let local_id = world.resource::<NetworkPlay>().local_id;
+        let mut actors = world.query::<(
+            &SessionPlayer,
+            Has<game_core::MotionRequest>,
+            Has<game_camera::CameraTarget>,
+        )>();
+        for (session, has_controller, camera_target) in actors.iter(world) {
+            assert_eq!(has_controller, authoritative);
+            assert_eq!(camera_target, session.0 == local_id);
+        }
+    }
     for _ in 0..20 {
         tick(&mut host, &mut guest);
     }
@@ -822,8 +846,9 @@ fn multiplayer_walkers_share_authoritative_world_and_keep_independent_cameras() 
 #[ignore = "requires desktop GPU and workspace working directory"]
 fn multiplayer_window() {
     use bevy::render::view::screenshot::{Screenshot, save_to_disk};
-    use game_core::{NetworkPlay, Player, RemotePlayer};
+    use game_core::Player;
     use game_network::PlayerInput;
+    use game_player::RemotePlayer;
     use std::time::{Duration, Instant};
 
     std::env::set_current_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/../..")).unwrap();
@@ -930,8 +955,10 @@ fn multiplayer_window() {
 #[ignore = "requires desktop GPU and workspace working directory"]
 fn multiplayer_guest_window() {
     use bevy::render::view::screenshot::{Screenshot, save_to_disk};
-    use game_core::{MainCamera, NetworkPlay, RemotePlayer, SessionPlayer};
+    use game_app::actors::SessionPlayer;
+    use game_core::MainCamera;
     use game_network::{HOST_ID, PlayerPose};
+    use game_player::RemotePlayer;
     use std::{
         thread,
         time::{Duration, Instant},

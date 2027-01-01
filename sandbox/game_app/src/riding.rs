@@ -1,31 +1,6 @@
 use bevy::prelude::*;
-use game_core::{MotionRequest, NetworkPlay, Player, RemotePlayer, SpawnPlayer, SteerPlayer};
+use game_core::MotionRequest;
 use game_player::Snowmobile;
-use game_world::SnowmobileStart;
-
-pub struct MountedSpawnPlugin;
-
-impl Plugin for MountedSpawnPlugin {
-    fn build(&self, app: &mut App) {
-        app.add_systems(
-            Update,
-            mount_at_spawn.after(SpawnPlayer).before(SteerPlayer),
-        );
-    }
-}
-
-fn mount_at_spawn(
-    mut commands: Commands,
-    start: Query<(), With<SnowmobileStart>>,
-    new_players: Query<Entity, (Added<Player>, Without<RemotePlayer>)>,
-    network: Option<Res<NetworkPlay>>,
-) {
-    if network.is_none() && !start.is_empty() {
-        for player in &new_players {
-            commands.entity(player).insert(Snowmobile::default());
-        }
-    }
-}
 
 // Keep the skis and rear track clear of walls in the direction of travel.
 // The regular capsule sweep still owns ground contact, sliding and slopes.

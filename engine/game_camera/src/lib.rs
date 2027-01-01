@@ -1,6 +1,6 @@
 //! Third-person orbit math. The rendering plugin supplies a tagged camera transform.
 use bevy::prelude::*;
-use game_core::{Actions, MainCamera, Player, ReadActions, VerticalFov, ViewYaw, read_ron};
+use game_core::{Actions, MainCamera, ReadActions, VerticalFov, ViewYaw, read_ron};
 use serde::Deserialize;
 
 #[derive(Clone, Copy, Deserialize)]
@@ -69,6 +69,10 @@ struct Chase {
     reverse_delay: f32,
     focus: Option<Vec3>,
 }
+
+/// The actor selected by the consumer for the chase camera.
+#[derive(Component)]
+pub struct CameraTarget;
 
 pub struct OrbitPlugin(Orbit);
 
@@ -234,8 +238,8 @@ fn follow(
     time: Res<Time>,
     actions: Res<Actions>,
     mut chase: ResMut<Chase>,
-    players: Query<&Transform, (With<Player>, Without<game_core::RemotePlayer>)>,
-    mut cameras: Query<&mut Transform, (With<MainCamera>, Without<Player>)>,
+    players: Query<&Transform, (With<CameraTarget>, Without<MainCamera>)>,
+    mut cameras: Query<&mut Transform, (With<MainCamera>, Without<CameraTarget>)>,
 ) {
     *line = SightLine::default();
     let Ok(player) = players.single() else {
@@ -316,7 +320,7 @@ mod tests {
                 0.05,
             )),
         );
-        app.world_mut().spawn((Player, Transform::default()));
+        app.world_mut().spawn((CameraTarget, Transform::default()));
         app.update();
         assert_eq!(
             app.world().resource::<VerticalFov>().0,
@@ -343,7 +347,7 @@ mod tests {
         app.add_plugins((MinimalPlugins, plugin));
         let origin = Vec3::new(5., 0., 2.);
         app.world_mut()
-            .spawn((Player, Transform::from_translation(origin)));
+            .spawn((CameraTarget, Transform::from_translation(origin)));
         let main = app
             .world_mut()
             .spawn((MainCamera, Transform::default()))

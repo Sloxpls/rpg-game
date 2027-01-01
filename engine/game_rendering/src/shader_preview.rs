@@ -8,7 +8,6 @@ use bevy::{
     },
     shader::{Shader, ShaderCacheError, ShaderRef},
 };
-use game_core::Phase;
 use std::collections::HashMap;
 
 pub const SHADER_PREVIEW_PATH: &str = "shaders/preview.wgsl";
@@ -31,12 +30,12 @@ impl Material for PreviewMaterial {
     }
 }
 
-pub struct ShaderPreviewPlugin;
+pub struct ShaderPreviewPlugin<S: States>(pub S);
 
-impl Plugin for ShaderPreviewPlugin {
+impl<S: States> Plugin for ShaderPreviewPlugin<S> {
     fn build(&self, app: &mut App) {
         app.add_plugins(MaterialPlugin::<PreviewMaterial>::default())
-            .add_systems(OnEnter(Phase::Sandbox), spawn_preview)
+            .add_systems(OnEnter(self.0.clone()), spawn_preview::<S>)
             .add_systems(Update, report_load_failures);
         if let Some(render) = app.get_sub_app_mut(RenderApp) {
             render.add_systems(Render, report_pipeline_state.in_set(RenderSystems::Cleanup));
@@ -44,14 +43,15 @@ impl Plugin for ShaderPreviewPlugin {
     }
 }
 
-fn spawn_preview(
+fn spawn_preview<S: States>(
     mut commands: Commands,
+    state: Res<State<S>>,
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<PreviewMaterial>>,
 ) {
     commands.spawn((
         Name::new("WGSL preview"),
-        DespawnOnExit(Phase::Sandbox),
+        DespawnOnExit(state.get().clone()),
         Mesh3d(meshes.add(Cuboid::new(1.5, 1.5, 1.5))),
         MeshMaterial3d(materials.add(PreviewMaterial {})),
         Transform::from_xyz(2.5, 0.75, 0.),
@@ -120,6 +120,13 @@ fn report_pipeline_state(
 mod tests {
     use super::*;
 
+    #[derive(States, Default, Debug, Clone, PartialEq, Eq, Hash)]
+    enum Phase {
+        #[default]
+        Loading,
+        Active,
+    }
+
     #[test]
     fn preview_lifecycle_is_visual_only() {
         let mut app = App::new();
@@ -127,12 +134,8 @@ mod tests {
             .init_state::<Phase>()
             .init_resource::<Assets<Mesh>>()
             .init_resource::<Assets<PreviewMaterial>>()
-            .add_systems(OnEnter(Phase::Sandbox), spawn_preview);
-        for (phase, expected) in [
-            (Phase::Sandbox, 1),
-            (Phase::Loading, 0),
-            (Phase::Sandbox, 1),
-        ] {
+            .add_systems(OnEnter(Phase::Active), spawn_preview::<Phase>);
+        for (phase, expected) in [(Phase::Active, 1), (Phase::Loading, 0), (Phase::Active, 1)] {
             app.world_mut()
                 .resource_mut::<NextState<Phase>>()
                 .set(phase);

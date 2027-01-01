@@ -188,7 +188,7 @@ fn build_sled(
         let body = commands
             .spawn((
                 SledModel(rider),
-                DespawnOnExit(game_core::Phase::Sandbox),
+                DespawnOnExit(game_world::Phase::Sandbox),
                 Transform::default(),
                 Visibility::default(),
             ))

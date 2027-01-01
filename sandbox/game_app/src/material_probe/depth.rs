@@ -8,8 +8,8 @@ use bevy::{
     pbr::ParallaxMappingMethod,
     render::render_resource::PrimitiveTopology,
 };
+use game_app::debug_input::DebugControls;
 use game_core::BodyKind;
-use game_input::debug::DebugControls;
 
 const WIDTH: f32 = 4.0;
 const SCALE: f32 = 0.05;

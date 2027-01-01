@@ -6,7 +6,7 @@ publish = false
 
 [features]
 default = ["debug-tools"]
-debug-tools = ["bevy/debug", "game_physics/debug-tools", "game_input/debug-tools", "game_rendering/gpu-timing"]
+debug-tools = ["bevy/debug", "game_physics/debug-tools", "game_rendering/gpu-timing"]
 
 profile-systems = ["debug-tools", "bevy/debug", "bevy_ecs/trace"]
 

@@ -4,9 +4,5 @@ version = "0.1.0"
 edition = "2024"
 publish = false
 
-[features]
-debug-tools = []
-
 [dependencies]
-bevy = { workspace = true, features = ["keyboard"] }
-game_core.workspace = true
+bevy.workspace = true

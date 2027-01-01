@@ -3,6 +3,13 @@ use game_core::{Actions, GroundContact};
 
 use super::Steering;
 
+/// The local sample for mounting and braking.
+#[derive(Resource, Clone, Copy, Default)]
+pub struct RideActions {
+    pub toggle_ride: bool,
+    pub brake: bool,
+}
+
 /// A parked machine keeps its world pose while the rider walks away.
 #[derive(Component, Default)]
 pub struct Snowmobile {
@@ -39,13 +46,14 @@ pub(super) fn drive(
     input: Vec2,
     mouse: f32,
     dt: f32,
+    brake: bool,
 ) -> (Vec3, f32, f32) {
     let throttle = actions.drive - input.y;
     let turn = (actions.turn + input.x).clamp(-1., 1.);
     pose.rotation = (Quat::from_rotation_y(mouse - turn * 1.85 * dt) * pose.rotation).normalize();
     steering.facing = pose.rotation;
     let direction = pose.rotation * Vec3::NEG_Z * throttle.clamp(-1., 1.);
-    let (speed, response) = if actions.brake {
+    let (speed, response) = if brake {
         (0., 0.09)
     } else {
         let speed = if throttle < 0. { 6. } else { 16. };

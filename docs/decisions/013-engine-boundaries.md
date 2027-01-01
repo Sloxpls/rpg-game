@@ -1,6 +1,6 @@
 # 013 · Separate the sandbox from reusable engine code in stages
 
-**Accepted for M1.01 and the mounted gameplay batches of M1.02.** The workspace uses `engine/*` and `sandbox/*`. M1.03 remains proposed. [Decision 002](002-feature-boundaries.md) and the existing dependency check continue to apply.
+**Accepted for M1.01 and M1.02.** The workspace uses `engine/*` and `sandbox/*`. M1.03 remains proposed. [Decision 002](002-feature-boundaries.md) and the existing dependency check continue to apply.
 
 ## Why split in stages
 
@@ -22,6 +22,10 @@ The first M1.02 change keeps sled clearance in the app. The physics controller p
 
 The world loader marks the authored start. The app applies it after the local player spawns and before steering, with `NetworkPlay` suppressing it in co-op. The app also owns the configurable controls and the procedural avatar and sled rig. This keeps the original control map and geometry while letting each sandbox crate retain its existing dependency direction.
 
+## Phase, authority and input
+
+The world defines the sandbox phase. The app scopes actors to that phase and passes the active phase to the reusable shader preview. The app maps session identities to entities. Before the physics controller runs, the app tags externally moved actors and chooses its local camera target. The engine can consume both markers without session data. The player separates local ride actions from shared movement and camera actions. The app clears both samples when returning to the menu or capturing input for debug tools.
+
 Apply the same test to a proposed shared capability. If both games need to interact with nearby objects, the engine can supply a distance or line-of-sight query. Each game chooses eligible targets, costs and outcomes. Only move selection rules into shared gameplay once the two uses agree. Keep the dependency direction explicit.
 
 ```text
@@ -29,7 +33,7 @@ RPG, snowmobile game, sandbox  →  optional shared gameplay  →  engine
 RPG, snowmobile game, sandbox  ────────────────────────────→  engine
 ```
 
-These arrows describe the intended dependency direction. M1.01 preserved the [current graph](../ARCHITECTURE.md#dependency-direction).
+These arrows describe the intended dependency direction. See the [current graph](../ARCHITECTURE.md#dependency-direction) for the existing packages.
 
 ## Costs and alternatives
 

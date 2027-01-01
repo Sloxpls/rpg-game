@@ -28,7 +28,8 @@ fn camera_retracts_at_walls_and_narrow_gaps_then_eases_out() {
         );
         app.finish();
         app.cleanup();
-        app.world_mut().spawn((Player, Transform::default()));
+        app.world_mut()
+            .spawn((Player, game_camera::CameraTarget, Transform::default()));
         let camera = app
             .world_mut()
             .spawn((MainCamera, Transform::default()))
@@ -136,7 +137,7 @@ fn sprint_cannot_cross_a_thin_wall_even_during_long_frames() {
 #[test]
 fn action_driven_walker_crosses_uneven_ground_and_steers_less_in_air_without_a_sled() {
     use game_core::{Actions, BodyKind, BoxSize, GroundContact, Locomotion, Player, Walkable};
-    use game_player::Snowmobile;
+    use game_player::{RideActions, Snowmobile};
     let mut app = App::new();
     app.add_plugins((
         MinimalPlugins,
@@ -176,6 +177,9 @@ fn action_driven_walker_crosses_uneven_ground_and_steers_less_in_air_without_a_s
     app.insert_resource(Actions {
         movement: Vec2::X,
         slow: true,
+        ..default()
+    });
+    app.insert_resource(RideActions {
         toggle_ride: true,
         ..default()
     });

@@ -3,11 +3,11 @@ use bevy::{
     input::mouse::AccumulatedMouseMotion, prelude::*, state::app::StatesPlugin,
     time::TimeUpdateStrategy,
 };
-use game_app::controls::DesktopInputPlugin;
+use game_app::{actors::SandboxPlayerPlugin, controls::DesktopInputPlugin};
 use game_camera::OrbitPlugin;
-use game_core::{MainCamera, Phase, Player, ViewYaw, read_ron};
+use game_core::{MainCamera, Player, ViewYaw, read_ron};
 use game_player::PlayerPlugin;
-use game_world::{Area, WorldPlugin};
+use game_world::{Area, Phase, WorldPlugin};
 use std::time::Duration;
 
 #[test]
@@ -25,7 +25,10 @@ fn camera_presets_blend_once_per_press_and_wrap_without_turning() {
             DesktopInputPlugin,
             OrbitPlugin::load("../../config/camera.ron").unwrap(),
         ));
-    let actor = app.world_mut().spawn((Player, Transform::default())).id();
+    let actor = app
+        .world_mut()
+        .spawn((Player, game_camera::CameraTarget, Transform::default()))
+        .id();
     let camera = app
         .world_mut()
         .spawn((MainCamera, Transform::default()))
@@ -87,6 +90,7 @@ fn meadow_steers_relative_to_view_and_reloads_without_duplicate_players() {
             PlayerPlugin::load("../../config/movement.ron").unwrap(),
             DesktopInputPlugin,
             WorldPlugin,
+            SandboxPlayerPlugin,
         ));
     let camera = app
         .world_mut()
@@ -129,6 +133,7 @@ fn chase_turns_behind_the_player_without_curving_a_held_strafe() {
         MinimalPlugins,
         StatesPlugin,
         WorldPlugin,
+        SandboxPlayerPlugin,
         PlayerPlugin::load("../../config/movement.ron").unwrap(),
         OrbitPlugin::load("../../config/camera.ron").unwrap(),
     ))
@@ -177,6 +182,7 @@ fn forward_reverse_and_rapid_taps_keep_a_straight_path() {
             MinimalPlugins,
             StatesPlugin,
             WorldPlugin,
+            SandboxPlayerPlugin,
             PlayerPlugin::load("../../config/movement.ron").unwrap(),
             OrbitPlugin::load("../../config/camera.ron").unwrap(),
         ))
@@ -231,6 +237,7 @@ fn keyboard_heading_and_mouse_steering_survive_camera_follow() {
             MinimalPlugins,
             StatesPlugin,
             WorldPlugin,
+            SandboxPlayerPlugin,
             DesktopInputPlugin,
             PlayerPlugin::load("../../config/movement.ron").unwrap(),
             OrbitPlugin::load("../../config/camera.ron").unwrap(),
@@ -338,9 +345,8 @@ fn keyboard_heading_and_mouse_steering_survive_camera_follow() {
 
 #[test]
 fn winter_ride_brakes_parks_and_resets_on_reentry() {
-    use game_app::MountedSpawnPlugin;
     use game_core::Actions;
-    use game_player::Snowmobile;
+    use game_player::{RideActions, Snowmobile};
     let area: Area = read_ron("../../content/areas/winter.ron").unwrap();
     let mut app = App::new();
     app.add_plugins((MinimalPlugins, StatesPlugin))
@@ -350,7 +356,7 @@ fn winter_ride_brakes_parks_and_resets_on_reentry() {
         )))
         .add_plugins((
             WorldPlugin,
-            MountedSpawnPlugin,
+            SandboxPlayerPlugin,
             PlayerPlugin::load("../../config/movement.ron").unwrap(),
         ));
     app.update();
@@ -369,17 +375,19 @@ fn winter_ride_brakes_parks_and_resets_on_reentry() {
     }
     let moving = pose(&mut app).0;
     assert!(moving.z < -9.);
-    app.world_mut().resource_mut::<Actions>().brake = true;
+    app.world_mut().resource_mut::<RideActions>().brake = true;
     for _ in 0..45 {
         app.update();
     }
     assert!(pose(&mut app).0.distance(moving) < 1.6);
-    app.insert_resource(Actions {
+    app.insert_resource(Actions::default());
+    app.insert_resource(RideActions {
         toggle_ride: true,
         ..default()
     });
     app.update();
     let parked = pose(&mut app).1.unwrap();
+    app.insert_resource(RideActions::default());
     app.insert_resource(Actions {
         drive: -1.,
         ..default()
@@ -387,7 +395,8 @@ fn winter_ride_brakes_parks_and_resets_on_reentry() {
     for _ in 0..60 {
         app.update();
     }
-    app.insert_resource(Actions {
+    app.insert_resource(Actions::default());
+    app.insert_resource(RideActions {
         toggle_ride: true,
         ..default()
     });
@@ -400,6 +409,7 @@ fn winter_ride_brakes_parks_and_resets_on_reentry() {
     let world = app.world_mut();
     assert_eq!(world.query::<&Snowmobile>().iter(world).count(), 0);
     app.insert_resource(Actions::default());
+    app.insert_resource(RideActions::default());
     app.world_mut()
         .resource_mut::<NextState<Phase>>()
         .set(Phase::Sandbox);

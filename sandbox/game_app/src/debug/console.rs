@@ -1,5 +1,6 @@
 use super::*;
-use game_core::{BodyKind, Phase, SurfaceMaterial};
+use game_core::{BodyKind, SurfaceMaterial};
+use game_world::Phase;
 
 pub(super) struct ConsolePlugin;
 const HELP: &str = "inspect player|floor|camera|last   teleport X Z   spawn cube|pillar   speed 0.1..4   pause   resume\nresolution W H   mode windowed|borderless|fullscreen   vsync on|off   fps N";

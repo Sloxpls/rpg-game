@@ -2,7 +2,7 @@
 
 **M1.01 · Package move verified.** Five packages now live in `engine/` and four in `sandbox/`. The [package map](../ENGINE_MIGRATION_PLAN.md#step-2-package-move) describes what each package still owns. Winter Valley remains the playable sandbox.
 
-**M1.02 · Mounted gameplay and desktop bindings verified.** Winter Valley owns mounted spawn, riding policy, sled clearance, desktop bindings and the avatar and sled rig. Shared phase, session and action contracts still need review. MP.04 remains open for public relay and two-network testing.
+**M1.02 · Sandbox ownership verified.** Winter Valley owns its phase, session mapping, mounted gameplay, desktop bindings and avatar rig. **M1.03 · Independent game composition** is proposed next and requires owner approval. MP.04 remains open for public relay and two-network testing.
 
 [Architecture](ARCHITECTURE.md) · [Module map](MODULES.md) · [Development checks](DEVELOPMENT.md#full-verification) · [Decision 013](decisions/013-engine-boundaries.md) · [Existing checkpoints](#existing-checkpoints)
 
@@ -19,7 +19,7 @@
 | Milestone | Outcome | Status and related work |
 | --- | --- | --- |
 | M0 | [Audit](../ENGINE_MIGRATION_PLAN.md#step-1-audit) and [boundary proposal](decisions/013-engine-boundaries.md) | Review complete. |
-| M1 | [Workspace and consumer boundaries](#m1-workspace-and-consumer-boundaries) | M1.01 verified. M1.02 in progress. Preserve phases 0–4, graphics through 5.27 and walking co-op. |
+| M1 | [Workspace and consumer boundaries](#m1-workspace-and-consumer-boundaries) | M1.01 and M1.02 verified. M1.03 proposed next. Preserve phases 0–4, graphics through 5.27 and walking co-op. |
 | M2 | [Physics validation](#m2-through-m5-simulation) | Extend phase 3 with measurements and missing cases. |
 | M3 | Reusable mechanics | Compare with current winter driving. Requires M2 evidence. |
 | M4 | Object definitions and characters | Build from 4, 6, 7 and 11. |
@@ -32,7 +32,7 @@
 ## M1 workspace and consumer boundaries
 
 - [x] **M1.01** Move the existing packages according to the [move map](../ENGINE_MIGRATION_PLAN.md#step-2-package-move). Preserve source bytes, package names, 14 local edges, features, lockfile, fixtures and launch commands. Compare metadata and all [acceptance checks](../ENGINE_MIGRATION_PLAN.md#acceptance) before and after the move. No new game entry points in this batch.
-- [ ] **M1.02** Isolate sandbox policy in separately reviewed pieces. Start with riding. Prove walking without sled state and unchanged winter steering, braking, obstacle clearance, parking, remounting and re-entry. Keep menu state, game-specific bindings, roster policy and concrete visuals with the consumer. Verify per-mode ownership in [Architecture](ARCHITECTURE.md).
+- [x] **M1.02** Isolate sandbox policy in separately reviewed pieces. Start with riding. Prove walking without sled state and unchanged winter steering, braking, obstacle clearance, parking, remounting and re-entry. Keep menu state, game-specific bindings, roster policy and concrete visuals with the consumer. Verify per-mode ownership in [Architecture](ARCHITECTURE.md).
 - [ ] **M1.03** Prove independent composition. Launch minimal RPG and snowmobile consumers separately with their own startup and content selection. Neither may depend on the other or the sandbox. Retain the sandbox, test an invalid dependency edge and demonstrate simulation without desktop plugins. Update the checker and CI alongside new composition roots.
 
 **M1.01 verification on Windows against `f96d0b8`.** All 44 Rust files, the lockfile, configuration, content and assets matched by hash. After normalizing paths, Cargo reported the same nine packages, 14 targets, 14 local dependencies and features. Workspace, architecture, headless and feature checks passed before and after the move. Both runs passed 73 regular tests and all ten desktop probes run separately, including local host and guest windows. Both launchers worked.
@@ -42,6 +42,8 @@ All nine winter positions and parked states, 30 camera measurements and six fram
 **M1.02 riding batch.** The sandbox player owns mounted controls and parking in its riding module. The app supplies sled clearance between capsule resize and motion resolution. A headless regression test walks across uneven ground with no sled state, even with ride input. The desktop winter probe matched all nine recorded positions, parked states and course screenshots from M1.01.
 
 **M1.02 mounted spawn, bindings and visuals batch.** The app converts the area's mounted start into player sled state before steering in singleplayer. The app also owns the existing desktop bindings and the avatar and sled rig. Headless checks covered first-frame mounting, re-entry and co-op walking. The winter probe matched all nine recorded poses, parked states and course screenshots from the previous batch. Both local multiplayer window probes passed.
+
+**M1.02 phase, session and action batch.** The world owns the sandbox phase. The app owns session identity, actor scope, camera selection and debug input. The sandbox player owns ride actions. The engine consumes shared movement and camera actions plus an external-motion marker. Headless walking and riding tests and both local co-op window probes passed. All nine winter samples and screenshots, six camera reference images and 30 camera measurements matched the baseline.
 
 ## M2 through M5 simulation
 

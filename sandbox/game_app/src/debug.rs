@@ -2,8 +2,8 @@
 mod console;
 mod memory;
 use bevy::{diagnostic::SystemInformationDiagnosticsPlugin, prelude::*, text::FontSize};
+use game_app::debug_input::{DebugControls, DebugInputPlugin};
 use game_core::{BoxSize, MainCamera, Player, Walkable};
-use game_input::debug::{DebugControls, DebugInputPlugin};
 use game_physics::debug::{ColliderDebugPlugin, ShowColliders};
 use game_rendering::gpu_time::{GpuFrameTime, GpuTimerPlugin};
 
@@ -148,7 +148,7 @@ fn stats(
     controls: Res<DebugControls>,
     mut sample: Local<Sample>,
     mut metrics: memory::Metrics,
-    players: Query<LocalPlayerStats, (With<Player>, Without<game_core::RemotePlayer>)>,
+    players: Query<LocalPlayerStats, (With<Player>, Without<game_player::RemotePlayer>)>,
     entities: Query<Entity>,
     mut panel: Single<(&mut Text, &mut Visibility), With<Panel>>,
 ) {
@@ -264,7 +264,10 @@ mod tests {
             .world_mut()
             .spawn((MainCamera, Transform::default()))
             .id();
-        let player = app.world_mut().spawn((Player, Transform::default())).id();
+        let player = app
+            .world_mut()
+            .spawn((Player, game_camera::CameraTarget, Transform::default()))
+            .id();
         let mut controls = app.world_mut().resource_mut::<DebugControls>();
         controls.flying = true;
         controls.lift = 1.;

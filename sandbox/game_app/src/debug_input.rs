@@ -1,6 +1,8 @@
-use super::*;
 use bevy::input::keyboard::KeyboardInput;
+use bevy::prelude::*;
 use game_core::{Actions, ReadActions};
+use game_input::SampleDesktopActions;
+use game_player::RideActions;
 
 pub struct DebugInputPlugin;
 
@@ -32,6 +34,7 @@ fn route(
     keys: Res<ButtonInput<KeyCode>>,
     mut events: MessageReader<KeyboardInput>,
     mut actions: ResMut<Actions>,
+    mut ride_actions: ResMut<RideActions>,
     mut debug: ResMut<DebugControls>,
 ) {
     debug.overlay ^= keys.just_pressed(KeyCode::F1);
@@ -69,12 +72,14 @@ fn route(
     }
     if debug.console || was_open {
         *actions = Actions::default();
+        *ride_actions = default();
         debug.flight = Actions::default();
         debug.lift = 0.;
         return;
     }
     if debug.flying {
         debug.flight = std::mem::take(&mut *actions);
+        *ride_actions = default();
         // Detached flight keeps lateral movement on the turn keys.
         if debug.flight.turn != 0. || debug.flight.drive != 0. {
             debug.flight.movement =

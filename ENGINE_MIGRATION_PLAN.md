@@ -20,14 +20,14 @@ The audit at `28cfc59` found nine packages in one workspace, one desktop binary 
 
 ## Step 2 package move
 
-**M1.01 moved each package intact**, including tests and examples. The workspace and package names stayed the same. The last column describes future work. See [decision 013](docs/decisions/013-engine-boundaries.md).
+**M1.01 moved each package intact**, including tests and examples. The workspace and package names stayed the same. The last column describes the boundaries after M1.02 and remaining work. See [decision 013](docs/decisions/013-engine-boundaries.md).
 
 | Package | Current directory | Boundary to address later |
 | --- | --- | --- |
-| `game_core` | [`engine/game_core`](engine/game_core/) | Keep shared contracts small. The sandbox owns sled state and the mounted start marker. Sandbox phases, session contracts and ride actions still need review. |
-| `game_camera` | [`engine/game_camera`](engine/game_camera/) | Reuse orbit math. Let the consumer select the target instead of assuming a local `Player` without `RemotePlayer`. |
-| `game_input` | [`engine/game_input`](engine/game_input/) | The app owns desktop sampling and the bindings that map jump to brake and E to ride. Keep stick normalization and debug input routing here. |
-| `game_physics` | [`engine/game_physics`](engine/game_physics/) | Keep Avian, queries and capsule resolution. M1.02 moved sled clearance to the app. The choice of which actors simulate locally still needs separation. |
+| `game_core` | [`engine/game_core`](engine/game_core/) | Keep shared contracts small. The sandbox owns phase, session identity, ride actions, sled state and the mounted start marker. |
+| `game_camera` | [`engine/game_camera`](engine/game_camera/) | Reuse orbit math. Consumers select which entity to follow with `CameraTarget`. |
+| `game_input` | [`engine/game_input`](engine/game_input/) | The app owns desktop sampling and the bindings that map jump to brake and E to ride. Keep stick normalization and the input sampling set here. The app owns debug input routing. |
+| `game_physics` | [`engine/game_physics`](engine/game_physics/) | Keep Avian, queries and capsule resolution. The app owns sled clearance and marks externally moved actors before capsule attachment. |
 | `game_rendering` | [`engine/game_rendering`](engine/game_rendering/) | Retain material loading, quality and GPU utilities. The app owns the avatar and sled model. Grass selection and scene defaults remain candidates for later work. |
 | `game_world` | [`sandbox/game_world`](sandbox/game_world/) | The box schema, area path, walkable start and mounted flag describe this sandbox. Extract shared loading only when another world needs it. |
 | `game_player` | [`sandbox/game_player`](sandbox/game_player/) | Walking, riding, bounds and guest spawning share code. Separate walking from vehicle and session decisions with parity tests. |
@@ -48,7 +48,7 @@ Compare the winter drive, dismount, remount, debug overlays, camera framing and 
 
 ## After the move
 
-M1.02 and later work require separate approval. Test one consumer at a time. A walking-only app should be able to omit ride state, the menu, networking, visual assets and physical devices. A vehicle scenario should use the same physics adapter without importing the RPG. Keep simulation inputs injectable and render smoothing separate from host state.
+M1.02 finished the sandbox contract separation. M1.03 requires separate approval. Test one consumer at a time. A walking-only app should be able to omit ride state, the menu, networking, visual assets and physical devices. A vehicle scenario should use the same physics adapter without importing the RPG. Keep simulation inputs injectable and render smoothing separate from host state.
 
 When adding independent applications under `games/rpg` and `games/snowmobile`, give each its own startup, plugin set and content roots. Keep the sandbox as a third consumer. Extend the dependency checker to recognize the actual composition roots, forbid reverse and cross-game edges and test a forbidden edge. Update CI's headless selection in the same batch so new desktop packages cannot enter it silently. Do not create empty packages, a catch-all SDK or a framework ahead of use.
 

@@ -4,6 +4,7 @@ use bevy::{
     prelude::*,
 };
 use game_core::{Actions, ReadActions};
+use game_player::RideActions;
 
 mod bindings;
 pub use bindings::Bindings;
@@ -13,6 +14,7 @@ impl Plugin for DesktopInputPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Bindings>()
             .init_resource::<Actions>()
+            .init_resource::<RideActions>()
             .add_systems(
                 PreUpdate,
                 read_controls
@@ -30,8 +32,9 @@ fn read_controls(
     mouse: Res<ButtonInput<MouseButton>>,
     motion: Res<AccumulatedMouseMotion>,
     scroll: Res<AccumulatedMouseScroll>,
-    mut actions: ResMut<Actions>,
+    output: (ResMut<Actions>, ResMut<RideActions>),
 ) {
+    let (mut actions, mut ride_actions) = output;
     let down = |key| u8::from(keys.pressed(key)) as f32;
     let keyboard = Vec2::new(
         down(bindings.right) - down(bindings.left),
@@ -43,6 +46,10 @@ fn read_controls(
         .max_by(|a, b| a.length_squared().total_cmp(&b.length_squared()))
         .unwrap_or_default();
     let pointer = mouse.pressed(MouseButton::Right);
+    *ride_actions = RideActions {
+        toggle_ride: keys.just_pressed(bindings.ride),
+        brake: keys.pressed(bindings.jump),
+    };
     *actions = Actions {
         next_camera_preset: keys.just_pressed(bindings.preset),
         zoom: if pointer {
@@ -61,8 +68,6 @@ fn read_controls(
         turn: keyboard.x,
         drive: -keyboard.y,
         jump: keys.just_pressed(bindings.jump),
-        toggle_ride: keys.just_pressed(bindings.ride),
-        brake: keys.pressed(bindings.jump),
         slow: keys.pressed(bindings.slow),
         crouch: bindings.crouch.iter().any(|key| keys.pressed(*key)),
         sprint: bindings.sprint.iter().any(|key| keys.pressed(*key)),
@@ -105,7 +110,8 @@ mod tests {
         assert_eq!((sample.drive, sample.turn), (1., 1.));
         assert_eq!(sample.movement, Vec2::ZERO);
         assert!(sample.sprint && sample.jump && sample.slow && sample.crouch);
-        assert!(sample.toggle_ride && sample.brake);
+        let ride = app.world().resource::<RideActions>();
+        assert!(ride.toggle_ride && ride.brake);
         assert!(sample.orbit_held);
         assert_eq!(sample.orbit, Vec2::ONE);
         app.world_mut()
@@ -119,8 +125,9 @@ mod tests {
         assert!(!app.world().resource::<Actions>().orbit_held);
         assert_eq!(app.world().resource::<Actions>().zoom, 0.);
         let held = app.world().resource::<Actions>();
-        assert!(!held.jump && !held.toggle_ride);
-        assert!(held.brake);
+        let ride = app.world().resource::<RideActions>();
+        assert!(!held.jump && !ride.toggle_ride);
+        assert!(ride.brake);
         app.world_mut()
             .resource_mut::<ButtonInput<KeyCode>>()
             .reset_all();
@@ -142,7 +149,7 @@ mod tests {
 #[cfg(all(test, feature = "debug-tools"))]
 mod debug_tests {
     use super::*;
-    use game_input::debug::{DebugControls, DebugInputPlugin};
+    use crate::debug_input::{DebugControls, DebugInputPlugin};
     #[test]
     fn flight_consumes_player_actions_until_toggled_off() {
         let mut app = App::new();
@@ -158,6 +165,7 @@ mod debug_tests {
             KeyCode::F4,
             KeyCode::KeyW,
             KeyCode::KeyE,
+            KeyCode::Space,
         ] {
             keys.press(key);
         }
@@ -167,6 +175,8 @@ mod debug_tests {
         assert_eq!(controls.flight.movement, Vec2::NEG_Y);
         assert_eq!(controls.lift, 1.);
         assert_eq!(app.world().resource::<Actions>().movement, Vec2::ZERO);
+        let ride = app.world().resource::<RideActions>();
+        assert!(!ride.toggle_ride && !ride.brake);
         let mut keys = app.world_mut().resource_mut::<ButtonInput<KeyCode>>();
         keys.clear();
         keys.release(KeyCode::F4);
@@ -182,10 +192,14 @@ mod debug_tests {
         keys.release(KeyCode::F2);
         keys.press(KeyCode::F2);
         keys.press(KeyCode::F5);
+        keys.release(KeyCode::KeyE);
+        keys.press(KeyCode::KeyE);
         app.update();
         let controls = app.world().resource::<DebugControls>();
         assert!(controls.console && controls.wireframe && !controls.colliders);
         assert_eq!(app.world().resource::<Actions>().drive, 0.);
         assert_eq!(app.world().resource::<Actions>().movement, Vec2::ZERO);
+        let ride = app.world().resource::<RideActions>();
+        assert!(!ride.toggle_ride && !ride.brake);
     }
 }

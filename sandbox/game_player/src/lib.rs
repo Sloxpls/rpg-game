@@ -1,12 +1,21 @@
 //! Sandbox locomotion. Does not read hardware, own a camera or create meshes.
 mod riding;
-pub use riding::Snowmobile;
+pub use riding::{RideActions, Snowmobile};
+
+/// An actor driven by a separate input provider, such as a guest on the host.
+#[derive(Component)]
+pub struct RemotePlayer;
+
+/// A per-actor control sample supplied by the sandbox app.
+#[derive(Component, Default)]
+pub struct RemoteControl {
+    pub actions: Actions,
+    pub yaw: f32,
+    pub manual_yaw: f32,
+}
 
 use bevy::prelude::*;
-use game_core::{
-    Actions, BoxSize, NetworkPlay, Phase, Player, RemoteControl, RemotePlayer, Replica,
-    SessionPlayer, ViewYaw, Walkable, read_ron,
-};
+use game_core::{Actions, BoxSize, ExternalMotion, Player, ViewYaw, Walkable, read_ron};
 use serde::Deserialize;
 
 #[derive(Resource, Clone, Copy, Deserialize)]
@@ -57,6 +66,7 @@ impl Plugin for PlayerPlugin {
     fn build(&self, app: &mut App) {
         app.insert_resource(self.0)
             .init_resource::<Actions>()
+            .init_resource::<RideActions>()
             .init_resource::<ViewYaw>()
             .init_resource::<game_core::ManualYawDelta>()
             .add_systems(
@@ -79,7 +89,7 @@ struct Bounds {
 /// Relocate on the current slab without carrying momentum across the jump.
 pub fn teleport(world: &mut World, destination: Vec2) -> Result<(), &'static str> {
     let mut query =
-        world.query_filtered::<(&mut Transform, &Bounds, &mut Steering), (With<Player>, Without<RemotePlayer>, Without<Replica>)>();
+        world.query_filtered::<(&mut Transform, &Bounds, &mut Steering), (With<Player>, Without<RemotePlayer>, Without<ExternalMotion>)>();
     let (mut pose, bounds, mut steering) =
         query.single_mut(world).map_err(|_| "Expected one player")?;
     if !destination.is_finite()
@@ -117,13 +127,11 @@ fn spawn(
     mut commands: Commands,
     surfaces: Query<(&Transform, &BoxSize), Added<Walkable>>,
     settings: Res<Movement>,
-    network: Option<Res<NetworkPlay>>,
 ) {
     for (surface, size) in &surfaces {
         let center = surface.translation.xz();
         let half = (size.0.xz() * 0.5 - Vec2::splat(settings.edge_margin)).max(Vec2::ZERO);
-        let mut player = commands.spawn((
-            DespawnOnExit(Phase::Sandbox),
+        commands.spawn((
             Player,
             Steering::default(),
             Bounds {
@@ -132,18 +140,12 @@ fn spawn(
             },
             Transform::from_translation(surface.translation + Vec3::Y * size.0.y * 0.5),
         ));
-        if let Some(network) = &network {
-            player.insert(SessionPlayer(network.local_id));
-            if !network.authoritative {
-                player.insert(Replica);
-            }
-        }
     }
 }
 
 /// Spawn an authenticated guest on the host using the same controller and walkable bounds.
 /// Slot is a compact lobby position, not a network-selected coordinate.
-pub fn spawn_guest(world: &mut World, id: u64, slot: usize) -> Option<Entity> {
+pub fn spawn_guest(world: &mut World, slot: usize) -> Option<Entity> {
     let settings = *world.get_resource::<Movement>()?;
     let (surface, size) = {
         let mut surfaces = world.query_filtered::<(&Transform, &BoxSize), With<Walkable>>();
@@ -157,10 +159,8 @@ pub fn spawn_guest(world: &mut World, id: u64, slot: usize) -> Option<Entity> {
     Some(
         world
             .spawn((
-                DespawnOnExit(Phase::Sandbox),
                 Player,
                 RemotePlayer,
-                SessionPlayer(id),
                 RemoteControl::default(),
                 Steering::default(),
                 Bounds {
@@ -186,29 +186,31 @@ type Walker<'a> = (
 fn walk(
     time: Res<Time>,
     actions: Res<Actions>,
+    ride_actions: Res<RideActions>,
     yaw: Res<ViewYaw>,
     manual: Res<game_core::ManualYawDelta>,
     settings: Res<Movement>,
-    mut players: Query<Walker, (With<Player>, Without<Replica>)>,
+    mut players: Query<Walker, (With<Player>, Without<ExternalMotion>)>,
 ) {
     let dt = time.delta_secs();
     for (mut transform, bounds, mut steering, request, contact, machine, remote) in &mut players {
-        let (actions, yaw, manual) = match remote {
+        let (actions, yaw, manual, ride_actions) = match remote {
             Some(mut remote) => {
                 let sample = (
                     remote.actions,
                     remote.yaw,
                     std::mem::take(&mut remote.manual_yaw),
+                    RideActions::default(),
                 );
                 remote.actions.jump = false;
                 sample
             }
-            None => (*actions, yaw.0, manual.0),
+            None => (*actions, yaw.0, manual.0, *ride_actions),
         };
         let input = actions.movement.clamp_length_max(1.0);
         let mut step_off = Vec2::ZERO;
         let riding = machine.is_some_and(|mut sled| {
-            if actions.toggle_ride
+            if ride_actions.toggle_ride
                 && dt > 0.
                 && contact.is_none_or(|c| c.normal.is_some() && !c.crouched)
             {
@@ -219,7 +221,15 @@ fn walk(
         let aiming = actions.orbit_held && dt > 0.;
         let mouse = if aiming { manual } else { 0. };
         let (dir, speed, response) = if riding {
-            riding::drive(&mut transform, &mut steering, actions, input, mouse, dt)
+            riding::drive(
+                &mut transform,
+                &mut steering,
+                actions,
+                input,
+                mouse,
+                dt,
+                ride_actions.brake,
+            )
         } else {
             let stick_dir = Quat::from_rotation_y(yaw) * Vec3::new(input.x, 0., input.y);
             let dir = if actions.drive != 0. || actions.turn != 0. || aiming {

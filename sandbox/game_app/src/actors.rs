@@ -1,0 +1,44 @@
+use bevy::prelude::*;
+use game_camera::CameraTarget;
+use game_core::{ExternalMotion, Player, PreparePlayer, SpawnPlayer, SteerPlayer};
+use game_player::{RemotePlayer, Snowmobile};
+use game_world::{Phase, SnowmobileStart};
+
+/// Session identity on the app side of the network worker.
+#[derive(Component, Clone, Copy, PartialEq, Eq)]
+pub struct SessionPlayer(pub u64);
+
+#[derive(Resource)]
+pub struct NetworkPlay {
+    pub local_id: u64,
+    pub authoritative: bool,
+}
+
+pub struct SandboxPlayerPlugin;
+
+impl Plugin for SandboxPlayerPlugin {
+    fn build(&self, app: &mut App) {
+        app.configure_sets(Update, PreparePlayer.after(SpawnPlayer).before(SteerPlayer))
+            .add_systems(Update, prepare_local_player.in_set(PreparePlayer));
+    }
+}
+
+fn prepare_local_player(
+    mut commands: Commands,
+    start: Query<(), With<SnowmobileStart>>,
+    new_players: Query<Entity, (Added<Player>, Without<RemotePlayer>)>,
+    network: Option<Res<NetworkPlay>>,
+) {
+    for player in &new_players {
+        let mut entity = commands.entity(player);
+        entity.insert((DespawnOnExit(Phase::Sandbox), CameraTarget));
+        if let Some(network) = &network {
+            entity.insert(SessionPlayer(network.local_id));
+            if !network.authoritative {
+                entity.insert(ExternalMotion);
+            }
+        } else if !start.is_empty() {
+            entity.insert(Snowmobile::default());
+        }
+    }
+}

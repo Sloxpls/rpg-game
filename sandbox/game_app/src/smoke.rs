@@ -14,7 +14,7 @@ use bevy::{
     render::render_resource::PipelineCache,
     render::view::screenshot::{Screenshot, save_to_disk},
 };
-use game_input::debug::DebugControls;
+use game_app::debug_input::DebugControls;
 
 #[test]
 #[ignore = "requires a desktop GPU and workspace working directory"]

@@ -4,14 +4,6 @@ mod content;
 use bevy::prelude::*;
 pub use content::{read_ron, valid_id};
 
-#[derive(States, Default, Debug, Clone, PartialEq, Eq, Hash)]
-pub enum Phase {
-    #[default]
-    Loading,
-    Menu,
-    Sandbox,
-}
-
 /// Full extents in metres, shared by collision and presentation.
 #[derive(Component)]
 pub struct BoxSize(pub Vec3);
@@ -25,38 +17,16 @@ pub enum BodyKind {
 #[derive(Component)]
 pub struct SurfaceMaterial(pub String);
 
-/// The single flat surface on which the sandbox controller can spawn.
+/// A surface eligible for spawning walking actors.
 #[derive(Component)]
 pub struct Walkable;
 
 #[derive(Component)]
 pub struct Player;
 
-/// Other participants have avatars but never own this desktop's camera.
+/// A transform supplied by an external system, so the local controller skips this actor.
 #[derive(Component)]
-pub struct RemotePlayer;
-
-/// Pose-only participant. The host, not local physics, controls its transform.
-#[derive(Component)]
-pub struct Replica;
-
-#[derive(Component, Clone, Copy, PartialEq, Eq)]
-pub struct SessionPlayer(pub u64);
-
-/// Present only during a network game. Singleplayer retains its original lifecycle.
-#[derive(Resource)]
-pub struct NetworkPlay {
-    pub local_id: u64,
-    pub authoritative: bool,
-}
-
-/// Authenticated input for one simulated guest. The app supplies it before steering.
-#[derive(Component, Default)]
-pub struct RemoteControl {
-    pub actions: Actions,
-    pub yaw: f32,
-    pub manual_yaw: f32,
-}
+pub struct ExternalMotion;
 
 #[derive(Component)]
 pub struct MainCamera;
@@ -77,8 +47,6 @@ pub struct Actions {
     pub sprint: bool,
     pub slow: bool,
     pub jump: bool,
-    pub toggle_ride: bool,
-    pub brake: bool,
     pub crouch: bool,
     pub orbit_held: bool,
     pub orbit: Vec2,
@@ -130,5 +98,8 @@ pub struct GroundContact {
 
 #[derive(SystemSet, Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct SpawnPlayer;
+/// Apply consumer-owned components before physics attachment and first-frame steering.
+#[derive(SystemSet, Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct PreparePlayer;
 #[derive(SystemSet, Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct SteerPlayer;

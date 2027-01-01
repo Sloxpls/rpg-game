@@ -1,9 +1,11 @@
 use bevy::prelude::*;
+use game_app::actors::{NetworkPlay, SessionPlayer};
 use game_core::{
-    Actions, GroundContact, ManualYawDelta, NetworkPlay, Phase, Player, RemoteControl,
-    RemotePlayer, Replica, SessionPlayer, SpawnPlayer, ViewYaw,
+    Actions, ExternalMotion, GroundContact, ManualYawDelta, Player, SpawnPlayer, ViewYaw,
 };
 use game_network::{NetworkState, PlayerInput, PlayerPose};
+use game_player::{RemoteControl, RemotePlayer};
+use game_world::Phase;
 
 use crate::menu::Selection;
 
@@ -109,10 +111,12 @@ fn sync_session(world: &mut World) {
                     let mut query = world.query::<&InputCursor>();
                     let slot = (1..game_network::CAPACITY)
                         .find(|slot| query.iter(world).all(|cursor| cursor.slot != *slot))?;
-                    let entity = game_player::spawn_guest(world, id, slot)?;
-                    world
-                        .entity_mut(entity)
-                        .insert(InputCursor { slot, ..default() });
+                    let entity = game_player::spawn_guest(world, slot)?;
+                    world.entity_mut(entity).insert((
+                        InputCursor { slot, ..default() },
+                        SessionPlayer(id),
+                        DespawnOnExit(Phase::Sandbox),
+                    ));
                     Some(entity)
                 });
             let Some(entity) = entity else {
@@ -151,7 +155,7 @@ fn sync_session(world: &mut World) {
                         .spawn((
                             Player,
                             RemotePlayer,
-                            Replica,
+                            ExternalMotion,
                             SessionPlayer(pose.id),
                             DespawnOnExit(Phase::Sandbox),
                             transform,
@@ -217,7 +221,10 @@ fn sample_guest(
     });
 }
 
-fn interpolate(time: Res<Time>, mut replicas: Query<(&mut Transform, &TargetPose), With<Replica>>) {
+fn interpolate(
+    time: Res<Time>,
+    mut replicas: Query<(&mut Transform, &TargetPose), With<ExternalMotion>>,
+) {
     let blend = -(-time.delta_secs() / 0.075).exp_m1();
     for (mut transform, target) in &mut replicas {
         transform.translation = transform.translation.lerp(target.pose.translation, blend);

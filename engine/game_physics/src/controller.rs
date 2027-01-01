@@ -12,7 +12,10 @@ impl Plugin for ControllerPlugin {
         app.init_resource::<Limits>()
             .add_systems(
                 Update,
-                attach.after(game_core::SpawnPlayer).before(SteerPlayer),
+                attach
+                    .after(game_core::SpawnPlayer)
+                    .after(game_core::PreparePlayer)
+                    .before(SteerPlayer),
             )
             .configure_sets(Update, LimitPlayerMotion.after(resize).before(move_player))
             .add_systems(Update, (resize, move_player).chain().after(SteerPlayer));
@@ -29,7 +32,7 @@ struct Motor {
 type NewWalker = (
     With<Player>,
     Without<RigidBody>,
-    Without<game_core::Replica>,
+    Without<game_core::ExternalMotion>,
 );
 
 fn attach(mut commands: Commands, players: Query<Entity, NewWalker>) {

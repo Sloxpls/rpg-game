@@ -9,7 +9,7 @@ mod profiler;
 
 use bevy::prelude::*;
 use game_app::{
-    MountedSpawnPlugin,
+    actors::SandboxPlayerPlugin,
     avatar::AvatarPlugin,
     controls::{Bindings, DesktopInputPlugin},
     sled_clearance,
@@ -18,7 +18,7 @@ use game_camera::OrbitPlugin;
 use game_physics::SimulationPlugin;
 use game_player::PlayerPlugin;
 use game_rendering::{GrassPlugin, PresentationPlugin};
-use game_world::{Area, WorldPlugin};
+use game_world::{Area, Phase, WorldPlugin};
 
 fn main() -> AppExit {
     match build_app(true) {
@@ -122,7 +122,7 @@ fn build_area(
     }))
     .add_plugins((
         WorldPlugin,
-        MountedSpawnPlugin,
+        SandboxPlayerPlugin,
         DesktopInputPlugin,
         PlayerPlugin::load("config/movement.ron")
             .map_err(|e| context("game_player", "config/movement.ron", e))?,
@@ -145,7 +145,7 @@ fn build_area(
         sled_clearance.in_set(game_physics::LimitPlayerMotion),
     );
     if shader_preview {
-        app.add_plugins(game_rendering::ShaderPreviewPlugin);
+        app.add_plugins(game_rendering::ShaderPreviewPlugin(Phase::Sandbox));
     }
     #[cfg(feature = "debug-tools")]
     app.add_plugins(debug::DebugPlugin);
