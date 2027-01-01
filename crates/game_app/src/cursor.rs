@@ -5,6 +5,7 @@ use bevy::{
 };
 
 pub(super) fn sync(
+    phase: Option<Res<State<game_core::Phase>>>,
     window: Single<(&Window, &mut CursorOptions), With<PrimaryWindow>>,
     mouse: Res<ButtonInput<MouseButton>>,
     mut motion: ResMut<AccumulatedMouseMotion>,
@@ -13,7 +14,9 @@ pub(super) fn sync(
     if !window.visible {
         return;
     }
-    let lock = window.focused && !mouse.pressed(MouseButton::Right);
+    let lock = window.focused
+        && !mouse.pressed(MouseButton::Right)
+        && !phase.is_some_and(|s| *s.get() == game_core::Phase::Menu);
     let mode = if lock {
         CursorGrabMode::Locked
     } else {
@@ -73,4 +76,9 @@ fn capture_tracks_button_and_focus_without_a_jump() {
             delta
         );
     }
+    app.insert_resource(State::new(game_core::Phase::Menu));
+    app.update();
+    let cursor = app.world().get::<CursorOptions>(id).unwrap();
+    assert!(cursor.visible);
+    assert_eq!(cursor.grab_mode, CursorGrabMode::None);
 }

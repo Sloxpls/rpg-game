@@ -827,6 +827,7 @@ fn drive(
 fn winter_drive() {
     std::env::set_current_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/../..")).unwrap();
     let mut app = build_app(false).unwrap();
+    menu::add_pointer_test(&mut app);
     app.insert_resource(bevy::time::TimeUpdateStrategy::ManualDuration(
         std::time::Duration::from_secs_f64(1. / 60.),
     ));

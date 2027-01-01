@@ -5,6 +5,7 @@
 | Register or replace a feature | game_app | src/main.rs |
 | Window size and title | game_app | config/window.ron |
 | Shared ECS contracts and content helpers | game_core | src/lib.rs and src/content.rs |
+| Desktop main menu, session entry and exit | game_app | src/menu.rs and src/cursor.rs |
 | Area loading and spawn data | game_world | Area, WorldPlugin and content/areas |
 | Keyboard or mouse mappings | game_input | DesktopInputPlugin |
 | Movement speed and edge margin | game_player | PlayerPlugin and config/movement.ron |

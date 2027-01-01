@@ -69,8 +69,10 @@ impl Plugin for WorldPlugin {
     }
 }
 
-fn start(mut phase: ResMut<NextState<Phase>>) {
-    phase.set(Phase::Sandbox);
+fn start(current: Res<State<Phase>>, mut phase: ResMut<NextState<Phase>>) {
+    if *current.get() == Phase::Loading {
+        phase.set(Phase::Sandbox);
+    }
 }
 
 fn spawn_area(mut commands: Commands, area: Res<Area>) {

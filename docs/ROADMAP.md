@@ -39,9 +39,9 @@ Before each implementation batch, display:
 - Reason for model selection
 - Whether switching models is recommended
 
-**Current phase — 5. Graphics foundation**
+**Current phase - MP. Private multiplayer**
 
-**Next checkpoint - 5.28. Profile low, medium, high and ultra presets on the same scene.** Revisit 1.12 after 6.04.
+**Next checkpoint - MP.03. Prototype Iroh transport.** Graphics resumes at 5.28. Revisit 1.12 after 6.04.
 
 ## How we work
 
@@ -58,7 +58,7 @@ The numbered phases below are the source of truth. Earlier M1 and M2 commits cov
 
 ## Decisions still open
 
-- Multiplayer is approved. Choose the network authority model and persistence ownership before building gameplay saves.
+- The local host owns simulation and world saves. Confirm relay terms before release.
 - Confirm the game concept before committing to combat, weapons, skills, classes, progression, crafting, inventory, economy, quests, NPC behavior, enemies, storyline or permanent art direction.
 - Walking speed selection, jumping, crouching and air control are approved for the sandbox. Weather and advanced rendering effects still require design approval. Add crates when they provide a meaningful isolation benefit.
 
@@ -71,7 +71,7 @@ The numbered phases below are the source of truth. Earlier M1 and M2 commits cov
 | 2 | [Development and debugging tools](#phase-2) | Waiting for writable Git metadata |
 | 3 | [Physics foundation](#phase-3) | Complete |
 | 4 | [Character movement](#phase-4) | Complete |
-| 5 | [Graphics foundation](#phase-5) | Current |
+| 5 | [Graphics foundation](#phase-5) | Paused at 5.28 |
 | 6 | [Terrain and world architecture](#phase-6) | Started |
 | 7 | [Asset management](#phase-7) | Started |
 | 8 | [Character models and animation](#phase-8) | Started |
@@ -79,10 +79,30 @@ The numbered phases below are the source of truth. Earlier M1 and M2 commits cov
 | 10 | [Lighting and atmosphere](#phase-10) | Started |
 | 11 | [Interaction system](#phase-11) | Planned |
 | 12 | [Audio foundation](#phase-12) | Planned |
-| 13 | [User interface](#phase-13) | Planned |
+| 13 | [User interface](#phase-13) | Started |
 | 14 | [Save and loading](#phase-14) | Planned |
 | 15 | [Performance and scalability](#phase-15) | Continuous |
 | 16 | [Technical demonstration world](#phase-16) | Started |
+| MP | [Private multiplayer](#phase-mp) | Current |
+
+## Phase MP
+
+Owner-prioritized track. Keep singleplayer offline. Guests send input to a local host. No mandatory dedicated game server, VPN installation or manual port forwarding. A third-party relay may forward encrypted traffic. Verify each pair before advancing.
+
+- [x] **MP.01** Reuse 13.01 for the desktop main menu. Verify pointer and keyboard navigation, visible focus and exit.
+- [x] **MP.02** Route Singleplayer into winter and back. Verify clean re-entry, cursor ownership and separate Host Game and Join Game notices while networking is unavailable.
+- [ ] **MP.03** Prototype Iroh outside the frame loop. Test a host and guest in two processes, shutdown, version mismatch and connection failure.
+- [ ] **MP.04** Copy and paste a self-contained invitation with a temporary token. Test direct and relayed connections across networks without router changes. Reject malformed, expired or revoked invitations. Never export private keys or log tokens.
+- [ ] **MP.05** Show a private lobby with host, capacity and connected players. Verify full lobby rejection and departure.
+- [ ] **MP.06** Assign session player IDs and authorize actions by connection. Test duplicate names and spoofed inputs.
+- [ ] **MP.07** Simulate guest movement on the host. Verify two independent players, inputs and cameras.
+- [ ] **MP.08** Replicate authoritative snapshots and interpolate remote poses. Test late join and stale updates.
+- [ ] **MP.09** Replicate physics objects and collisions. Compare both clients after impacts.
+- [ ] **MP.10** Synchronize snowmobile steering, parking and ownership. Test simultaneous mount requests.
+- [ ] **MP.11** Add input prediction and reconciliation. Measure correction and traffic under latency, jitter and packet loss.
+- [ ] **MP.12** Handle disconnect, timeout and authenticated reconnect without duplicate actors. End the session when the host quits.
+- [ ] **MP.13** Integrate phase 14 versioned host saves. Verify reload with stable IDs and guests unable to overwrite the world.
+- [ ] **MP.14** Run extended direct and relay sessions with 2, 4 and 8 players. Record frame time, bandwidth, relay policy and supported capacity.
 
 ## Phase 0
 
@@ -404,7 +424,7 @@ The numbered phases below are the source of truth. Earlier M1 and M2 commits cov
 
 ### User interface
 
-- [ ] **13.01** Build a main menu
+- [x] **13.01** Build a main menu (shared with MP.01)
 - [ ] **13.02** Build a pause menu
 - [ ] **13.03** Expose graphics settings
 - [ ] **13.04** Expose audio settings

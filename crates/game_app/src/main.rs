@@ -2,6 +2,7 @@ mod cursor;
 #[cfg(feature = "debug-tools")]
 mod debug;
 mod display;
+mod menu;
 #[cfg(feature = "profile-systems")]
 mod profiler;
 
@@ -30,7 +31,9 @@ fn context(module: &str, content: &str, error: String) -> String {
 fn build_app(visible: bool) -> Result<App, String> {
     let settings = display::Settings::load("config/window.ron")
         .map_err(|e| context("game_app", "config/window.ron", e))?;
-    build_area(visible, settings, "assets", "winter")
+    let mut app = build_area(visible, settings, "assets", "winter")?;
+    app.add_plugins(menu::MenuPlugin);
+    Ok(app)
 }
 
 #[cfg(all(test, feature = "debug-tools"))]

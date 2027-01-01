@@ -280,4 +280,6 @@ The window component test checks three display modes and invalid requests. For a
 
 ## Winter drive smoke test
 
+The test opens the desktop menu, clicks Host Game and Join Game, then clicks Singleplayer. Check `target/menu-8.png`, `target/menu-15.png` and `target/menu-25.png` for focus and availability text. The headless menu test covers keyboard navigation, returning to the menu, re-entry and Quit.
+
 Run `cargo test -p game_app --bin game_app winter_drive -- --ignored --nocapture` with a graphics adapter and desktop session. Inspect `target/winter-*.png` for the hill climb, wall stop, dismount, remount, camera views and collision overlay. The original debug window test still uses the meadow.

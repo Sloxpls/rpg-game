@@ -8,6 +8,7 @@ pub use content::{read_ron, valid_id};
 pub enum Phase {
     #[default]
     Loading,
+    Menu,
     Sandbox,
 }
 

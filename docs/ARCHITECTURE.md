@@ -6,7 +6,8 @@ The sandbox is one executable assembled from Bevy plugins. Each feature crate ca
 
 | Data | Writer | Readers |
 | --- | --- | --- |
-| Phase and area entities | game_world | State-scoped entities and systems |
+| Desktop phase transitions | game_app menu | WorldPlugin and state-scoped systems |
+| Area entities | game_world | State-scoped entities and systems |
 | BoxSize and Walkable | game_world | Player spawner |
 | BoxSize and BodyKind | game_world | Avian adapter |
 | BoxSize and SurfaceMaterial | game_world | Mesh, material and grass systems |
@@ -23,7 +24,7 @@ The visual and physical descriptors are separate components. An invisible collid
 
 ## Lifecycle
 
-1. game_app reads configuration, loads the area and registers the plugins in one place. WorldPlugin requests Sandbox on startup. OnEnter spawns the area's objects.
+1. game_app reads configuration, loads the area and registers the plugins in one place. The desktop starts in Menu with gameplay input disabled. Singleplayer requests Sandbox. Without the desktop menu, WorldPlugin advances Loading to Sandbox automatically. OnEnter spawns the area's objects.
 2. In PreUpdate, the desktop adapter publishes one Actions sample in ReadActions after Bevy input processing. The camera publishes horizontal drag in radians through ManualYawDelta. ViewYaw supplies camera-relative stick steering. Opposite stick directions share the same steering axis across gaps shorter than 150 ms. Reversals delay automatic follow by 150 ms and automatic yaw is capped at 240 degrees per second. The physics adapter attaches bodies to eligible boxes.
 3. In Update, the player plugin creates a controller on a newly added Walkable and computes displacement. Keyboard drive follows the character. The player integrates held turn input over time and adds manual yaw once per unpaused frame while aiming, including at rest. Automatic camera follow never feeds back into keyboard steering. ControllerPlugin attaches the capsule between SpawnPlayer and SteerPlayer. After steering it resolves displacement against the scene. When that plugin is absent, the standalone controller applies the bounded movement directly. The rendering systems build meshes and grass from visual descriptors.
 4. In PostUpdate, the camera eases toward the player position and turns behind their facing direction unless manual orbit is held. Avatar animation uses actual distance traveled. Both update before transform propagation.
