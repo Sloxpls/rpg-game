@@ -65,7 +65,13 @@ fn setup(
         Projection::Perspective(lens),
         DistanceFog {
             color: environment.sky,
+            directional_light_color: environment.fog_glow,
+            directional_light_exponent: 12.,
             falloff: environment.fog.clone(),
+        },
+        AmbientLight {
+            color: environment.ambient_color,
+            brightness: environment.ambient_brightness,
             ..default()
         },
         environment.camera,
@@ -78,6 +84,8 @@ fn setup(
     }
     commands.spawn((
         DirectionalLight {
+            color: environment.sun_color,
+            illuminance: environment.sun_lux,
             shadow_maps_enabled: quality.shadow_size > 0,
             ..default()
         },

@@ -67,14 +67,27 @@ pub(super) fn build_sled(
             .entity(body)
             .insert((Rig::default(), Visibility::default()));
         let charcoal = materials.add(Color::srgb(0.055, 0.085, 0.13));
-        let paint = materials.add(Color::srgb(0.10, 0.82, 0.16));
-        let alloy = materials.add(Color::srgb(0.47, 0.58, 0.67));
-        let glass = materials.add(Color::srgb(0.09, 0.28, 0.39));
+        let mut glossy = |color, metallic, perceptual_roughness| {
+            materials.add(StandardMaterial {
+                base_color: color,
+                metallic,
+                perceptual_roughness,
+                ..default()
+            })
+        };
+        let paint = glossy(Color::srgb(0.10, 0.74, 0.16), 0., 0.28);
+        let alloy = glossy(Color::srgb(0.47, 0.58, 0.67), 0.3, 0.4);
+        let glass = glossy(Color::srgb(0.07, 0.20, 0.29), 0., 0.1);
         let lamp = materials.add(StandardMaterial {
             emissive: LinearRgba::rgb(3., 0.04, 0.01),
             ..default()
         });
         let cube = meshes.add(Cuboid::new(1., 1., 1.));
+        let flake = meshes.add(Sphere::new(1.).mesh().ico(0).unwrap());
+        let mut soft = |size: [f32; 3]| {
+            let size = Vec3::from(size);
+            meshes.add(super::shape::soft_box(size, size.min_element() * 0.42))
+        };
         let warning = materials.add(StandardMaterial {
             base_color: Color::srgb(0.6, 0., 0.),
             emissive: LinearRgba::rgb(1.3, 0., 0.),
@@ -85,7 +98,6 @@ pub(super) fn build_sled(
             emissive: LinearRgba::rgb(0.85, 0.95, 1.1),
             ..default()
         });
-        let flake = meshes.add(Sphere::new(1.).mesh().ico(0).unwrap());
         for slot in 0..POOL {
             commands.spawn((
                 Snow {
@@ -128,10 +140,9 @@ pub(super) fn build_sled(
             ] {
                 commands.spawn((
                     ChildOf(ski),
-                    Mesh3d(cube.clone()),
+                    Mesh3d(soft(size)),
                     MeshMaterial3d(mat.clone()),
                     Transform::from_translation(at.into())
-                        .with_scale(size.into())
                         .with_rotation(Quat::from_rotation_x(pitch)),
                 ));
             }
@@ -155,11 +166,9 @@ pub(super) fn build_sled(
         let mut part = |size: [f32; 3], at: [f32; 3], pitch, color: &Handle<StandardMaterial>| {
             commands.spawn((
                 ChildOf(body),
-                Mesh3d(cube.clone()),
+                Mesh3d(soft(size)),
                 MeshMaterial3d(color.clone()),
-                Transform::from_translation(at.into())
-                    .with_scale(size.into())
-                    .with_rotation(Quat::from_rotation_x(pitch)),
+                Transform::from_translation(at.into()).with_rotation(Quat::from_rotation_x(pitch)),
             ));
         };
         part([0.52, 0.28, 1.25], [0., 0.20, 0.38], 0., &charcoal);

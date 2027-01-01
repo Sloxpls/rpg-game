@@ -20,7 +20,7 @@ fn smooth(t: f32) -> f32 {
     let v = t.clamp(0., 1.);
     v * v * (3. - 2. * v)
 }
-fn noise(p: Vec2, channel: u32) -> f32 {
+pub fn noise(p: Vec2, channel: u32) -> f32 {
     let base = p.floor();
     let f = p - base;
     let q = base.as_ivec2();

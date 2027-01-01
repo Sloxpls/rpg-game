@@ -2,11 +2,12 @@
 mod chunk;
 mod land;
 mod map;
+mod sky;
+mod surface;
 
 use bevy::prelude::*;
 use game_camera::CameraTarget;
 use game_core::Player;
-use game_rendering::Environment;
 use game_world::Phase;
 use land::SIDE;
 use std::collections::{HashMap, HashSet};
@@ -14,35 +15,31 @@ use std::collections::{HashMap, HashSet};
 pub struct WildsPlugin;
 impl Plugin for WildsPlugin {
     fn build(&self, app: &mut App) {
-        app.insert_resource(Environment {
-            fog: FogFalloff::Linear {
-                start: 66.,
-                end: 175.,
-            },
-            ..default()
-        })
-        .add_systems(OnEnter(Phase::Sandbox), begin)
-        .add_systems(PreUpdate, stream.run_if(in_state(Phase::Sandbox)))
-        .add_systems(Update, map::update.run_if(in_state(Phase::Sandbox)))
-        .add_systems(OnExit(Phase::Sandbox), end);
+        app.insert_resource(sky::environment())
+            .add_systems(OnEnter(Phase::Sandbox), (begin, sky::spawn))
+            .add_systems(PreUpdate, stream.run_if(in_state(Phase::Sandbox)))
+            .add_systems(Update, map::update.run_if(in_state(Phase::Sandbox)))
+            .add_systems(PostUpdate, sky::follow.before(TransformSystems::Propagate))
+            .add_systems(OnExit(Phase::Sandbox), end);
     }
 }
 
 #[derive(Resource, Default)]
 struct Stream {
-    material: Handle<StandardMaterial>,
+    surfaces: surface::Surfaces,
     visible: HashMap<IVec2, Entity>,
     physical: HashMap<IVec2, Entity>,
     focus: Vec<IVec2>,
     queue: Vec<IVec2>,
 }
 
-fn begin(mut commands: Commands, mut materials: ResMut<Assets<StandardMaterial>>) {
+fn begin(
+    mut commands: Commands,
+    mut images: ResMut<Assets<Image>>,
+    mut materials: ResMut<Assets<StandardMaterial>>,
+) {
     commands.insert_resource(Stream {
-        material: materials.add(StandardMaterial {
-            perceptual_roughness: 0.87,
-            ..default()
-        }),
+        surfaces: surface::create(&mut images, &mut materials),
         ..default()
     });
     map::setup(&mut commands);
@@ -117,17 +114,28 @@ fn stream(
         world.focus = focus;
     }
     // Materialize the immediate neighbourhood first, then spread distant work over frames.
-    let budget = if world.visible.is_empty() { 9 } else { 2 };
+    let budget = if world.visible.is_empty() { 9 } else { 1 };
     for _ in 0..budget {
         let Some(key) = world.queue.pop() else { break };
-        let mesh = chunk::Geometry::build(key, false).mesh();
+        let chunk::Meshes { snow, ice, props } = chunk::Geometry::build(key, false).meshes(key);
+        let surfaces = world.surfaces.clone();
         let id = commands
             .spawn((
                 DespawnOnExit(Phase::Sandbox),
                 at(key),
-                Mesh3d(meshes.add(mesh)),
-                MeshMaterial3d(world.material.clone()),
+                Visibility::default(),
             ))
+            .with_children(|chunk| {
+                for (mesh, material) in [
+                    (snow, surfaces.snow),
+                    (ice, surfaces.ice),
+                    (props, surfaces.props),
+                ] {
+                    if let Some(mesh) = mesh {
+                        chunk.spawn((Mesh3d(meshes.add(mesh)), MeshMaterial3d(material)));
+                    }
+                }
+            })
             .id();
         world.visible.insert(key, id);
     }

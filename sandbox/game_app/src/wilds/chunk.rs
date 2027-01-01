@@ -1,21 +1,38 @@
-use super::land::*;
+use super::{land::*, surface::REPEAT};
 use bevy::{asset::RenderAssetUsages, prelude::*, render::render_resource::PrimitiveTopology};
 
 const N: usize = (SIDE / STEP) as usize;
 type Tint = [f32; 3];
-const SNOW: Tint = [0.78, 0.88, 0.99];
+const SNOW: Tint = [0.84, 0.90, 0.98];
+const NEEDLES: Tint = [0.030, 0.105, 0.062];
+const CREVICE: Tint = [0.011, 0.040, 0.027];
+
+fn mix(a: Tint, b: Tint, t: f32) -> Tint {
+    Vec3::from(a).lerp(b.into(), t).to_array()
+}
+
+/// One ring of a round shape: distance from the axis, height and color.
+type Ring = (f32, f32, Tint);
 
 #[derive(Default)]
 pub struct Geometry {
     pub points: Vec<Vec3>,
     pub faces: Vec<[u32; 3]>,
-    colors: Vec<Tint>,
+    /// One color per corner.
+    colors: Vec<[Tint; 3]>,
+}
+
+/// The visible parts of a chunk. A part without faces is None.
+pub struct Meshes {
+    pub snow: Option<Mesh>,
+    pub ice: Option<Mesh>,
+    pub props: Option<Mesh>,
 }
 
 impl Geometry {
     fn face(&mut self, face: [u32; 3], color: Tint) {
         self.faces.push(face);
-        self.colors.push(color);
+        self.colors.push([color; 3]);
     }
 
     // Stacked tapered rings keep each woodland chunk in a single draw.
@@ -38,9 +55,63 @@ impl Geometry {
         }
     }
 
+    /// A thin three-sided spike from `at` along `reach`.
+    fn branch(&mut self, at: Vec3, reach: Vec3, radius: f32, color: Tint) {
+        let first = self.points.len() as u32;
+        let across = reach.any_orthonormal_vector() * radius;
+        let turn = Quat::from_axis_angle(reach.normalize_or(Vec3::Y), std::f32::consts::TAU / 3.);
+        self.points.extend([
+            at + across,
+            at + turn * across,
+            at + turn * (turn * across),
+            at + reach,
+        ]);
+        for face in [[0, 1, 3], [1, 2, 3], [2, 0, 3]] {
+            self.face(face.map(|i| first + i), color);
+        }
+    }
+
+    /// A closed shape of rings from the bottom up. Uneven rims make branches instead of cones.
+    /// `seed` picks a different outline for every call.
+    fn rings(&mut self, at: Vec3, rings: &[Ring], sides: u32, uneven: f32, seed: IVec2) {
+        let first = self.points.len() as u32;
+        let turn = random(seed, 40) * std::f32::consts::TAU;
+        let mut tints = Vec::with_capacity(rings.len() * sides as usize);
+        for (row, &(radius, y, tint)) in rings.iter().enumerate() {
+            for i in 0..sides {
+                let wild = random(seed + IVec2::new(i as i32, 0), 41) - 0.5;
+                let tip = if i % 2 == 0 { 1. } else { 1. - uneven };
+                let reach = radius * tip * (1. + wild * uneven * 0.7);
+                let (s, c) = (turn + std::f32::consts::TAU * i as f32 / sides as f32).sin_cos();
+                // Branch tips hang down.
+                let droop = if row == 0 {
+                    (tip - 1. + uneven) * radius * 0.35
+                } else {
+                    0.
+                };
+                self.points
+                    .push(at + Vec3::new(c * reach, y - droop, s * reach));
+                let patch = random(seed + IVec2::new(i as i32, row as i32), 42);
+                tints.push(mix(tint, NEEDLES, patch * patch * uneven * 2.4));
+            }
+        }
+        for row in 0..rings.len() as u32 - 1 {
+            for i in 0..sides {
+                let j = (i + 1) % sides;
+                let [a, b] = [i, j].map(|i| row * sides + i);
+                let [c, d] = [a + sides, b + sides];
+                for face in [[a, c, b], [b, c, d]] {
+                    self.faces.push(face.map(|i| first + i));
+                    self.colors.push(face.map(|i| tints[i as usize]));
+                }
+            }
+        }
+    }
+
     fn detail(&mut self, f: Feature, p: Vec3, solid: bool) {
         let scale = f.size;
         let up = Vec3::Y * scale;
+        let seed = (f.point * 8.).as_ivec2();
         let wood = [0.17, 0.079, 0.045];
         let Some(tree) = f.tree else {
             let start = self.points.len();
@@ -90,17 +161,23 @@ impl Geometry {
         }
         match tree {
             Biome::Spruce => {
-                for i in 0..4 {
-                    let r = (1.68 - i as f32 * 0.29) * scale * (0.78 + f.variant * 0.43);
-                    let root = p + up * (0.84 + i as f32 * 1.22);
-                    self.taper(root, r, 0.035, 2.85 * scale, 8, [0.024, 0.125, 0.104]);
-                    self.taper(
-                        root + up * (0.40 + f.variant * 0.31),
-                        r * (0.89 - f.variant * 0.08),
-                        0.025,
-                        (2.54 - f.variant * 0.28) * scale,
-                        8,
-                        SNOW,
+                let layers = 6;
+                let width = 0.80 + f.variant * 0.35;
+                for i in 0..layers {
+                    let t = i as f32 / layers as f32;
+                    let r = (1.72 * (1. - t).powf(0.85) + 0.12) * width * scale;
+                    let h = (1.75 - t * 0.65) * scale;
+                    self.rings(
+                        p + up * (0.62 + 5.3 * t),
+                        &[
+                            (r, 0., NEEDLES),
+                            (r * 0.80, h * 0.20, mix(NEEDLES, SNOW, 0.85)),
+                            (r * 0.50, h * 0.44, mix(NEEDLES, SNOW, 0.22)),
+                            (0.02, h, if i + 1 == layers { SNOW } else { CREVICE }),
+                        ],
+                        10,
+                        0.30,
+                        seed + IVec2::new(0, i * 17),
                     );
                 }
             }
@@ -118,60 +195,56 @@ impl Geometry {
                     let root = p
                         + up * (4.5 + i as f32 * 0.84)
                         + Vec3::new(a.sin(), 0., a.cos()) * scale * 0.62;
-                    self.taper(
+                    let r = (1.45 - i as f32 * 0.14) * scale;
+                    self.rings(
                         root,
-                        1.42 * scale,
-                        0.65 * scale,
-                        1.28 * scale,
-                        7,
-                        [0.065, 0.21, 0.14],
-                    );
-                    self.taper(
-                        root + up * 0.93,
-                        0.97 * scale,
-                        0.12 * scale,
-                        0.80 * scale,
-                        7,
-                        SNOW,
+                        &[
+                            (r * 0.45, 0., CREVICE),
+                            (r, 0.34 * scale, [0.040, 0.115, 0.068]),
+                            (r * 0.84, 0.74 * scale, SNOW),
+                            (0.05, 1.22 * scale, SNOW),
+                        ],
+                        10,
+                        0.20,
+                        seed + IVec2::new(0, i * 17),
                     );
                 }
             }
             Biome::Birch => {
+                // Bare winter branches with frost on the thin twigs.
+                let frost = [0.66, 0.71, 0.80];
                 for i in 0..6 {
-                    let a = i as f32 * 2.4 + f.variant * 6.;
+                    let y = 0.45 + i as f32 * 0.65 + random(seed + IVec2::new(i, 0), 43) * 0.3;
+                    let around = scale * (0.23 - 0.0232 * (y + 0.5)) * 1.04;
                     self.taper(
-                        p + up * (0.45 + i as f32 * 0.65),
-                        scale * 0.235,
-                        scale * 0.22,
-                        0.09 * scale,
-                        5,
+                        p + up * y,
+                        around,
+                        around,
+                        0.07 * scale,
+                        6,
                         [0.055, 0.045, 0.05],
                     );
-                    let root = p + up * (1.9 + i as f32 * 0.48);
-                    let axis = Vec3::new(a.sin(), 1.6, a.cos()).normalize();
-                    let index = self.points.len();
-                    self.taper(root, scale * 0.10, scale * 0.02, scale * 2.4, 4, bark);
-                    let rot = Quat::from_rotation_arc(Vec3::Y, axis);
-                    for v in &mut self.points[index..] {
-                        *v = root + rot * (*v - root);
+                }
+                for i in 0..8 {
+                    let a = i as f32 * 2.4 + f.variant * 6.;
+                    let t = i as f32 / 7.;
+                    let root = p + up * (1.9 + t * 2.9);
+                    let axis = Vec3::new(a.sin(), 1.1 + t * 1.5, a.cos()).normalize();
+                    let length = scale * (2.5 - t * 0.9);
+                    self.branch(root, axis * length, scale * 0.055, bark);
+                    for k in 0..7 {
+                        let pick = |c| random(seed + IVec2::new(i * 11 + k, 7), c) - 0.5;
+                        let at = root + axis * length * (0.35 + k as f32 * 0.105);
+                        let side = Vec3::new(pick(44), pick(45) * 0.6 + 0.25, pick(46)) * 2.;
+                        let twig = (axis * 0.55 + side) * scale * (1.05 - k as f32 * 0.07);
+                        self.branch(at, twig, scale * 0.022, mix(bark, frost, 0.5));
+                        self.branch(
+                            at + twig * 0.5,
+                            (twig.yzx() * 0.4 + twig * 0.35).with_y(twig.y * 0.2),
+                            scale * 0.016,
+                            frost,
+                        );
                     }
-                    let crown = root + axis * scale * 2.1;
-                    self.taper(
-                        crown - up * 0.55,
-                        0.38 * scale,
-                        0.87 * scale,
-                        0.96 * scale,
-                        6,
-                        [0.42, 0.52, 0.57],
-                    );
-                    self.taper(
-                        crown + up * 0.40,
-                        0.88 * scale,
-                        0.27 * scale,
-                        scale,
-                        6,
-                        SNOW,
-                    );
                 }
             }
             _ => unreachable!(),
@@ -187,19 +260,43 @@ impl Geometry {
                 g.points.push(Vec3::new(p.x, height(origin + p), p.y));
             }
         }
+        let shores: Vec<_> = g
+            .points
+            .iter()
+            .map(|p| {
+                if p.y == ICE && !solid {
+                    shelter(origin + p.xz())
+                } else {
+                    0.
+                }
+            })
+            .collect();
         for z in 0..N {
             for x in 0..N {
                 let a = (z * (N + 1) + x) as u32;
                 let b = a + N as u32 + 1;
                 for face in [[a, b, a + 1], [a + 1, b, b + 1]] {
-                    let [v, w, u] = face.map(|i| g.points[i as usize]);
-                    let k = random(key * N as i32 + IVec2::new(x as i32, z as i32), 33);
-                    let tint = if v.y == ICE && w.y == ICE && u.y == ICE {
-                        [0.105 + k * 0.045, 0.41 + k * 0.07, 0.62 + k * 0.09]
-                    } else {
-                        [0.76 + k * 0.04, 0.855 + k * 0.03, 0.97]
-                    };
-                    g.face(face, tint);
+                    let ice = face.iter().all(|&i| g.points[i as usize].y == ICE);
+                    let tints = face.map(|i| {
+                        let p = g.points[i as usize];
+                        let at = origin + p.xz();
+                        // Broad, soft patches of drifted and wind-polished surface.
+                        let t = noise(at / 19., 31) * 0.6 + noise(at / 7., 32) * 0.4;
+                        if ice {
+                            // Snow drifts in from the shore and hides the edge of the grid.
+                            let shore = shores[i as usize];
+                            let bare = ((t - 0.44) / 0.22).clamp(0., 1.) * (1. - shore);
+                            mix(
+                                mix([0.82, 0.90, 0.98], [0.17, 0.42, 0.56], bare),
+                                [1.24, 1.16, 1.14],
+                                shore,
+                            )
+                        } else {
+                            mix([0.80, 0.865, 0.95], [0.93, 0.95, 0.98], t)
+                        }
+                    });
+                    g.faces.push(face);
+                    g.colors.push(tints);
                 }
             }
         }
@@ -216,24 +313,83 @@ impl Geometry {
         g
     }
 
-    pub fn mesh(self) -> Mesh {
-        let mut positions = Vec::with_capacity(self.faces.len() * 3);
-        let mut normals = Vec::with_capacity(positions.capacity());
-        let mut colors = Vec::with_capacity(positions.capacity());
-        for (face, [r, g, b]) in self.faces.into_iter().zip(self.colors) {
-            let [a, bp, c] = face.map(|i| self.points[i as usize]);
-            let normal = (bp - a).cross(c - a).normalize_or_zero().to_array();
-            positions.extend([a.to_array(), bp.to_array(), c.to_array()]);
-            normals.extend([normal; 3]);
-            colors.extend([[r, g, b, 1.]; 3]);
+    fn part(&self, faces: impl Iterator<Item = usize>, slopes: Option<&[Vec3]>) -> Option<Mesh> {
+        let (mut positions, mut normals) = (Vec::new(), Vec::new());
+        let (mut colors, mut uvs, mut tangents) = (Vec::new(), Vec::new(), Vec::new());
+        for index in faces {
+            let ids = self.faces[index].map(|i| i as usize);
+            let corners = ids.map(|i| self.points[i]);
+            let [a, b, c] = corners;
+            let flat = (b - a).cross(c - a).normalize_or_zero();
+            for ((id, corner), [r, g, b]) in ids.into_iter().zip(corners).zip(self.colors[index]) {
+                positions.push(corner.to_array());
+                colors.push([r, g, b, 1.]);
+                let Some(slopes) = slopes else {
+                    normals.push(flat.to_array());
+                    continue;
+                };
+                let normal = slopes[id];
+                let tangent = (Vec3::X - normal * normal.x).normalize();
+                normals.push(normal.to_array());
+                tangents.push(tangent.extend(1.).to_array());
+                uvs.push((corner.xz() / REPEAT).to_array());
+            }
         }
-        Mesh::new(
+        if positions.is_empty() {
+            return None;
+        }
+        let mut mesh = Mesh::new(
             PrimitiveTopology::TriangleList,
             RenderAssetUsages::RENDER_WORLD,
         )
         .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, positions)
         .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, normals)
-        .with_inserted_attribute(Mesh::ATTRIBUTE_COLOR, colors)
+        .with_inserted_attribute(Mesh::ATTRIBUTE_COLOR, colors);
+        if slopes.is_some() {
+            mesh.insert_attribute(Mesh::ATTRIBUTE_UV_0, uvs);
+            mesh.insert_attribute(Mesh::ATTRIBUTE_TANGENT, tangents);
+        }
+        Some(mesh)
+    }
+
+    pub fn meshes(self, key: IVec2) -> Meshes {
+        // The land comes first, then trees and rocks.
+        let origin = (key * SIDE).as_vec2();
+        // The slope of the land itself, so neighbouring chunks share their normals.
+        let slopes: Vec<_> = self.points[..(N + 1) * (N + 1)]
+            .iter()
+            .map(|p| {
+                let at = origin + p.xz();
+                let rise = |axis: Vec2| height(at + axis) - height(at - axis);
+                Vec3::new(-rise(Vec2::X), 2., -rise(Vec2::Y)).normalize()
+            })
+            .collect();
+        let land = 2 * N * N;
+        let frozen = |&i: &usize| {
+            self.faces[i]
+                .iter()
+                .all(|&p| self.points[p as usize].y == ICE)
+        };
+        Meshes {
+            snow: self.part((0..land).filter(|i| !frozen(i)), Some(&slopes)),
+            ice: self.part((0..land).filter(frozen), Some(&slopes)),
+            props: self.part(land..self.faces.len(), None),
+        }
+    }
+}
+
+/// 1 on ice beside the shore, 0 out on the lake.
+fn shelter(at: Vec2) -> f32 {
+    let land = |reach: f32| {
+        (-1..=1).any(|x| (-1..=1).any(|z| height(at + Vec2::new(x as f32, z as f32) * reach) > ICE))
+    };
+    let step = STEP as f32;
+    if land(step) {
+        1.
+    } else if land(step * 2.) {
+        0.55
+    } else {
+        0.
     }
 }
 
@@ -251,4 +407,17 @@ fn shared_edges_match_across_negative_chunks_and_physics() {
         let [a, b, c] = f.map(|i| a.points[i as usize]);
         (b - a).cross(c - a).y > 0.
     }));
+}
+
+#[test]
+fn every_face_lands_in_one_visible_part() {
+    for key in [IVec2::ZERO, IVec2::new(1, -2), IVec2::new(-2, -2)] {
+        let g = Geometry::build(key, false);
+        let faces = g.faces.len();
+        let parts = g.meshes(key);
+        let count = |mesh: &Option<Mesh>| mesh.as_ref().map_or(0, |mesh| mesh.count_vertices());
+        let (snow, ice, props) = (count(&parts.snow), count(&parts.ice), count(&parts.props));
+        assert_eq!(snow + ice + props, faces * 3);
+        assert!(ice > 0 || key != IVec2::new(1, -2));
+    }
 }

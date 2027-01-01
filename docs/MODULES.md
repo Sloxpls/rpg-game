@@ -4,7 +4,7 @@ See [runtime order](ARCHITECTURE.md#runtime-order) for scheduling and the [packa
 
 ## Winter Valley terrain
 
-[Streaming](../sandbox/game_app/src/wilds.rs) keeps a 9 by 9 visual window around the camera target and collision within one chunk of each player. [Land](../sandbox/game_app/src/wilds/land.rs) owns the shared seed, heights and habitat distribution. [Geometry](../sandbox/game_app/src/wilds/chunk.rs) batches vegetation and ground by chunk, omitting foliage on the physics side. [Map](../sandbox/game_app/src/wilds/map.rs) samples the same field and caches it until the view moves. Coordinates still use engine floating point precision, so very distant travel can produce jitter.
+[Streaming](../sandbox/game_app/src/wilds.rs) keeps a 9 by 9 visual window around the camera target and collision within one chunk of each player. [Land](../sandbox/game_app/src/wilds/land.rs) owns the shared seed, heights and habitat distribution. [Geometry](../sandbox/game_app/src/wilds/chunk.rs) batches vegetation and ground by chunk, omitting foliage on the physics side. [Surface](../sandbox/game_app/src/wilds/surface.rs) generates the repeating snow and ice textures. [Sky](../sandbox/game_app/src/wilds/sky.rs) owns the sun, haze and painted sky. Keep the haze and horizon colors equal so the land fades out without an edge. [Map](../sandbox/game_app/src/wilds/map.rs) samples the same field and caches it until the view moves. Coordinates still use engine floating point precision, so very distant travel can produce jitter.
 
 ## Current package owners
 
@@ -30,7 +30,7 @@ See [runtime order](ARCHITECTURE.md#runtime-order) for scheduling and the [packa
 | --- | --- |
 | Material definitions, image references, fallback and reload | [material.rs](../engine/game_rendering/src/material.rs) and [asset pipeline](ASSET_PIPELINE.md) |
 | Scene scale, MSAA, texture sampling, shadows and post-processing | [quality.rs](../engine/game_rendering/src/quality.rs) and [window.ron](../config/window.ron) |
-| Avatar gait, riding pose and sled geometry | [avatar.rs](../sandbox/game_app/src/avatar.rs) |
+| Avatar gait, riding pose and sled geometry | [avatar.rs](../sandbox/game_app/src/avatar.rs). [Soft boxes](../sandbox/game_app/src/avatar/shape.rs) are the shared building block. |
 | Procedural grass geometry and culling | [grass.rs](../engine/game_rendering/src/grass.rs) |
 | Custom WGSL preview | [shader_preview.rs](../engine/game_rendering/src/shader_preview.rs) and [preview.wgsl](../assets/shaders/preview.wgsl) |
 | GPU timestamps, opaque commands and triangle counts | [gpu_time.rs](../engine/game_rendering/src/gpu_time.rs) and [draws.rs](../engine/game_rendering/src/gpu_time/draws.rs) under `gpu-timing` |

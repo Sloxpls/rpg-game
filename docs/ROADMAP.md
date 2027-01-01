@@ -25,6 +25,7 @@ The goal is a complete loop for two players over the internet. Each drives to th
 - [x] **V0.1.1** Send inventories and commands over a reliable channel, separate from poses. Keep equipment working for host and guest, serve late guests and carry more than 640 bytes.
 - [x] **V0.1.2** Make the snowmobile its own object instead of a part of the player. Keep the current driving, parking and remounting unchanged.
 - [x] **V0.1.3** Give each player a snowmobile in multiplayer, simulated by its driver. Covers MP.10. Test simultaneous mount requests and departure while driving.
+- [x] **V0.1.3a** Improve the look of Winter Valley with light, sky, snow, ice, trees and softer shapes. Requested by the owner. Keep the terrain shape and collision unchanged.
 - [ ] **V0.1.4** Add a lasting player identity, items with individual properties and a versioned world save that includes the seed. Keep a departing guest's belongings. Covers MP.13 and the needed parts of phase 14.
 - [ ] **V0.1.5** Give lakes an identity and depth, drill holes and catch one species. Make the bite and hook setting feel immediate.
 - [ ] **V0.1.6** Add two more species, a village and a shop with fixed prices.
@@ -34,6 +35,8 @@ The goal is a complete loop for two players over the internet. Each drives to th
 **V0.1.2 verification.** On Windows, 103 workspace tests and the architecture, headless, feature and lint checks passed. New tests cover two players mounting one machine in the same frame, choosing the nearest free machine and a rider who disappears. The winter drive covers driving, reverse, parking and remounting. Its positions stayed within 0.1 mm of the previous build and its screenshots differed no more than two runs of that build. Both local multiplayer window probes passed. Multiplayer started on foot without machines until V0.1.3.
 
 **V0.1.3 verification.** On Windows, 111 workspace tests and the architecture, headless, feature and lint checks passed. Two complete headless games on a local connection with 80 ms of added delay in each direction cover immediate guest steering, a refused jump, stepping off while rolling, two players reaching for one machine and leaving at full speed. Other tests cover playback with uneven packets, old claims, a full world and damaged packets. Both multiplayer window probes and the winter drive passed. Packet loss and two separate networks were not tested with this build. The prototypes use new session IDs because the shared packet format changed.
+
+**V0.1.3a verification.** On Windows, 115 workspace tests and the architecture, headless, feature and lint checks passed. Captures of the start, spruce, pine, birch, shore and lake views were inspected, and the winter drive and both multiplayer window probes passed. GPU time on an RTX 3060 at 1280 × 720 in an optimized build went from 0.8–1.3 ms to 1.1–1.4 ms. Building a wooded chunk in a development build went from about 2.5 ms to 7–9 ms, so streaming now builds one chunk per frame instead of two. Slower graphics cards were not tested.
 
 ## Phase index
 

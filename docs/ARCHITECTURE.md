@@ -45,7 +45,7 @@ The sections below describe Winter Valley.
 | Admitted participants, input and pose packets | `game_network` worker | Desktop menu and multiplayer adapter |
 | Actor mapping, `RemoteControl` and guest replica poses | Multiplayer adapter with player spawning helpers | Host steering, guest camera and avatars |
 | Main camera transform | Presentation at creation, then orbit or detached debug flight | Bevy renderer |
-| `Environment` (sky, fog, sun, startup camera pose) | App composition before startup, with engine defaults as fallback | Presentation reads it once at startup |
+| `Environment` (sky, fog, sun, sky light, startup camera pose) | App composition before startup, with engine defaults as fallback | Presentation reads it once at startup |
 | Avatar parts and visible sled | Sandbox avatar plugin | Bevy renderer |
 
 Shape, body and material descriptors are independent. An invisible collider needs no material. A visual box can omit `BodyKind`. The current area loader supplies both. Respawn to change the box shape. Material reload changes renderer resources while preserving body geometry.

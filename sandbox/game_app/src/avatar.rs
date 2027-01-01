@@ -2,6 +2,7 @@ use bevy::prelude::*;
 use game_core::{GroundContact, Locomotion, Player};
 use game_player::{PlaceSnowmobiles, Snowmobile};
 
+mod shape;
 mod sled;
 
 pub struct AvatarPlugin;
@@ -83,25 +84,44 @@ fn avatar(
                 Transform::from_xyz(0., 0.81, 0.),
             ))
             .id();
-        let mut part = |parent, size: Vec3, pos: Vec3, mat: &Handle<StandardMaterial>| {
+        let glass = materials.add(StandardMaterial {
+            base_color: Color::srgb(0.05, 0.07, 0.10),
+            perceptual_roughness: 0.15,
+            ..default()
+        });
+        let mut part = |parent, size: Vec3, round, pos: Vec3, mat: &Handle<StandardMaterial>| {
             commands.spawn((
                 ChildOf(parent),
-                Mesh3d(meshes.add(Cuboid::from_size(size))),
+                Mesh3d(meshes.add(shape::soft_box(size, round))),
                 MeshMaterial3d(mat.clone()),
                 Transform::from_translation(pos),
             ));
         };
-        part(torso, Vec3::new(0.53, 0.64, 0.34), Vec3::Y * 0.29, &jacket);
-        part(torso, Vec3::new(0.4, 0.4, 0.4), Vec3::Y * 0.84, &helmet);
         part(
             torso,
-            Vec3::new(0.36, 0.14, 0.06),
-            Vec3::new(0., 0.85, -0.2),
-            &suit,
+            Vec3::new(0.53, 0.64, 0.34),
+            0.13,
+            Vec3::Y * 0.29,
+            &jacket,
+        );
+        part(
+            torso,
+            Vec3::new(0.4, 0.4, 0.42),
+            0.17,
+            Vec3::Y * 0.84,
+            &helmet,
+        );
+        part(
+            torso,
+            Vec3::new(0.34, 0.16, 0.10),
+            0.05,
+            Vec3::new(0., 0.86, -0.185),
+            &glass,
         );
         part(
             torso,
             Vec3::new(0.36, 0.44, 0.18),
+            0.07,
             Vec3::new(0., 0.32, 0.24),
             &suit,
         );
@@ -120,7 +140,7 @@ fn avatar(
                     .id();
                 commands.spawn((
                     ChildOf(pivot),
-                    Mesh3d(meshes.add(Cuboid::new(0.18, length, 0.23))),
+                    Mesh3d(meshes.add(shape::soft_box(Vec3::new(0.18, length, 0.23), 0.075))),
                     MeshMaterial3d(mat.clone()),
                     Transform::from_xyz(0., -length * 0.5, 0.),
                 ));
