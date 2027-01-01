@@ -1,0 +1,317 @@
+# Roadmap history
+
+Finished checkpoints and what was verified at the time. Open this only to look up an old ID or an earlier measurement. Current work is in the [roadmap](ROADMAP.md) and open ideas are in the [backlog](ROADMAP-BACKLOG.md).
+
+## Version 0.1
+
+The goal was a complete loop for two players over the internet. Each drives to the same lake, drills, catches fish, brings them to a village, sells them, buys equipment and can continue later from a save. See [Game design](GAME_DESIGN.md).
+
+- [x] **V0.1.1** Send inventories and commands over a reliable channel, separate from poses. Keep equipment working for host and guest, serve late guests and carry more than 640 bytes.
+- [x] **V0.1.2** Make the snowmobile its own object instead of a part of the player. Keep the current driving, parking and remounting unchanged.
+- [x] **V0.1.3** Give each player a snowmobile in multiplayer, simulated by its driver. Covers MP.10. Test simultaneous mount requests and departure while driving.
+- [x] **V0.1.3a** Improve the look of Winter Valley with light, sky, snow, ice, trees and softer shapes. Requested by the owner. Keep the terrain shape and collision unchanged.
+- [x] **V0.1.4** Add a lasting player identity, items with individual properties and a versioned world save that includes the seed. Keep a departing guest's belongings. Covers MP.13 and the needed parts of phase 14.
+- [x] **V0.1.4a** Simulate the snowmobile as a machine with weight, suspension, side grip and a driven track. Test slopes, jumps, walls, long turns and real terrain.
+- [x] **V0.1.4b** Give ice, packed snow and powder their own grip and resistance. Add a snow depth to the whole world that machines sink into.
+- [x] **V0.1.4c** Leave visible tracks that pack the snow and change later driving. Allow getting stuck.
+- [x] **V0.1.4d** Share changed snow between players and store it in the world save.
+- [x] **V0.1.4f** Keep track spin and skids realistic, lean and carve in deep snow, and steer machines without the mouse.
+- [x] **V0.1.4e** Export a Blender snowmobile and load it in Winter Valley. Animate skis, handlebars and wheels, retain procedural fallback and verify the existing simulation and multiplayer views.
+- [x] **V0.1.4g** Give snowmobiles fuel, a wearing drive belt and damage, with spares to carry and a service point at the camp. Requested by the owner.
+- [x] **V0.1.5** Give lakes an identity and depth, drill holes and catch one species. Make the bite and hook setting feel immediate.
+- [x] **V0.1.6** Add two more species, a village and a shop with fixed prices.
+
+**V0.1.1 verification.** On Windows, 100 workspace tests and the architecture, headless and lint checks passed. New tests cover 64 KiB of state, a late guest, 600 ordered commands from two guests and an oversized command that disconnects only its sender. Both local multiplayer window probes and the winter drive passed. The forced public-relay test also passed with both processes on one computer. Two separate networks were not tested with this build. At this step multiplayer equipment lasted only for the session.
+
+**V0.1.2 verification.** On Windows, 103 workspace tests and the architecture, headless, feature and lint checks passed. New tests cover two players mounting one machine in the same frame, choosing the nearest free machine and a rider who disappears. The winter drive covers driving, reverse, parking and remounting. Its positions stayed within 0.1 mm of the previous build and its screenshots differed no more than two runs of that build. Both local multiplayer window probes passed. Multiplayer started on foot without machines until V0.1.3.
+
+**V0.1.3 verification.** On Windows, 111 workspace tests and the architecture, headless, feature and lint checks passed. Two complete headless games on a local connection with 80 ms of added delay in each direction cover immediate guest steering, a refused jump, stepping off while rolling, two players reaching for one machine and leaving at full speed. Other tests cover playback with uneven packets, old claims, a full world and damaged packets. Both multiplayer window probes and the winter drive passed. Packet loss and two separate networks were not tested with this build. The prototypes use new session IDs because the shared packet format changed.
+
+**V0.1.3a verification.** On Windows, 115 workspace tests and the architecture, headless, feature and lint checks passed. Captures of the start, spruce, pine, birch, shore and lake views were inspected, and the winter drive and both multiplayer window probes passed. GPU time on an RTX 3060 at 1280 × 720 in an optimized build went from 0.8–1.3 ms to 1.1–1.4 ms. Building a wooded chunk in a development build went from about 2.5 ms to 7–9 ms, so streaming now builds one chunk per frame instead of two. Slower graphics cards were not tested.
+
+**V0.1.4 verification.** Local Windows tests restored the original guest's auger after restarting the host and connecting a different profile in the same slot. The guest wrote no world file. Tests also cover a non-default terrain seed, individual weight and condition, version 1 migration, autosave, locking and recovery. See [decision 016](decisions/016-world-saves.md). Persistent IDs cover players and items. Other entities and player positions remain open.
+
+**V0.1.4a verification.** On Windows, 132 workspace tests and the architecture, headless, feature and lint checks passed. Engine tests cover settling and holding on slopes, acceleration, braking, long turns at four speeds, a jump, a wall, a slope that is too steep, parking without terrain and smooth motion at 240 FPS. Eight machines crossed the streamed terrain for 20 seconds at full throttle without sinking or flying off. The slow-connection multiplayer game, the winter drive and both multiplayer window probes passed. The feel has not been judged by a person yet. Two separate networks and packet loss were not tested with this build.
+
+**V0.1.4b verification.** On Windows, 140 workspace tests and the architecture, headless, feature and lint checks passed. On flat ground the shipped machine reaches 12.2 m/s in two seconds on packed snow, 4.0 on bare ice and 3.5 in deep snow. Top speeds are 24, 23 and 14 m/s. It stops from top speed in 47 m on packed snow and 91 m on ice. Tests also cover recovery from a slide on ice, a slope in deep snow and the spread of snow over the map. Captures of packed snow, deep snow and ice were inspected. The winter drive and both multiplayer window probes passed. The feel has not been judged by a person yet.
+
+**V0.1.4c verification.** On Windows, 153 workspace tests and the architecture, headless, feature and lint checks passed. In a test on real terrain a machine reached 7 m/s after three seconds in fresh deep snow and 19 m/s in its own track. Tests also cover banks, lake ice, redrawing near and far tracks, digging in on a slope, backing out and a full turn in level deep snow. Captures of ruts, banks, snow clumps and the stuck hint were inspected. The winter drive and both multiplayer window probes passed. The feel has not been judged by a person yet.
+
+**V0.1.4d verification.** On Windows, 159 workspace tests and the architecture, headless, feature and lint checks passed. Two complete headless games drive in deep snow over a real local connection and end with identical tracks. A third player who joins afterwards gets all of them, and they remain after the host restarts. Other tests cover strokes and quads in any order, impossible strokes, damaged, foreign and newer files, saving in the background and a guest that stops reading. A generated 10 km drive takes 435 kB on disk. The winter drive, fishing, inventory, sled model, debug and both multiplayer window probes passed. Two separate networks and sessions with more than three players were not tested with this build.
+
+**V0.1.4f verification.** On Windows, 161 workspace tests and the architecture, headless, feature and lint checks passed. Simulated full-throttle turns in 0.3 and 0.9 m of loose snow went from as much as 20 m/s of track spin and skids past 90 degrees to less than 4 m/s and 12 degrees, leaning 15 to 24 degrees inwards. Fresh deep snow gives 4.2 m/s after two seconds and 13 m/s at most. Other tests cover the free view and its return. Captures of deep-snow turns were inspected. The winter drive, fishing, inventory, sled model, debug and both multiplayer window probes passed. The feel has not been judged by a person yet.
+
+**V0.1.6 verification.** On Windows, 171 workspace tests and the architecture, headless, feature and lint checks passed. In a headless game over a real local connection a guest sells a fish, buys a jig and finds the same money after both restart, while another guest starts with none. Other tests cover species by depth, every trade and refusal, invalid prices and fish, the map marker, and a level, dry village with free access to the counter for six seeds. Captures of the village, shop window and map were inspected. All seven window probes passed. Nobody has yet played the whole loop by hand between two separate networks. See [decision 020](decisions/020-village-and-shop.md).
+
+**V0.1.4g verification.** On Windows, 166 workspace tests and the architecture, headless, feature and lint checks passed. In a complete headless game over a real local connection a guest burns fuel, stops with an empty tank and gets the same worn machine back after both restart. Other tests cover consumption, every item, the service point, migration of older saves, invalid settings and the force of a wall impact. Captures of the gauges, warnings and service point were inspected. All seven window probes passed. The numbers have not been tuned by playing a long trip. See [decision 019](decisions/019-sled-upkeep.md).
+
+**V0.1.4e verification.** Workspace tests, lint, independent headless builds and the no-default-features check passed. Blender 5.3.1 exported the Spitfire 340. An invalid root preserved the last good GLB. The Windows 1280 x 720 Vulkan probes on an RTX 3060 showed the imported model, a missing-file fallback, mounting and dismounting, and both local multiplayer views. The [export guide](ASSET_PIPELINE.md#blender-snowmobiles) describes the visual fit and static belt. No physics or network formats changed.
+
+**V0.1.5 verification.** On Windows, 123 workspace tests passed. Two local games shared one drilled hole and landed separate perch. Tests cover lake identity, depth, missing gear, range, early and late strikes, duplicate commands and pack capacity. The 1280 x 720 fishing probe showed the bite and a 443 g catch. Both multiplayer window probes and the winter drive passed. Holes last for the session. Perch use the existing saved item weight to derive length. Separate networks and public relays were not tested.
+
+## M1 workspace and consumer boundaries
+
+- [x] **M1.01** Move the existing packages according to the [move map](../ENGINE_MIGRATION_PLAN.md#step-2-package-move). Preserve source bytes, package names, 14 local edges, features, lockfile, fixtures and launch commands. Compare metadata and all [acceptance checks](../ENGINE_MIGRATION_PLAN.md#acceptance) before and after the move. No new game entry points in this batch.
+- [x] **M1.02** Isolate sandbox policy in separately reviewed pieces. Start with riding. Prove walking without sled state and unchanged winter steering, braking, obstacle clearance, parking, remounting and re-entry. Keep menu state, game-specific bindings, roster policy and concrete visuals with the consumer. Verify per-mode ownership in [Architecture](ARCHITECTURE.md).
+- [x] **M1.03** Prove independent composition. Launch minimal RPG and snowmobile consumers separately with their own startup and content selection. Neither may depend on the other or the sandbox. Retain the sandbox, test an invalid dependency edge and demonstrate simulation without desktop plugins. Update the checker and CI alongside new composition roots.
+- [x] **M1.04** Add a temporary developer portal that selects a game and mode. Launch separate host and guest windows from the portal. Reuse private sessions for both prototypes, preserve the Winter Valley session flow, reject cross-game invites and verify host authority, guest movement and disconnects.
+- [x] **M1.05** Let each app choose its sky, fog, sun and startup camera pose. Keep the current values as engine defaults. Prove an unchanged appearance in all three apps.
+- [x] **M1.06** Let each app supply its session protocol ID so that a new game needs no transport change. Keep the three existing IDs byte for byte and reject invitations from another game.
+- [x] **M1.07** Give the engine one package for safe save files and use it for the Winter Valley world and its pressed snow. Keep file names, formats and behavior. Add a checklist to `AGENTS.md` for where new code belongs.
+- [x] **M1.08** Move window and graphics settings into the engine. Each app supplies its own `config/window.ron`. Keep the look and startup window of all three apps.
+- [x] **M1.09** Shorten what an AI tool reads before a task. Put a task map in `AGENTS.md` and split the roadmap into current work, backlog and history.
+
+**M1.01 verification on Windows against `f96d0b8`.** All 44 Rust files, the lockfile, configuration, content and assets matched by hash. After normalizing paths, Cargo reported the same nine packages, 14 targets, 14 local dependencies and features. Workspace, architecture, headless and feature checks passed before and after the move. Both runs passed 73 regular tests and all ten desktop probes run separately, including local host and guest windows. Both launchers worked.
+
+All nine winter positions and parked states, 30 camera measurements and six framing images matched exactly. Live overlays and session startup varied with timing. The public-relay diagnostic stays separate under MP.04.
+
+**M1.02 riding batch.** The sandbox player owns mounted controls and parking in its riding module. The app supplies sled clearance between capsule resize and motion resolution. A headless regression test walks across uneven ground with no sled state, even with ride input. The desktop winter probe matched all nine recorded positions, parked states and course screenshots from M1.01.
+
+**M1.02 mounted spawn, bindings and visuals batch.** The app converts the area's mounted start into player sled state before steering in singleplayer. The app also owns the existing desktop bindings and the avatar and sled rig. Headless checks covered first-frame mounting, re-entry and co-op walking. The winter probe matched all nine recorded poses, parked states and course screenshots from the previous batch. Both local multiplayer window probes passed.
+
+**M1.02 phase, session and action batch.** The world owns the sandbox phase. The app owns session identity, actor scope, camera selection and debug input. The sandbox player owns ride actions. The engine consumes shared movement and camera actions plus an external-motion marker. Headless walking and riding tests and both local co-op window probes passed. All nine winter samples and screenshots, six camera reference images and 30 camera measurements matched the baseline.
+
+**M1.03 verification.** The RPG courtyard and snowmobile course each built separately and opened a 1280 × 720 window from outside the repository root. Both responded to keyboard input and exited cleanly. Their independent headless tests passed, and the dependency checker rejected four sample edges covering game-to-sandbox, cross-game and reverse dependencies. Winter Valley's nine recorded positions, parked states and screenshots matched M1.02. Both local multiplayer window probes passed.
+
+**M1.04 verification.** On Windows, the portal opened RPG singleplayer and separate snowmobile host and join windows. It opened Winter Valley directly in singleplayer, and Escape returned to the normal menu. Direct local host-and-guest tests for both prototypes verified authority, guest movement and disconnect cleanup. A wrong-game invite was rejected. Winter Valley's host and guest desktop probes passed, and the nine winter drive samples matched M1.03. Public relays are tracked separately.
+
+**M1.05 and M1.06 verification.** On Windows, captures of the RPG courtyard and snowmobile course, all six framing images and the first three winter captures matched the previous build. Later winter captures and positions varied between two runs of the previous build, and the new build stayed within a similar range. Workspace, architecture, headless and feature checks passed, along with both local multiplayer window probes. A client with a different protocol ID was rejected. Old and new builds were not connected to each other, and public relays remain under MP.04.
+
+**M1.08 verification.** On Windows, captures of the RPG courtyard and snowmobile course matched the previous build in every sampled pixel, with the same titles and window sizes. A changed size and render scale took effect in the snowmobile course. Workspace, architecture, headless and feature checks passed, along with all seven Winter Valley window probes and two quality probes.
+
+**M1.09 verification.** All 189 open and 174 finished items of the old roadmap are in exactly one of the three files. Every path in the task map and every local link and heading link in the documentation resolves. No code changed.
+
+## Phase MP
+
+Part of M7. Keep singleplayer offline and simulation on the local host. The prototype uses Iroh with optional relaying. Verify the [cross-network and clipboard checks](DEVELOPMENT.md#network-verification) before MP.09–10. Confirm relay terms before release.
+
+- [x] **MP.01** Reuse 13.01 for the desktop main menu. Verify pointer and keyboard navigation, visible focus and exit.
+- [x] **MP.02** Route Singleplayer into winter and back. Verified clean re-entry and cursor ownership. The initial Host and Join notices were replaced by the MP.03–08 session screens.
+- [x] **MP.03** Prototype Iroh outside the frame loop. Test a host and guest in two processes, shutdown, version mismatch and connection failure.
+- [x] **MP.05** Show a private lobby with host, capacity and connected players. Verify full lobby rejection and departure.
+- [x] **MP.06** Assign session player IDs and authorize actions by connection. Test duplicate names and spoofed inputs.
+- [x] **MP.07** Simulate guest movement on the host. Verify two independent players, inputs and cameras.
+- [x] **MP.08** Replicate authoritative snapshots and interpolate remote poses. Test late join and stale updates.
+- [x] **MP.10** Synchronize snowmobile steering, parking and ownership. Test simultaneous mount requests.
+- [x] **MP.13** Integrate phase 14 versioned host saves. Verify reload with stable IDs and guests unable to overwrite the world.
+
+**Verification (2027-01-01):** MP.03 and MP.05-08 passed separate-process direct QUIC transport, protocol/version and authorization rejection, eight-participant lobby capacity, unique IDs and action validation, two independent Bevy player controllers/cameras, departure and late-join snapshots, and stale-update rejection. Host and guest desktop captures and the singleplayer winter regression passed on RTX 3060/Vulkan. MP.04 remains open: invitation expiry/revocation and the direct loopback path passed, but the explicit forced public-relay diagnostic returned `Failed(NoAddress)` and the configured public relay hostnames did not resolve in the execution environment. Verify actual clipboard sharing, direct internet and relay connectivity on two separate networks before closing MP.04. No router mapping was enabled.
+
+## Phase 0
+
+### Modular architecture
+
+- [x] **0.01** Build the Rust workspace with pinned Bevy and Avian versions and a tracked lockfile
+- [x] **0.02** Compose independent plugins in game_app
+- [x] **0.03** Share ECS data through game_core and keep Avian in game_physics
+- [x] **0.04** Separate device input, player movement and camera behavior
+- [x] **0.05** Keep visual assets separate from area data
+- [x] **0.06** Load validated RON configuration
+- [x] **0.07** Run headless tests and enforce dependency boundaries in CI
+- [x] **0.08** Document module ownership and the development workflow
+
+## Phase 1
+
+### Camera system
+
+- [x] **1.01** Pull the camera back to an 8 m default orbit
+- [x] **1.02** Show the horizon during normal exploration
+- [x] **1.03** Frame the character near the lower third
+- [x] **1.04** Set vertical FOV through configuration
+- [x] **1.05** Zoom smoothly with the wheel or touchpad
+- [x] **1.06** Clamp zoom to configurable limits
+- [x] **1.07** Smooth camera rotation and position
+- [x] **1.08** Follow the player automatically and preserve a held direction
+- [x] **1.09** Added right-drag orbit and configurable sensitivity. See 4.18 for current capture behavior.
+- [x] **1.10** Improve reversing. Fixed a camera jump at 30 FPS and unintended steering on S to W. Verified W to S to W and rapid alternation at 30, 60 and 144 FPS. A scripted game run confirmed straight travel and camera recovery.
+- [x] **1.11** Keep the camera out of walls and restore its distance smoothly after clearing a corner.
+- [x] **1.13** Handle obstructions between the avatar and camera, including narrow doorways.
+- [x] **1.14** Press C to cycle smoothly through default, overview and close views. Verified invalid settings, held-key behavior and heading preservation in tests. Checked the full cycle in the rendered meadow at 1280 × 720.
+- [x] **1.15** Compared 3440 x 1440 with 2560 x 1440 using the [GPU framing check](DEVELOPMENT.md#camera-framing). All three presets matched within 0.1 pixel at startup, both zoom limits, during right-drag and after release.
+
+## Phase 2
+
+### Development and debugging tools
+
+- [x] **2.01** Display FPS
+- [x] **2.02** Display average frame time
+- [x] **2.03** Count entities
+- [x] **2.04** Display player coordinates
+- [x] **2.05** Display player velocity
+- [x] **2.06** Draw Avian colliders and the ground reference grid
+- [x] **2.07** Detach and restore the camera without moving the player
+- [x] **2.08** Toggle the overlay and allow builds without debug tools
+- [x] **2.09** Profile CPU time by system. Verified [CPU-side timings](DEVELOPMENT.md#cpu-profiling) in two consecutive meadow windows and tested aggregation and reset with Bevy systems.
+- [x] **2.10** Show [GPU frame time](DEVELOPMENT.md#gpu-frame-time) in F1. Verified RTX 3060 timestamps, the unsupported path and CPU fallback for grass culling. All six camera preset screenshots matched the baseline.
+- [x] **2.11** Display [game RAM, GPU allocations and adapter VRAM](DEVELOPMENT.md#memory-readings) in F1. Verified the RTX 3060 readout, invalid driver output and unavailable counters.
+- [x] **2.12** Report [opaque multi-draw calls and draw commands](DEVELOPMENT.md#opaque-draws) in F1. Verified 2 calls and 10 commands on the RTX 3060 and unavailable counters without indirect drawing.
+- [x] **2.13** Report opaque triangle counts after culling. Verified 78,108 triangles at spawn and 58,608 after walking in the 1280 x 720 meadow.
+- [x] **2.14** Display grounded state.
+- [x] **2.15** Toggle mesh wireframes independently of colliders
+- [x] **2.16** Inspect a selected entity and its components
+- [x] **2.17** Add an in-game debug console
+- [x] **2.18** Add a validated teleport command
+- [x] **2.19** Spawn test objects by stable ID
+- [x] **2.20** Adjust simulation time scale
+- [x] **2.21** Pause and resume simulation while keeping debug controls responsive
+- [x] **2.22** Automate reproducible screenshots and visual comparisons
+- [x] **2.23** Record structured errors with module and content context
+- [x] **2.24** Handle Windows executable locks. During 1.10, Cargo could not replace target/m1/debug/game_app.exe (OS error 5). Verified a rebuild and app tests with a running session copy. See [desktop checks](DEVELOPMENT.md#desktop-regression-checks).
+
+## Phase 3
+
+### Physics foundation
+
+- [x] **3.01** Register Avian3D behind the physics adapter
+- [x] **3.02** Support static rigid bodies
+- [x] **3.03** Support dynamic rigid bodies
+- [x] **3.04** Verify falling cube contact and stable rest
+- [x] **3.05** Load and validate dedicated physics settings
+- [x] **3.06** Verify fixed-step behavior at different rendering frame rates
+- [x] **3.07** Define collision layers
+- [x] **3.08** Test collision masks and ignored pairs
+- [x] **3.09** Expose shape casts through the physics adapter and test camera clearance
+- [x] **3.10** Expose raycasts with hit distance and entity IDs
+- [x] **3.11** Detect trigger entry and exit
+- [x] **3.12** Test friction and sliding
+- [x] **3.13** Test restitution and bounce
+- [x] **3.14** Define reusable physical surface properties
+- [x] **3.15** Evaluate continuous collision detection for fast objects. [Keep default sweeps](decisions/004-physics-queries.md).
+- [x] **3.16** Add a kinematic capsule controller to the test player
+- [x] **3.17** Detect stable ground contact and loss of support
+- [x] **3.18** Apply gravity to the controller
+- [x] **3.19** Resolve wall collisions without penetration
+- [x] **3.20** Slide along walls and inside corners
+- [x] **3.21** Detect slope normals
+- [x] **3.22** Enforce a configurable maximum slope angle
+- [x] **3.23** Traverse steps below a configurable height
+- [x] **3.24** Snap to descending ground without hovering
+- [x] **3.25** Detect low ceilings and block upward movement
+- [x] **3.26** Detect falling and landing transitions
+- [x] **3.27** Support moving platforms and carry the player with them
+- [x] **3.28** Regression-test tunneling through thin walls at sprint speed
+
+## Phase 4
+
+### Character movement
+
+- [x] **4.01** Move with WASD relative to the view (original mapping, superseded by 4.16)
+- [x] **4.02** Sprint with Shift
+- [x] **4.03** Smooth acceleration
+- [x] **4.04** Smooth braking
+- [x] **4.05** Turn gradually through direction changes
+- [x] **4.06** Route movement through the physics controller.
+- [x] **4.07** Add a walk-speed selector
+- [x] **4.08** Jump from supported ground
+- [x] **4.09** Crouch and prevent standing under low ceilings
+- [x] **4.10** Tune air control
+- [x] **4.11** Blend landing into idle or locomotion
+- [x] **4.12** Test movement on uneven terrain
+- [x] **4.13** Support analog input with dead zones
+- [x] **4.14** Load configurable keybindings
+- [x] **4.15** Expose idle, walking, running, jumping, falling, landing and crouching states independently of animation
+- [x] **4.16** Hold A/D to turn continuously and W/S to drive along the character heading. The original right-drag control was superseded by 4.18.
+- [x] **4.17** Added stationary mouse aiming before the capture change in 4.18. Verified 180-degree turns and release at 30, 60 and 144 FPS and stationary steering in the rendered meadow.
+- [x] **4.18** Lock the cursor for mouse aiming by default. Hold the right mouse button for a free pointer and release to resume. Release capture when unfocused. GPU projection checks passed. Five of six PNGs differed from baseline215 after the first turn. The baseline is unchanged.
+
+## Phase 5
+
+### Graphics foundation
+
+- [x] **5.01** Load validated graphics settings
+- [x] **5.02** Select resolution
+- [x] **5.03** Switch between windowed, borderless and [desktop fullscreen](decisions/005-desktop-fullscreen.md) modes
+- [x] **5.04** Verify ultrawide rendering and resizing
+- [x] **5.05** Toggle VSync
+- [x] **5.06** Limit FPS
+- [x] **5.07** Scale internal rendering resolution. Verified direct native output and 75% rendering at 960 x 540 and 2580 x 1080 with a native-resolution HUD, resize recovery, three camera presets and odd/DPI-scaled extents in ECS tests.
+- [x] **5.08** Configure anti-aliasing. Verified off and 4x MSAA with isolated GPU captures of grass and pillar edges.
+- [x] **5.09** Configure anisotropic filtering. Verified every accepted sampler clamp and compared 1x and 16x on a mipmapped grazing-angle test strip, with the render-world descriptor checked at startup.
+- [x] **5.10** Configure shadow quality. Verified disabled, 512, 1024, 2048 and 4096 directional shadow maps and inspected the changed cast shadows. See [graphics probes](DEVELOPMENT.md#graphics-quality-probes).
+- [x] **5.11** Evaluate ambient occlusion. Verified off, low and high contact shading, medium in the combined scaled probe, actual SSAO compute textures, and the no-device fallback. Keep off by default; require MSAA off and supported GPU limits.
+- [x] **5.12** Configure tone mapping. Compared TonyMcMapface, linear, Reinhard luminance, ACES fitted and AgX with HDR scene captures and preserved the default appearance.
+- [x] **5.13** Tune bloom. Verified optional intensity 0.15 on an emissive sphere with MSAA off and 4x, and no bloom at zero.
+- [x] **5.14** Test color grading. Verified neutral, grayscale and partially desaturated scene output with the HUD unaffected, including the 75% scaled composition.
+- [x] **5.15** Configure exposure. Verified validated physical EV100 configuration and brighter/darker lit surfaces at one stop around the default. See [post-processing probes](DEVELOPMENT.md#scene-post-processing-probes) and [decision 007](decisions/007-scene-post-processing.md).
+- [x] **5.16** Evaluate optional depth of field. Verified Gaussian and bokeh focus at different scene depths, including 4x MSAA; keep off by default because fixed focus can blur the avatar as the camera distance changes. See [lens-effect probes](DEVELOPMENT.md#optional-lens-effect-probes) and [decision 007](decisions/007-scene-post-processing.md).
+- [x] **5.17** Evaluate optional motion blur. Verified object and camera motion, sharp stationary and settled frames, 4x MSAA and combined scaled post-processing with a sharp HUD. Keep off by default. See [lens-effect probes](DEVELOPMENT.md#optional-lens-effect-probes) and [decision 007](decisions/007-scene-post-processing.md).
+- [x] **5.18** Load a custom WGSL shader with diagnostics. Verified an opt-in file-backed material, real GPU pipeline creation, all three camera presets, 4x MSAA and scaled rendering, missing-file and compiler-error diagnostics with the rest of the scene intact. See [shader probes](DEVELOPMENT.md#custom-wgsl-shader-probes) and [decision 008](decisions/008-custom-shader-preview.md).
+- [x] **5.19** Load base colors from material definitions
+- [x] **5.20** Support base color textures. Verified actual sRGB GPU uploads, UV checkerboard/tint, shared handles and missing/corrupt PNG fallback and recovery.
+- [x] **5.21** Support normal maps. Verified tangent-space shading, generated UVs/tangents and linear GPU images in all three camera presets.
+- [x] **5.22** Support roughness maps. Verified packed green-channel roughness and scalar factors, with localized specular highlights on smooth stripes.
+- [x] **5.23** Support metallic maps. Verified packed blue-channel metallic and scalar factors, with visible reflectivity variation.
+- [x] **5.24** Support ambient occlusion maps. Verified red-channel indirect-light attenuation, shared ORM texture and combined PBR at native and 75% resolution. See [material probes](DEVELOPMENT.md#pbr-texture-material-probes) and [decision 009](decisions/009-pbr-texture-materials.md).
+- [x] **5.25** Evaluate height maps and displacement. Verified optional linear depth maps and bounded GPU parallax occlusion against normal-only shading, relief mapping and a displaced mesh in all three presets and 75% rendering. Verified unchanged collision and material reload. Keep parallax opt-in; defer geometry-changing terrain displacement to matching mesh and collision work in 6.02–6.04. See [surface depth probes](DEVELOPMENT.md#surface-depth-and-displacement-evaluation) and [decision 010](decisions/010-surface-depth.md).
+- [x] **5.26** Support emissive materials. Verified linear HDR emission, sRGB emissive textures, visible uniform/patterned emission with and without bloom, 75% rendering, and atomic material reload with failure recovery. See [surface probes](DEVELOPMENT.md#emission-and-opacity-probes) and [decision 011](decisions/011-emission-opacity.md).
+- [x] **5.27** Support opacity and cutouts. Verified scalar/texture alpha, opaque, cutoff mask and blend against contrasting backing surfaces in all camera presets at native and 75% scene scale, with shared-handle reload and unchanged colliders. See [surface probes](DEVELOPMENT.md#emission-and-opacity-probes).
+
+## Phase 6
+
+### Terrain and world architecture
+
+- [x] **6.01** Load a flat meadow from an independent area definition
+- [x] **6.13** Unload and re-enter the same area without duplicate players
+- [x] **6.19** Place basic boxes from RON
+
+## Phase 7
+
+### Asset management
+
+- [x] **7.01** Resolve material IDs centrally with missing-material diagnostics
+- [x] **7.07** Reload material colors in debug builds
+
+## Phase 8
+
+### Character models and animation
+
+- [x] **8.01** Animate placeholder limbs and torso from movement speed
+
+## Phase 9
+
+### Environment and vegetation
+
+- [x] **9.01** Render repeatable procedural grass patches
+
+## Phase 10
+
+### Lighting and atmosphere
+
+- [x] **10.01** Render directional sunlight
+- [x] **10.02** Render dynamic shadows
+- [x] **10.03** Tune ambient lighting
+- [x] **10.08** Add spotlights
+- [x] **10.10** Replace the flat sky color with a sky renderer
+- [x] **10.13** Apply distance fog
+- [x] **10.15** Position sun and moon
+- [x] **10.16** Prototype a day and night cycle
+- [x] **10.17** Configure time progression
+- [x] **10.17a** Set the hour through the debug console and synchronize the clock to every player.
+
+**10.10 and 10.15–10.17 verification.** The Winter Valley sky follows the camera. The sun and moon cross it in 30-minute and 15-minute arcs, respectively. The existing simulation pause and speed controls also apply to the sky. Tests cover the phase boundaries, lighting continuity, pause and world re-entry. On Windows with an RTX 3060 and Vulkan at 1280 × 720, the [desktop probe](DEVELOPMENT.md#winter-valley-sky) captured the three camera presets at dawn, the sun in two positions, and the moon and stars over the lake. Each player’s clock starts at sunrise on entry. The probe samples the cycle by advancing the clock.
+
+**10.17a verification.** On a local connection, the host set 15:00, a guest set midnight, and a late guest received the current time. Tests also cover invalid hours, malformed messages and a guest’s local pause. The desktop probe set 08:00, 17:00 and 20:00 through the console and captured the sky at each hour. See [decision 021](decisions/021-shared-sky-clock.md).
+
+**10.03 and 10.08 verification.** Winter Valley has dimmer ambient light and moonlight at night. The mounted snowmobile uses a wide beam close to the skis and a narrower beam farther ahead. Both brighten with forward speed. The 1280 × 720 Vulkan night drive on an RTX 3060 checked the imported and procedural sleds at a stop, at 5 and 40 km/h, while parked, and in reverse. The headless test covers full beam output and replicated sled motion.
+
+## Phase 13
+
+### User interface
+
+- [x] **13.01** Build a main menu (shared with MP.01)
+
+## Phase 14
+
+### Save and loading
+
+- [x] **14.01** Define a versioned save format
+- [x] **14.08** Test autosaving
+- [x] **14.09** Keep recoverable backup saves
+- [x] **14.10** Detect corrupted saves without overwriting them
+- [x] **14.11** Test migration from an older format
+
+## Phase 16
+
+### Technical demonstration world
+
+- [x] **16.01** Open meadow for camera and movement testing

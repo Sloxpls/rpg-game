@@ -261,7 +261,7 @@ Inspect `target/material-surface-<variant>-{default,overview,close}.png`. The to
 
 The debug `reload` variant renders two objects sharing a material: inspect `target/material-surface-reload-{initial,retained,recovered,legacy}.png`. It checks that a missing emissive image and an invalid cutoff retain the original mask; adding the image and correcting the definition atomically enables emission and blend, then a legacy tuple restores an opaque color-only material. Physics rays and shared material handles must remain unchanged throughout. See [decision 011](decisions/011-emission-opacity.md) for limitations.
 
-The original GPU comparisons used Windows, an RTX 3060, Vulkan and driver 621.47. See [phase 5](ROADMAP.md#phase-5) for outcomes and the historical development notes at `28cfc59` for individual captures. Synthetic-time debug readings are unsuitable for release performance comparisons.
+The original GPU comparisons used Windows, an RTX 3060, Vulkan and driver 621.47. See [phase 5](ROADMAP-HISTORY.md#phase-5) for outcomes and the historical development notes at `28cfc59` for individual captures. Synthetic-time debug readings are unsuitable for release performance comparisons.
 
 ## Camera framing
 

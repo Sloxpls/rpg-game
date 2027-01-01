@@ -42,7 +42,7 @@ Run from the root. All packages are still two levels deep, so tests using `../..
 
 ### Acceptance
 
-Compare with `f96d0b8` using the [package move checks](docs/DEVELOPMENT.md#package-move-verification). Normalize package paths and path-derived IDs in Cargo metadata. Verify all 44 Rust files, content, configuration, assets and lockfile by hash. Check the same nine packages, 14 targets, 14 local dependency edges, features, tests and ignored cases. The [roadmap](docs/ROADMAP.md#m1-workspace-and-consumer-boundaries) records the result.
+Compare with `f96d0b8` using the [package move checks](docs/DEVELOPMENT.md#package-move-verification). Normalize package paths and path-derived IDs in Cargo metadata. Verify all 44 Rust files, content, configuration, assets and lockfile by hash. Check the same nine packages, 14 targets, 14 local dependency edges, features, tests and ignored cases. The [roadmap](docs/ROADMAP-HISTORY.md#m1-workspace-and-consumer-boundaries) records the result.
 
 Compare the winter drive, dismount, remount, debug overlays, camera framing and local co-op using the same build settings. Check the recorded player positions and camera projections separately from live HUD and network timing. MP.04 has its own acceptance test for public relay and cross-network connectivity.
 

@@ -1,12 +1,48 @@
 # Working in rpg-game
 
-Read [README.md](README.md), [Architecture](docs/ARCHITECTURE.md), [Modules](docs/MODULES.md) and the relevant Cargo manifests before editing. Check the source, tests and config for current behavior. Use [ENGINE_MIGRATION_PLAN.md](ENGINE_MIGRATION_PLAN.md) as design guidance. The workspace groups engine candidates under `engine/` and sandbox packages under `sandbox/`. The sandbox entry point is [sandbox/game_app/src/main.rs](sandbox/game_app/src/main.rs). Independent game entry points live under [games/](games/).
+Winter Valley, an open Nordic hunting and fishing game, lives in `sandbox/` and is the main game. Its engine is in `engine/`, session code in `shared/` and two small prototypes in `games/`. It uses Rust, Bevy and Avian.
+
+## Read only what the task needs
+
+Find the task below and open those files first. Then follow imports as needed. Do not read whole documents or the whole project up front.
+
+- Search for the name first, then read that part of a large file. Unit tests usually sit at the end of a file or in a `tests.rs` beside it.
+- [Modules](docs/MODULES.md) explains each part in more detail, [Architecture](docs/ARCHITECTURE.md) covers ownership and system order, and [decisions](docs/decisions/) explain why. Read the matching section when you change ownership, order or a shared contract.
+- [README](README.md) is the player guide. Check it only when controls or settings change.
+- When you move or add a main file, update this table. Keep this file below 10 KB.
+
+`app/` means `sandbox/game_app/src/`. Run the tests of a row with `cargo test --locked -p game_app --bin game_app <filter>`.
+
+| Task | Start here | Filter or package |
+| --- | --- | --- |
+| Fishing and lakes | `app/gear/fishing.rs`, `app/gear/tackle.rs`, `app/wilds/lakes.rs` | `fishing`, `lakes` |
+| Items, weights and prices | `content/items.ron`, `app/gear/model.rs` | `gear::` |
+| Backpack window | `app/gear/inventory.rs`, `app/gear/grid.rs`, `app/gear/slots.rs`, `app/gear/icons.rs` | `gear::` |
+| Shop and village | `app/gear/shop.rs`, `app/wilds/village.rs`, decision 020 | `shop`, `village` |
+| Fuel, belt and damage | `app/gear/sled.rs`, `config/upkeep.ron`, decision 019 | `gear::sled` |
+| Camp, tools in hand, gear sync | `app/gear.rs`, `app/gear/view.rs` | `gear::` |
+| World save | `app/gear/state.rs`, `app/wilds/save.rs`, `engine/game_storage/src/lib.rs`, decision 016 | `gear::state`, `wilds::save`, `-p game_storage` |
+| Terrain, trees and streaming | `app/wilds.rs`, `app/wilds/land.rs`, `app/wilds/chunk.rs`, `app/wilds/surface.rs` | `wilds::` |
+| Snow tracks | `app/wilds/trail.rs`, `app/wilds/share.rs`, decision 018 | `wilds::trail` |
+| Sky, time of day and map | `app/wilds/sky.rs`, `app/wilds/map.rs`, decision 021 | `wilds::sky`, `wilds::map` |
+| Snowmobile driving | `engine/game_physics/src/vehicle.rs`, `app/riding.rs`, `config/snowmobile.ron`, decision 017 | `-p game_physics vehicle` |
+| Mounting, gears and walking | `sandbox/game_player/src/` | `-p game_player` |
+| Snowmobile and rider looks | `app/avatar.rs`, `app/avatar/sled.rs`, `app/avatar/sled/model.rs` | `-p game_app --lib avatar` |
+| Keys and camera | `config/controls.ron`, `app/controls.rs`, `config/camera.ron`, `engine/game_camera/src/lib.rs` | `-p game_app --lib controls`, `-p game_camera` |
+| Menu and lobby | `app/menu.rs` | `menu` |
+| Multiplayer | `app/multiplayer.rs`, `app/multiplayer/vehicles.rs`, `app/multiplayer/track.rs`, decision 015 | `multiplayer` |
+| Transport and invitations | `shared/game_network/src/` | `-p game_network` |
+| Window and graphics settings | `engine/game_rendering/src/display.rs`, `config/window.ron` | `-p game_rendering` |
+| Materials, textures and models | [Asset pipeline](docs/ASSET_PIPELINE.md), `engine/game_rendering/src/material.rs` | `-p game_rendering` |
+| Debug tools (F1–F5) | `app/debug.rs`, `app/debug/console.rs` | `debug` |
+| Prototypes | `games/rpg/src/`, `games/snowmobile/src/`, `shared/game_sessions/src/lib.rs` | `-p game_rpg`, `-p game_snowmobile` |
+| App startup | `app/main.rs` | [full verification](docs/DEVELOPMENT.md#full-verification) |
 
 ## Scope and approvals
 
-- Use [ROADMAP.md](docs/ROADMAP.md) as the single checklist. Follow “How we work” for selection, approval, blockers and verification. Keep setup and review tasks separate from implementation progress. Start only the approved checkpoint or related batch.
+- Use [ROADMAP.md](docs/ROADMAP.md) as the single checklist. Read it to choose or finish a step. Open its history and backlog only to look up an ID. Follow “How we work” for selection, approval, blockers and verification. Keep setup and review tasks separate from implementation progress. Start only the approved checkpoint or related batch.
 - Keep layout changes separate from changes to behavior, public contracts, simulation timing or dependencies. Preserve the two-level package layout, root content paths, launcher commands, CI coverage and headless build. See [decision 013](docs/decisions/013-engine-boundaries.md).
-- Winter Valley in `sandbox/` is the main game. Follow [GAME_DESIGN.md](docs/GAME_DESIGN.md) and the version 0.1 list in the roadmap. Confirm new gameplay requirements with the owner. Use the apps under `games/` as prototypes.
+- For gameplay, follow [GAME_DESIGN.md](docs/GAME_DESIGN.md). Confirm new gameplay requirements with the owner. Use the apps under `games/` as prototypes.
 
 ## Shared repository workflow
 
