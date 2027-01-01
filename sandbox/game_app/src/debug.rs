@@ -90,6 +90,9 @@ fn grid(
     }
     // The meadow's actual wireframe is mostly beyond the viewport. Mark 2 m intervals on top.
     for (pose, size) in &floors {
+        if !size.0.is_finite() {
+            continue;
+        }
         let half = size.0 * 0.5;
         let top = pose.translation + Vec3::Y * (half.y + 0.025);
         for (axis, across, span) in [

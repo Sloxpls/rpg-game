@@ -1,0 +1,268 @@
+use super::{land::*, sector};
+use bevy::{
+    asset::RenderAssetUsages,
+    prelude::*,
+    render::render_resource::{Extent3d, TextureDimension, TextureFormat},
+    text::FontSize,
+};
+use game_camera::CameraTarget;
+use game_core::Player;
+use game_world::Phase;
+
+const WIDTH: i32 = 256;
+const METRES: f32 = 3.;
+const SPRUCE: [u8; 3] = [37, 100, 92];
+const PINE: [u8; 3] = [112, 147, 86];
+const BIRCH: [u8; 3] = [214, 171, 89];
+const WATER: [u8; 3] = [63, 153, 196];
+
+#[derive(Resource, Default)]
+pub(super) struct Atlas {
+    panel: Option<Entity>,
+    caption: Option<Entity>,
+    texture: Handle<Image>,
+    origin: Option<IVec2>,
+    base: Vec<u8>,
+    refresh: f64,
+}
+
+pub(super) fn setup(commands: &mut Commands) {
+    commands.init_resource::<Atlas>();
+}
+
+fn label(value: &str, size: f32, color: Color) -> impl Bundle {
+    (
+        Text::new(value),
+        TextColor(color),
+        TextFont {
+            font_size: FontSize::Px(size),
+            ..default()
+        },
+    )
+}
+
+fn open(commands: &mut Commands, atlas: &mut Atlas, images: &mut Assets<Image>) {
+    let image = Image::new(
+        Extent3d {
+            width: WIDTH as u32,
+            height: WIDTH as u32,
+            depth_or_array_layers: 1,
+        },
+        TextureDimension::D2,
+        vec![0; (WIDTH * WIDTH * 4) as usize],
+        TextureFormat::Rgba8UnormSrgb,
+        RenderAssetUsages::default(),
+    );
+    atlas.texture = images.add(image);
+    let white = Color::srgb(0.94, 0.97, 1.);
+    let accent = Color::srgb(0.55, 0.87, 1.);
+    let root = commands
+        .spawn((
+            DespawnOnExit(Phase::Sandbox),
+            GlobalZIndex(80),
+            Node {
+                position_type: PositionType::Absolute,
+                width: percent(100),
+                height: percent(100),
+                align_items: AlignItems::Center,
+                justify_content: JustifyContent::Center,
+                ..default()
+            },
+            BackgroundColor(Color::srgba(0.015, 0.046, 0.072, 0.74)),
+        ))
+        .with_children(|canvas| {
+            canvas
+                .spawn((
+                    Node {
+                        flex_direction: FlexDirection::Column,
+                        align_items: AlignItems::Center,
+                        row_gap: px(8),
+                        padding: UiRect::all(px(16)),
+                        ..default()
+                    },
+                    BackgroundColor(Color::srgb(0.038, 0.108, 0.15)),
+                ))
+                .with_children(|card| {
+                    card.spawn(label(
+                        "W I N T E R   V A L L E Y      /      NORTH  ^",
+                        16.,
+                        accent,
+                    ));
+                    atlas.caption = Some(card.spawn(label("", 18., white)).id());
+                    card.spawn((
+                        ImageNode::new(atlas.texture.clone()),
+                        Node {
+                            width: Val::VMin(66.),
+                            height: Val::VMin(66.),
+                            ..default()
+                        },
+                    ));
+                    card.spawn(Node {
+                        column_gap: px(10),
+                        ..default()
+                    })
+                    .with_children(|legend| {
+                        for (title, [r, g, b]) in [
+                            ("Spruce", SPRUCE),
+                            ("Pine", PINE),
+                            ("Birch", BIRCH),
+                            ("Ice", WATER),
+                        ] {
+                            legend.spawn((
+                                Node {
+                                    width: px(13),
+                                    height: px(13),
+                                    ..default()
+                                },
+                                BackgroundColor(Color::srgb_u8(r, g, b)),
+                            ));
+                            legend.spawn(label(title, 14., white));
+                        }
+                    });
+                    card.spawn(label(
+                        "Grid 96 m    /    Contours 4 m    /    M  Close",
+                        13.,
+                        accent,
+                    ));
+                });
+        })
+        .id();
+    atlas.panel = Some(root);
+    atlas.refresh = 0.;
+}
+
+fn chart(centre: Vec2) -> Vec<u8> {
+    let mut pixels = Vec::with_capacity((WIDTH * WIDTH * 4) as usize);
+    let mut above = [0.; WIDTH as usize];
+    for z in 0..WIDTH {
+        let mut left = 0.;
+        for x in 0..WIDTH {
+            let p = centre + Vec2::new((x - WIDTH / 2) as f32, (z - WIDTH / 2) as f32) * METRES;
+            let h = height(p);
+            let tint = match biome(p, h) {
+                Biome::Fell => [214, 225, 222],
+                Biome::Spruce => SPRUCE,
+                Biome::Pine => PINE,
+                Biome::Birch => BIRCH,
+                Biome::Lake => WATER,
+            };
+            let prev = above[x as usize];
+            let mut shade = 1.;
+            if x > 0 && z > 0 {
+                shade += (h * 2. - left - prev).clamp(-1., 1.) * 0.12;
+                if [left, prev]
+                    .iter()
+                    .any(|v| (*v / 4.).floor() != (h / 4.).floor())
+                {
+                    shade *= 0.77;
+                }
+            }
+            if x % 32 == 0 || z % 32 == 0 {
+                shade *= 0.91;
+            }
+            pixels.extend(tint.map(|v| (v as f32 * shade) as u8));
+            pixels.push(255);
+            left = h;
+            above[x as usize] = h;
+        }
+    }
+    pixels
+}
+
+fn marker(data: &mut [u8], pos: Vec2, forward: Vec2, local: bool) {
+    let centre = pos.round().as_ivec2();
+    for dy in -8..=8 {
+        for dx in -8..=8 {
+            let offset = IVec2::new(dx, dy);
+            let point = centre + offset;
+            if point.min_element() < 0 || point.max_element() >= WIDTH {
+                continue;
+            }
+            let v = offset.as_vec2();
+            let distance = if local {
+                let axis = v.dot(forward);
+                (v.perp_dot(forward).abs() * 1.7 + axis * 0.60).max(-axis - 0.8)
+            } else {
+                v.length()
+            };
+            if distance > 4.5 {
+                continue;
+            }
+            let index = ((point.y * WIDTH + point.x) * 4) as usize;
+            let rgb = if distance > 3.1 {
+                [12, 31, 37]
+            } else if local {
+                [255, 76, 45]
+            } else {
+                [255, 255, 255]
+            };
+            data[index..index + 3].copy_from_slice(&rgb);
+        }
+    }
+}
+
+pub(super) fn update(
+    mut commands: Commands,
+    keys: Res<ButtonInput<KeyCode>>,
+    time: Res<Time>,
+    mut atlas: ResMut<Atlas>,
+    mut images: ResMut<Assets<Image>>,
+    players: Query<(&Transform, Has<CameraTarget>), With<Player>>,
+    #[cfg(feature = "debug-tools")] debug: Option<Res<game_app::debug_input::DebugControls>>,
+) {
+    #[cfg(feature = "debug-tools")]
+    if debug.is_some_and(|d| d.console) {
+        return;
+    }
+    if keys.just_pressed(KeyCode::KeyM) {
+        if let Some(panel) = atlas.panel.take() {
+            commands.entity(panel).despawn();
+            return;
+        }
+        open(&mut commands, &mut atlas, &mut images);
+    }
+    if atlas.panel.is_none() || time.elapsed_secs_f64() < atlas.refresh {
+        return;
+    }
+    let Some((pose, _)) = players.iter().find(|(_, local)| *local) else {
+        return;
+    };
+    atlas.refresh = time.elapsed_secs_f64() + 0.12;
+    let here = pose.translation.xz();
+    let key = sector(here + Vec2::splat(SIDE as f32 / 2.));
+    let centre = (key * SIDE).as_vec2();
+    if atlas.origin != Some(key) {
+        atlas.base = chart(centre);
+        atlas.origin = Some(key);
+    }
+    let Some(mut image) = images.get_mut(&atlas.texture) else {
+        return;
+    };
+    let Some(data) = image.data.as_mut() else {
+        return;
+    };
+    data.copy_from_slice(&atlas.base);
+    for (actor, local) in &players {
+        let pixel = (actor.translation.xz() - centre) / METRES + Vec2::splat(WIDTH as f32 / 2.);
+        marker(data, pixel, actor.forward().xz().normalize_or_zero(), local);
+    }
+    if let Some(caption) = atlas.caption {
+        commands.entity(caption).insert(Text::new(format!(
+            "{}    /    E {:.0}    N {:.0}    /    {:.0} m",
+            biome(here, height(here)).name(),
+            here.x,
+            -here.y,
+            pose.translation.y
+        )));
+    }
+}
+
+#[test]
+fn atlas_matches_lake_and_clips_remote_markers() {
+    let mut map = chart(Vec2::new(72., -86.));
+    let i = ((WIDTH / 2 * WIDTH + WIDTH / 2) * 4) as usize;
+    assert!(map[i + 2] > map[i] && map[i + 1] > map[i]);
+    let old = map.clone();
+    marker(&mut map, Vec2::splat(-200.), Vec2::NEG_Y, false);
+    assert_eq!(map, old);
+}

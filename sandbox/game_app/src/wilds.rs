@@ -1,0 +1,194 @@
+//! Runtime composition for the playable Winter Valley world.
+mod chunk;
+mod land;
+mod map;
+
+use bevy::prelude::*;
+use game_camera::CameraTarget;
+use game_core::Player;
+use game_world::Phase;
+use land::SIDE;
+use std::collections::{HashMap, HashSet};
+
+pub struct WildsPlugin;
+impl Plugin for WildsPlugin {
+    fn build(&self, app: &mut App) {
+        app.add_systems(OnEnter(Phase::Sandbox), begin)
+            .add_systems(PreUpdate, stream.run_if(in_state(Phase::Sandbox)))
+            .add_systems(Update, map::update.run_if(in_state(Phase::Sandbox)))
+            .add_systems(OnExit(Phase::Sandbox), end);
+    }
+}
+
+#[derive(Resource, Default)]
+struct Stream {
+    material: Handle<StandardMaterial>,
+    visible: HashMap<IVec2, Entity>,
+    physical: HashMap<IVec2, Entity>,
+    focus: Vec<IVec2>,
+    queue: Vec<IVec2>,
+}
+
+fn begin(
+    mut commands: Commands,
+    mut materials: ResMut<Assets<StandardMaterial>>,
+    mut fog: Query<&mut DistanceFog>,
+) {
+    for mut atmosphere in &mut fog {
+        atmosphere.falloff = FogFalloff::Linear {
+            start: 66.,
+            end: 175.,
+        };
+    }
+    commands.insert_resource(Stream {
+        material: materials.add(StandardMaterial {
+            perceptual_roughness: 0.87,
+            ..default()
+        }),
+        ..default()
+    });
+    map::setup(&mut commands);
+}
+fn end(mut commands: Commands) {
+    commands.remove_resource::<Stream>();
+    commands.remove_resource::<map::Atlas>();
+}
+
+fn sector(pos: Vec2) -> IVec2 {
+    (pos / SIDE as f32).floor().as_ivec2()
+}
+fn square(center: IVec2, r: i32) -> impl Iterator<Item = IVec2> {
+    (-r..=r).flat_map(move |z| (-r..=r).map(move |x| center + IVec2::new(x, z)))
+}
+fn at(key: IVec2) -> Transform {
+    Transform::from_xyz((key.x * SIDE) as f32, 0., (key.y * SIDE) as f32)
+}
+fn retain(active: &mut HashMap<IVec2, Entity>, wanted: &HashSet<IVec2>, commands: &mut Commands) {
+    active.retain(|key, entity| {
+        if wanted.contains(key) {
+            true
+        } else {
+            commands.entity(*entity).despawn();
+            false
+        }
+    });
+}
+
+fn stream(
+    mut commands: Commands,
+    mut world: ResMut<Stream>,
+    mut meshes: ResMut<Assets<Mesh>>,
+    players: Query<(&Transform, Has<CameraTarget>), With<Player>>,
+) {
+    let centre = players
+        .iter()
+        .find(|(_, local)| *local)
+        .map_or(IVec2::ZERO, |(t, _)| sector(t.translation.xz()));
+    let mut focus = vec![centre];
+    for (pose, _) in &players {
+        let key = sector(pose.translation.xz());
+        if !focus.contains(&key) {
+            focus.push(key);
+        }
+    }
+    // Collision follows every player, including guests beyond the host's horizon.
+    // The local view alone needs detailed meshes.
+    if world.focus != focus {
+        let solids: HashSet<_> = focus.iter().flat_map(|&c| square(c, 1)).collect();
+        retain(&mut world.physical, &solids, &mut commands);
+        for key in solids {
+            world.physical.entry(key).or_insert_with(|| {
+                let g = chunk::Geometry::build(key, true);
+                commands
+                    .spawn((
+                        DespawnOnExit(Phase::Sandbox),
+                        at(key),
+                        game_physics::terrain_surface(g.points, g.faces),
+                    ))
+                    .id()
+            });
+        }
+        let wanted: HashSet<_> = square(centre, 4).collect();
+        retain(&mut world.visible, &wanted, &mut commands);
+        let mut pending: Vec<_> = wanted
+            .into_iter()
+            .filter(|k| !world.visible.contains_key(k))
+            .collect();
+        pending.sort_by_key(|&k| std::cmp::Reverse((k - centre).length_squared()));
+        world.queue = pending;
+        world.focus = focus;
+    }
+    // Materialize the immediate neighbourhood first, then spread distant work over frames.
+    let budget = if world.visible.is_empty() { 9 } else { 2 };
+    for _ in 0..budget {
+        let Some(key) = world.queue.pop() else { break };
+        let mesh = chunk::Geometry::build(key, false).mesh();
+        let id = commands
+            .spawn((
+                DespawnOnExit(Phase::Sandbox),
+                at(key),
+                Mesh3d(meshes.add(mesh)),
+                MeshMaterial3d(world.material.clone()),
+            ))
+            .id();
+        world.visible.insert(key, id);
+    }
+}
+
+#[test]
+fn negative_coordinates_and_distant_guests() {
+    assert_eq!(sector(Vec2::new(-0.1, -48.)), IVec2::NEG_ONE);
+    let far = sector(Vec2::new(768., -340.));
+    let physical: HashSet<_> = square(IVec2::ZERO, 1).chain(square(far, 1)).collect();
+    assert_eq!(physical.len(), 18);
+    assert_eq!(square(far, 4).count(), 81);
+}
+
+#[test]
+fn drive_across_ice_and_stream_past_the_original_world() {
+    use game_core::{GroundContact, MotionRequest, SteerPlayer};
+    let mut app = App::new();
+    app.add_plugins((
+        MinimalPlugins,
+        TransformPlugin,
+        game_physics::SimulationPlugin,
+        game_physics::ControllerPlugin,
+    ))
+    .init_resource::<Stream>()
+    .init_resource::<Assets<Mesh>>()
+    .insert_resource(bevy::time::TimeUpdateStrategy::ManualDuration(
+        std::time::Duration::from_secs_f64(1. / 60.),
+    ))
+    .add_systems(PreUpdate, stream)
+    .add_systems(
+        Update,
+        (|mut riders: Query<&mut MotionRequest>| {
+            for mut ride in &mut riders {
+                ride.displacement = Vec2::NEG_Y * 0.2;
+            }
+        })
+        .in_set(SteerPlayer),
+    );
+    app.finish();
+    app.cleanup();
+    let player = app
+        .world_mut()
+        .spawn((
+            Player,
+            CameraTarget,
+            Transform::from_xyz(72., land::ICE + 0.08, -84.),
+        ))
+        .id();
+    for _ in 0..122 {
+        app.update();
+    }
+    let world = app.world();
+    let at = world.get::<Transform>(player).unwrap().translation;
+    assert!(at.z < -105. && (at.y - land::ICE).abs() < 0.03, "{at:?}");
+    assert!(world.get::<GroundContact>(player).unwrap().normal.is_some());
+    let stream = world.resource::<Stream>();
+    assert_eq!(stream.physical.len(), 9);
+    assert_eq!(stream.visible.len(), 81);
+    assert!(stream.physical.contains_key(&IVec2::new(1, -4)));
+    assert!(!stream.physical.contains_key(&IVec2::new(1, -1)));
+}

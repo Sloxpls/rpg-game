@@ -1,10 +1,10 @@
-# Winter Valley · Rust game sandbox
+# Winter Valley
 
-Winter Valley is a playable test bed for character movement, snowmobile driving, rendering and private walking co-op. Two standalone prototypes share its Bevy engine and have their own startup, controls and content.
+Explore a streamed winter landscape on foot, on a snowmobile in singleplayer, or on foot with friends in a private session. Two standalone prototypes share its Bevy engine and have their own startup, controls and content.
 
 **For contributors** · [Current architecture](docs/ARCHITECTURE.md) · [Where to make changes](docs/MODULES.md) · [Engine migration](ENGINE_MIGRATION_PLAN.md) · [Roadmap](docs/ROADMAP.md)
 
-## Run the sandbox
+## Run Winter Valley
 
 Install stable Rust and the native build tools listed in [Development](docs/DEVELOPMENT.md#setup). On Windows, double-click [Start-RPG.bat](Start-RPG.bat) to build and play the optimized version. From a terminal, run this command in the project root.
 
@@ -43,7 +43,11 @@ Iroh tries direct encrypted connectivity or uses its default public relays. No V
 
 ## Winter course
 
-In Singleplayer, the [winter course](content/areas/winter.ron) starts you on a snowmobile. Drive between the orange posts to climb the central hill. Brake before the stone wall and turn through the side openings. Hold **W** to accelerate, **A/D** to steer and **S** or **Space** to brake. Release the throttle to coast. Hold **R** for one second to select reverse. The two rear warning lights flash red in reverse. Release **R** and use **W** to back up. Hold **R** again for one second to select forward. On the left stick, push forward for throttle, pull back to brake and steer sideways. Press **E** on the ground to park and step off, then press **E** within two metres to ride again. The parked sled is visual only. Riding uses the character capsule with additional clearance checks. The hills are built from boxes, and the snow texture has no effect on grip.
+Press **M** to toggle a north-up map covering 768 m. The orange arrow is you, white dots are nearby players. Follow the contours to find passes, ride over blue frozen lakes and look for spruce, pine and rare birch woods. The map stays live during play. A spruce wood lies northwest of spawn and a frozen lake to the northeast.
+
+The world streams in 48 m sections with no course walls. Every player uses the same fixed seed. Both sides should run the same build. The old [winter course](content/areas/winter.ron) remains a test fixture.
+
+In Singleplayer you start on a snowmobile. Hold **W** to accelerate, **A/D** to steer and **S** or **Space** to brake. Release the throttle to coast. Hold **R** for one second to select reverse. The two rear warning lights flash red in reverse. Release **R** and use **W** to back up. Hold **R** again for one second to select forward. On the left stick, push forward for throttle, pull back to brake and steer sideways. Press **E** on the ground to park and step off, then press **E** within two metres to ride again. The parked sled is visual only. Riding uses the character capsule with additional clearance checks. Snow and frozen lakes currently use the same handling.
 
 On foot, hold W to move forward or S to back up. Hold A or D to turn left or right, in place or while moving. Release the key to stop turning. The left stick uses camera-relative movement. Hold Left Alt to walk slowly, Shift to sprint or Ctrl to crouch. Press Space to jump from supported ground. Release Ctrl to stand when there is room. Edit [controls](config/controls.ron) and restart to rebind keys. The camera follows from above and swings behind you as you turn. During play the game locks and hides the cursor while focused. Move the mouse horizontally to turn, even when standing still, or vertically to adjust camera pitch. Hold the right mouse button to use the pointer. Release it to resume aiming. Press W to move in the direction you aimed. Close the window to exit. The [meadow](content/areas/meadow.ron) and [cube scene](content/areas/test.ron) are test fixtures.
 

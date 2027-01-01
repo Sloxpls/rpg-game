@@ -670,7 +670,7 @@ fn drive_pointer(
 fn multiplayer_walkers_share_authoritative_world_and_keep_independent_cameras() {
     use bevy::{state::app::StatesPlugin, time::TimeUpdateStrategy};
     use game_app::actors::SessionPlayer;
-    use game_core::{ExternalMotion, MainCamera, Player, read_ron};
+    use game_core::{ExternalMotion, MainCamera, Player};
     use game_player::RemotePlayer;
     use game_player::Snowmobile;
     use std::{
@@ -686,9 +686,11 @@ fn multiplayer_walkers_share_authoritative_world_and_keep_independent_cameras() 
             )))
             .init_resource::<ButtonInput<KeyCode>>()
             .init_resource::<ButtonInput<MouseButton>>()
-            .insert_resource(
-                read_ron::<game_world::Area>("../../content/areas/winter.ron").unwrap(),
-            )
+            .insert_resource(game_world::Area::wilderness())
+            .init_resource::<Assets<Mesh>>()
+            .init_resource::<Assets<Image>>()
+            .init_resource::<Assets<StandardMaterial>>()
+            .add_plugins(crate::wilds::WildsPlugin)
             .add_plugins((
                 game_world::WorldPlugin,
                 game_app::actors::SandboxPlayerPlugin,
@@ -874,6 +876,14 @@ fn multiplayer_walkers_share_authoritative_world_and_keep_independent_cameras() 
     tap(&mut guest, KeyCode::Escape);
     until(&mut host, &mut guest, |h, _| poses(h).len() == 1);
     assert!(guest.world().get_resource::<NetworkPlay>().is_none());
+    assert_eq!(
+        guest
+            .world_mut()
+            .query::<&Mesh3d>()
+            .iter(guest.world())
+            .count(),
+        0
+    );
     let world = guest.world_mut();
     assert_eq!(
         world

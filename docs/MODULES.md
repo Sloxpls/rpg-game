@@ -2,6 +2,10 @@
 
 See [runtime order](ARCHITECTURE.md#runtime-order) for scheduling and the [package map](../ENGINE_MIGRATION_PLAN.md#step-2-package-move) for ownership and remaining dependencies on sandbox behavior. Run Cargo commands from the workspace root.
 
+## Winter Valley terrain
+
+[Streaming](../sandbox/game_app/src/wilds.rs) keeps a 9 by 9 visual window around the camera target and collision within one chunk of each player. [Land](../sandbox/game_app/src/wilds/land.rs) owns the shared seed, heights and habitat distribution. [Geometry](../sandbox/game_app/src/wilds/chunk.rs) batches vegetation and ground by chunk, omitting foliage on the physics side. [Map](../sandbox/game_app/src/wilds/map.rs) samples the same field and caches it until the view moves. Coordinates still use engine floating point precision, so very distant travel can produce jitter.
+
 ## Current package owners
 
 | Package | Start here | Focused coverage |

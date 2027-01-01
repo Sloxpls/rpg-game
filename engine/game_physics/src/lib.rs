@@ -33,6 +33,15 @@ fn layers(body: &BodyKind) -> CollisionLayers {
     }
 }
 
+/// Static terrain in chunk-local coordinates. The caller owns its transform and lifetime.
+pub fn terrain_surface(vertices: Vec<Vec3>, triangles: Vec<[u32; 3]>) -> impl Bundle {
+    (
+        RigidBody::Static,
+        Collider::trimesh(vertices, triangles),
+        layers(&BodyKind::Static),
+    )
+}
+
 pub struct SimulationPlugin;
 
 /// Spawn descriptor for non-blocking static boxes that detect dynamic props.

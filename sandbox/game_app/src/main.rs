@@ -6,6 +6,7 @@ mod menu;
 mod multiplayer;
 #[cfg(feature = "profile-systems")]
 mod profiler;
+mod wilds;
 
 use bevy::prelude::*;
 use game_app::{
@@ -47,7 +48,7 @@ fn context(module: &str, content: &str, error: String) -> String {
 fn build_app(visible: bool) -> Result<App, String> {
     let settings = display::Settings::load("config/window.ron")
         .map_err(|e| context("game_app", "config/window.ron", e))?;
-    let mut app = build_area(visible, settings, "assets", "winter")?;
+    let mut app = build_area(visible, settings, "assets", "wilderness")?;
     app.add_plugins(menu::MenuPlugin);
     Ok(app)
 }
@@ -74,7 +75,11 @@ fn build_area(
 ) -> Result<App, String> {
     let quality = settings.graphics.quality()?;
     let shader_preview = settings.graphics.shader_preview;
-    let area = Area::load(id).map_err(|e| context("game_world", id, e))?;
+    let area = if id == "wilderness" {
+        Area::wilderness()
+    } else {
+        Area::load(id).map_err(|e| context("game_world", id, e))?
+    };
     let window = settings.window(visible);
     // All sandbox content is resolved from the workspace working directory.
     // Bevy otherwise bases its asset root on CARGO_MANIFEST_DIR or the executable.
@@ -154,6 +159,9 @@ fn build_area(
         Update,
         sled_clearance.in_set(game_physics::LimitPlayerMotion),
     );
+    if id == "wilderness" {
+        app.add_plugins(wilds::WildsPlugin);
+    }
     if shader_preview {
         app.add_plugins(game_rendering::ShaderPreviewPlugin(Phase::Sandbox));
     }

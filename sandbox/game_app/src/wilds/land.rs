@@ -1,0 +1,159 @@
+//! Pure world queries shared by terrain, vegetation, physics and the map.
+use bevy::prelude::*;
+
+pub const SIDE: i32 = 48;
+pub const STEP: i32 = 3;
+pub const ICE: f32 = -4.0;
+const SEED: u32 = 0x71a4_b992;
+
+pub fn random(cell: IVec2, channel: u32) -> f32 {
+    let mut h = SEED
+        ^ (cell.x as u32).wrapping_mul(0x9e3779b9)
+        ^ (cell.y as u32).wrapping_mul(0x85ebca77)
+        ^ channel.wrapping_mul(0xc2b2ae3d);
+    h = (h ^ (h >> 16)).wrapping_mul(0x7feb352d);
+    h = (h ^ (h >> 15)).wrapping_mul(0x846ca68b);
+    ((h ^ (h >> 16)) >> 8) as f32 / 16777216.
+}
+
+fn smooth(t: f32) -> f32 {
+    let v = t.clamp(0., 1.);
+    v * v * (3. - 2. * v)
+}
+fn noise(p: Vec2, channel: u32) -> f32 {
+    let base = p.floor();
+    let f = p - base;
+    let q = base.as_ivec2();
+    let row = |r| {
+        let v = random(q + r, channel);
+        v + (random(q + r + IVec2::X, channel) - v) * smooth(f.x)
+    };
+    let a = row(IVec2::ZERO);
+    a + (row(IVec2::Y) - a) * smooth(f.y)
+}
+
+pub fn height(p: Vec2) -> f32 {
+    let hills = 42. * (noise(p / 185., 1) - 0.40)
+        + 10. * (noise(p / 66., 2) - 0.5)
+        + 1.65 * (noise(p / 21., 3) - 0.5);
+    // A flat clearing for the entire lobby and a sheltered first lake to the east.
+    let lake = ((p - Vec2::new(72., -86.)) * Vec2::new(1.05, 0.76)).length();
+    let shore = lake + 9. * (noise(p / 26., 4) - 0.5);
+    let basin = (shore - 42.) * 0.24 + ICE;
+    let terrain = hills.min(basin);
+    (terrain * smooth((p.length() - 14.) / 115.)).max(ICE)
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Biome {
+    Fell,
+    Spruce,
+    Pine,
+    Birch,
+    Lake,
+}
+impl Biome {
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Fell => "Open fell",
+            Self::Spruce => "Spruce valley",
+            Self::Pine => "Pine ridge",
+            Self::Birch => "Birch hollow",
+            Self::Lake => "Frozen lake",
+        }
+    }
+}
+
+pub fn biome(p: Vec2, h: f32) -> Biome {
+    if h <= ICE {
+        return Biome::Lake;
+    }
+    // One irregular woodland patch per region. Lowlands can flood a patch.
+    let region = (p + Vec2::splat(160.)) / 320.;
+    let key = region.floor().as_ivec2();
+    let origin = key.as_vec2() * 320.;
+    let centre = if key == IVec2::ZERO {
+        Vec2::new(-65., -80.)
+    } else {
+        origin + Vec2::new(random(key, 12) - 0.5, random(key, 13) - 0.5) * 104.
+    };
+    let radius = 57. + random(key, 14) * 27. + (noise(p / 34., 5) - 0.5) * 30.;
+    if p.distance_squared(centre) > radius * radius {
+        return Biome::Fell;
+    }
+    if key == IVec2::ZERO {
+        return Biome::Spruce;
+    }
+    match random(key, 15) {
+        v if v < 0.44 => Biome::Spruce,
+        v if v < 0.78 => Biome::Pine,
+        _ => Biome::Birch,
+    }
+}
+
+#[derive(Clone, Copy)]
+pub struct Feature {
+    pub point: Vec2,
+    pub size: f32,
+    pub tree: Option<Biome>,
+    pub variant: f32,
+}
+
+pub fn feature(cell: IVec2) -> Option<Feature> {
+    let p =
+        (cell.as_vec2() + Vec2::splat(0.18) + Vec2::new(random(cell, 20), random(cell, 21)) * 0.64)
+            * 6.;
+    if p.length_squared() < 18. * 18. || (p.x.abs() < 3. && p.y.abs() < 82.) {
+        return None;
+    }
+    let y = height(p);
+    if y <= ICE + 0.45 {
+        return None;
+    }
+    let kind = biome(p, y);
+    let chance = random(cell, 22);
+    let variant = random(cell, 23);
+    let (tree, size) = if chance < 0.038 {
+        (None, 0.42 + random(cell, 24).powi(2) * 1.62)
+    } else if kind != Biome::Fell && chance < 0.61 {
+        (Some(kind), 0.72 + random(cell, 24) * 0.63)
+    } else {
+        return None;
+    };
+    Some(Feature {
+        point: p,
+        size,
+        tree,
+        variant,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn explore_all_habitats_and_keep_the_spawn_clear() {
+        assert_eq!(height(Vec2::ZERO), 0.);
+        assert_eq!(height(Vec2::new(72., -86.)), ICE);
+        let mut counts = [0; 5];
+        for x in -180..180 {
+            for z in -180..180 {
+                let cell = IVec2::new(x, z);
+                if let Some(item) = feature(cell) {
+                    assert!(height(item.point) > ICE && item.point.length() > 18.);
+                    counts[match item.tree {
+                        Some(Biome::Spruce) => 0,
+                        Some(Biome::Pine) => 1,
+                        Some(Biome::Birch) => 2,
+                        None => 3,
+                        _ => panic!(),
+                    }] += 1;
+                } else {
+                    counts[4] += 1;
+                }
+            }
+        }
+        assert!(counts[..4].iter().all(|n| *n > 0));
+        assert!(counts[4] > 100000);
+    }
+}

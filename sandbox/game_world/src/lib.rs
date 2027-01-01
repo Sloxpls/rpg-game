@@ -25,6 +25,14 @@ struct Object {
 }
 
 impl Area {
+    /// The streamed area has a spawn marker, but no finite floor or boundary walls.
+    pub fn wilderness() -> Self {
+        Self {
+            id: "wilderness".into(),
+            objects: vec![],
+        }
+    }
+
     pub fn load(id: &str) -> Result<Self, String> {
         if !valid_id(id) {
             return Err(format!("Invalid area ID: {id}"));
@@ -89,6 +97,16 @@ fn start(current: Res<State<Phase>>, mut phase: ResMut<NextState<Phase>>) {
 
 fn spawn_area(mut commands: Commands, area: Res<Area>) {
     info!("Loading area {}", area.id);
+    if area.id == "wilderness" {
+        commands.spawn((
+            DespawnOnExit(Phase::Sandbox),
+            Walkable,
+            SnowmobileStart,
+            Transform::IDENTITY,
+            BoxSize(Vec3::new(f32::INFINITY, 0., f32::INFINITY)),
+        ));
+        return;
+    }
     for obj in &area.objects {
         let mut entity = commands.spawn((
             DespawnOnExit(Phase::Sandbox),

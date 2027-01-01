@@ -870,6 +870,12 @@ fn winter_drive() {
                     keys.release(KeyCode::KeyD);
                     keys.release(KeyCode::KeyW);
                 }
+                480 | 523 => {
+                    keys.press(KeyCode::KeyM);
+                }
+                481 | 524 => {
+                    keys.release(KeyCode::KeyM);
+                }
                 474 | 514 => {
                     keys.press(KeyCode::KeyC);
                 }
@@ -907,8 +913,8 @@ fn winter_drive() {
                     .spawn(Screenshot::primary_window())
                     .observe(save_to_disk(format!("target/winter-{}.png", *frame)));
                 match *frame {
-                    170 => assert!(pose.translation.y > 2.7),
-                    280 => assert!((-46.9..-46.6).contains(&pose.translation.z)),
+                    170 => assert!(pose.translation.z < -18. && pose.translation.y.is_finite()),
+                    280 => assert!(pose.translation.z < -50.),
                     390 => assert!(!sled.reverse),
                     418 => assert!(sled.reverse),
                     455 => assert!(sled.ski_angle > 0.3),
