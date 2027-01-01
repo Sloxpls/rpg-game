@@ -46,10 +46,10 @@ Before each implementation batch, display:
 ## How we work
 
 1. Select the first unblocked open checkpoint in phase order. Group it with related checkpoints when they can be implemented and verified efficiently together. Keep every checkpoint ID stable and split oversized work where necessary.
-2. Work on one approved implementation batch at a time. A batch may contain one or more related checkpoints. If blocked, record the prerequisite ID and revisit it as soon as the prerequisite passes.
+2. Work on one approved implementation batch at a time. A batch may contain one or more related checkpoints. Before editing, check for local changes and successfully `git pull --rebase` from the shared upstream. Preserve pre-existing changes and stop on unresolved Git blockers. If a checkpoint is blocked, record the prerequisite ID and revisit it as soon as the prerequisite passes.
 3. Define and verify a pass condition for each checkpoint in the batch. Add regression coverage, run the [development checks](DEVELOPMENT.md) and smoke-test visible changes. Record any failure and keep the affected checkpoint open until verified.
-4. Mark each verified checkpoint `[x]`, update the phase index, current phase and next checkpoint together, and include the roadmap with the local commit.
-5. Report the batch results and local commit ID. Request approval for the next implementation batch. Do not push without approval.
+4. Mark each verified checkpoint `[x]`, update the phase index, current phase and next checkpoint together, and include the roadmap with the reviewed commit. Pull with `git pull --rebase` again before pushing; if upstream changes were incorporated, rerun affected verification. Push using `git push` without force. Normal pushes for approved batches require no additional approval.
+5. Report the batch results, pushed commit ID and any synchronization failures. Request approval for the next implementation batch; push approval does not authorize the next batch.
 6. Log newly discovered issues under the relevant phase with a new stable ID, reproduction steps and a verification goal. Add sub-checkpoints for related work or append a new phase for a distinct workstream. Preserve existing IDs.
 
 The numbered phases below are the source of truth. Earlier M1 and M2 commits covered parts of phases 1 and 2. A checked box covers only the behavior described. Optional experiments can be closed with a documented decision after evaluation.

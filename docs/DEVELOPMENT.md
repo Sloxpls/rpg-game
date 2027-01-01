@@ -1,5 +1,39 @@
 # Development
 
+## Shared Git workflow
+
+The shared branch is `master` at [Sloxpls/rpg-game](https://github.com/Sloxpls/rpg-game). Each developer should use their own authenticated GitHub account with write access to the repository. Git for Windows includes Git Credential Manager, which handles browser sign-in when required. For a new clone, run:
+
+```powershell
+git clone https://github.com/Sloxpls/rpg-game.git
+Set-Location rpg-game
+git config --local pull.rebase true
+```
+
+For an existing clone, the last command enables rebasing by default; confirm the upstream with `git branch -vv` and remote with `git remote -v`. Before each approved development task or checkpoint batch:
+
+```powershell
+git status --short --branch
+# Continue only with a clean working tree.
+git pull --rebase
+```
+
+Proceed only if the pull succeeds. After making and verifying the intended changes, review the diff, stage only those changes, then:
+
+```powershell
+git diff --cached --check
+git diff --cached
+git commit -m "Describe the verified change"
+git pull --rebase
+# If the rebase incorporated upstream changes, rerun affected checks before pushing.
+git push
+git status --short --branch
+```
+
+Stop on failed commands, unresolved conflicts or unexpected local edits; preserve both developers' work. Never use a force push to resolve a rejected push. Normal pushes for approved work are authorized, but starting the next roadmap batch still requires approval.
+
+An automated terminal needs network access to GitHub and permission to update Git metadata in `.git`. Test pull and push access before relying on it; a connected GitHub app alone does not grant those terminal permissions. If a managed sandbox denies `.git/config`, `.git/index.lock` or `.git/FETCH_HEAD`, the owner must enable the necessary Git operations in the permission profile or perform them from their normal local terminal. Do not bypass sandbox restrictions.
+
 On Windows install Visual Studio Build Tools with Desktop development with C++ and Windows SDK, then Rust via rustup using the MSVC host. On Ubuntu install build-essential, pkg-config, libasound2-dev, libudev-dev, libx11-dev, libxi-dev, libxkbcommon-dev, libwayland-dev and libvulkan1. Use a graphics driver with Vulkan or DX12 support for the window.
 
 From the project root run `cargo fetch --locked` and `cargo tree -d`. Keep Cargo.lock tracked. Run cargo fmt --all before verification.
