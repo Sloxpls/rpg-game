@@ -1,0 +1,109 @@
+use super::*;
+
+fn world() -> (Tuning, WorldState) {
+    let defs = Catalog::load("../../content/items.ron").unwrap();
+    let tuning = Tuning::default();
+    tuning.validate().unwrap();
+    let mut world = WorldState::fresh(&defs);
+    world.members.insert(1, Member::default());
+    world.sleds.insert(1, tuning.new_sled());
+    for (seq, id) in [(1, 9), (2, 11), (3, 13)] {
+        assert!(world.carry(&defs, 1, LOCKER, Action::Take(id).request(seq)));
+    }
+    (tuning, world)
+}
+
+#[test]
+fn a_tank_lasts_a_long_drive_and_spinning_wears_the_belt() {
+    let tuning = Tuning::default();
+    let minutes = |used: f32, of: u32| of as f32 / used / 60.;
+    let cruise = tuning.usage(1., 24., 0., 0., 1.);
+    assert!((10. ..16.).contains(&minutes(cruise[0], tuning.tank)));
+    assert!(minutes(cruise[1], WHOLE) > 45.);
+    let spin = tuning.usage(1., 4., 4., 0., 1.);
+    assert!(spin[0] < cruise[0] && spin[1] > cruise[1] * 2.);
+    assert!(tuning.usage(0., 0., 0., 0., 1.)[0] > 0.);
+    // Normal bumps are free. A tree at 10 m/s hurts and two or three of them cripple.
+    assert_eq!(tuning.usage(1., 20., 0., 2., 1.)[2], 0.);
+    let tree = tuning.usage(1., 20., 0., 10., 1.)[2] / WHOLE as f32;
+    assert!((0.3..0.5).contains(&tree));
+}
+
+#[test]
+fn only_an_empty_tank_or_a_broken_belt_stops_the_machine() {
+    let tuning = Tuning::default();
+    let whole = tuning.new_sled();
+    let weak = |sled: Sled| tuning.weakness(sled.parts());
+    assert_eq!(weak(whole), 0.);
+    assert_eq!(
+        weak(Sled {
+            body: 6000,
+            ..whole
+        }),
+        0.
+    );
+    let broken = weak(Sled { body: 0, ..whole });
+    assert!(broken > 0.3 && broken < 0.7);
+    assert_eq!(weak(Sled { fuel: 0, ..whole }), 1.);
+    assert_eq!(weak(Sled { belt: 0, ..whole }), 1.);
+}
+
+#[test]
+fn carried_items_and_the_camp_put_a_machine_right() {
+    let (tuning, mut world) = world();
+    let away = Vec3::new(300., 0., 0.);
+    let mut seq = 3;
+    let mut act = |world: &mut WorldState, action: Action, at, machine| {
+        seq += 1;
+        world.repair(&tuning, 1, at, action.request(seq), machine)
+    };
+    // Nothing to do yet, and the items stay.
+    for id in [9, 11, 13] {
+        assert!(!act(&mut world, Action::Use(id), away, Some(1)));
+    }
+    assert_eq!(world.members[&1].pack.0.len(), 3);
+    world.sleds.insert(
+        1,
+        Sled {
+            fuel: 9000,
+            belt: 0,
+            body: 1000,
+        },
+    );
+    assert!(!act(&mut world, Action::Use(9), away, None));
+    // Three litres fit, so two stay in the can.
+    assert!(act(&mut world, Action::Use(9), away, Some(1)));
+    assert_eq!(world.sleds[&1].fuel, tuning.tank);
+    assert_eq!(world.members[&1].pack.0[&9].condition, 40);
+    assert!(act(&mut world, Action::Use(11), away, Some(1)));
+    assert!(act(&mut world, Action::Use(13), away, Some(1)));
+    assert_eq!((world.sleds[&1].belt, world.sleds[&1].body), (WHOLE, 6000));
+    assert_eq!(world.members[&1].pack.0.len(), 1);
+    // Someone else's item or an old request does nothing.
+    assert!(!act(&mut world, Action::Use(10), away, Some(1)));
+    let old = Action::Service.request(1);
+    assert!(!world.repair(&tuning, 1, SERVICE_POINT, old, Some(1)));
+
+    let act = |world: &mut WorldState, at, seq| {
+        world.repair(&tuning, 1, at, Action::Service.request(seq), Some(1))
+    };
+    assert!(!act(&mut world, away, 50));
+    assert!(act(&mut world, SERVICE_POINT, 51));
+    assert_eq!(world.sleds[&1], tuning.new_sled());
+    assert_eq!(world.members[&1].pack.0[&9].condition, 100);
+    assert!(!act(&mut world, SERVICE_POINT, 52));
+}
+
+#[test]
+fn bad_settings_name_the_field() {
+    let good = include_str!("../../../../../config/upkeep.ron");
+    for (from, to, field) in [
+        ("tank: 12000", "tank: 0", "tank"),
+        ("limp: 0.45", "limp: 2.", "limp"),
+        ("idle: 120.", "idle: 5000.", "full"),
+    ] {
+        assert!(good.contains(from));
+        let tuning: Tuning = ron::from_str(&good.replace(from, to)).unwrap();
+        assert!(tuning.validate().unwrap_err().contains(field));
+    }
+}

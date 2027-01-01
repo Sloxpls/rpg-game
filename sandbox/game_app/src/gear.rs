@@ -6,6 +6,7 @@ pub(crate) mod action;
 mod camp;
 pub(crate) mod fishing;
 mod grid;
+mod hint;
 mod icons;
 mod input;
 pub(crate) mod inventory;
@@ -15,9 +16,7 @@ mod save;
 mod session;
 mod shop;
 mod slots;
-mod tackle;
 pub(crate) mod upkeep;
-mod view;
 pub(crate) mod world;
 
 pub(crate) use save::{SaveFolder, WorldFile};
@@ -52,9 +51,10 @@ impl Plugin for GearPlugin {
                 OnEnter(Phase::Sandbox),
                 (
                     session::begin,
-                    view::spawn,
-                    upkeep::spawn,
-                    tackle::spawn,
+                    camp::view::spawn,
+                    hint::spawn,
+                    upkeep::view::spawn,
+                    fishing::view::spawn,
                     grid::load,
                 ),
             )
@@ -69,12 +69,13 @@ impl Plugin for GearPlugin {
                 PostUpdate,
                 (
                     session::sync,
-                    view::draw,
-                    upkeep::draw,
-                    view::holes,
-                    tackle::animate,
+                    camp::view::draw,
+                    hint::draw,
+                    upkeep::view::draw,
+                    fishing::view::holes,
+                    fishing::view::rods,
                     grid::draw,
-                    view::preview,
+                    fishing::view::preview,
                 )
                     .chain()
                     .run_if(in_state(Phase::Sandbox)),

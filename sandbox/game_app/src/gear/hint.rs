@@ -1,0 +1,111 @@
+//! The hint in the lower left corner: the held item, what E does here and the latest message.
+use super::{
+    LocalWalker, Panel, fishing, items::Catalog, places::*, session::Ledger, upkeep,
+    world::WorldState,
+};
+use bevy::{prelude::*, text::FontSize};
+use game_network::HOST_ID;
+use game_player::Snowmobiles;
+use game_world::Phase;
+use std::fmt::Write;
+
+#[derive(Component)]
+pub(super) struct Hint;
+
+pub(super) fn spawn(mut commands: Commands) {
+    commands.spawn((
+        DespawnOnExit(Phase::Sandbox),
+        Hint,
+        Text::new("I   Backpack"),
+        TextFont {
+            font_size: FontSize::Px(16.),
+            ..default()
+        },
+        TextColor(Color::srgb(0.87, 0.96, 1.)),
+        BackgroundColor(Color::srgba(0.02, 0.07, 0.10, 0.91)),
+        Node {
+            position_type: PositionType::Absolute,
+            left: px(22),
+            bottom: px(102),
+            padding: UiRect::all(px(14)),
+            ..default()
+        },
+    ));
+}
+pub(super) fn draw(
+    world: Res<WorldState>,
+    defs: Res<Catalog>,
+    (panel, ledger): (Res<Panel>, Res<Ledger>),
+    players: LocalWalker,
+    machines: Snowmobiles,
+    mut hud: Query<(&mut Text, &mut BackgroundColor), With<Hint>>,
+) {
+    let Ok((player, pose, id)) = players.single() else {
+        return;
+    };
+    let Ok((mut text, mut background)) = hud.single_mut() else {
+        return;
+    };
+    let Some(me) = world.members.get(&id.map_or(HOST_ID, |p| p.0)) else {
+        return;
+    };
+    let at = nearby(pose, machines.carries(player));
+    let mut line = String::from("I   Backpack");
+    if let Some((_, u)) = me.pack.first(panel.ui.selected) {
+        let _ = write!(line, "   /   {}", defs.0[&u.kind].name);
+        if matches!(u.kind, fishing::AUGER | fishing::ROD | fishing::JIG)
+            && !machines.carries(player)
+        {
+            line.push_str("   LMB  Use");
+        }
+        if let Some(verb) = upkeep::verb(u.kind).filter(|_| !machines.carries(player)) {
+            let _ = write!(line, " {}%   LMB  {verb}", u.condition);
+        }
+    }
+    let key = if machines.can_mount(player, pose.translation) {
+        "F"
+    } else {
+        "E"
+    };
+    match at {
+        Some(Target::Wood) if world.logs > 0 => {
+            let _ = write!(line, "\n{key}   Collect firewood  ({})", world.logs);
+        }
+        Some(Target::Service) => {
+            let _ = write!(line, "\n{key}   Refuel and repair");
+        }
+        Some(Target::Shop) if !panel.open => {
+            let _ = write!(line, "\n{key}   Open shop  ({} kr)", me.money);
+        }
+        Some(Target::Chest) if !panel.open => {
+            let _ = write!(line, "\n{key}   Open supply cache");
+        }
+        _ => {}
+    }
+    if !panel.open && machines.stuck(player) {
+        line.push_str("\nStuck. Back out, or get off and on to tramp down the snow");
+    }
+    if !panel.open
+        && !machines.carries(player)
+        && let Some(hint) = fishing::hint(&world, &defs, me, pose.translation)
+    {
+        let _ = write!(line, "\n{hint}");
+    }
+    if !panel.open && !panel.notice.is_empty() && panel.notice != "Item moved" {
+        let _ = write!(line, "\n{}", panel.notice);
+    }
+    if ledger.save_error {
+        line.push_str("\nSave unavailable. Original file preserved.");
+    }
+    background.set_if_neq(BackgroundColor(if panel.open {
+        Color::NONE
+    } else if matches!(me.line, fishing::Line::Bite(..)) {
+        Color::srgb(0.65, 0.16, 0.015)
+    } else {
+        Color::srgba(0.02, 0.07, 0.10, 0.91)
+    }));
+    if panel.open {
+        line.clear()
+    }
+    text.set_if_neq(Text::new(line));
+}

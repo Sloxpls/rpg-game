@@ -15,13 +15,14 @@ Find the task below and open those files first. Then follow imports as needed. D
 
 | Task | Start here | Filter or package |
 | --- | --- | --- |
-| Fishing and lakes | `app/gear/fishing.rs`, `app/gear/tackle.rs`, `app/wilds/lakes.rs` | `fishing`, `lakes` |
-| Items, weights and prices | `content/items.ron`, `app/gear/model.rs` | `gear::` |
+| Fishing and lakes | `app/gear/fishing.rs`, `app/wilds/lakes.rs`, looks in `app/gear/fishing/view.rs` | `fishing`, `lakes` |
+| Items, weights and prices | `content/items.ron`, `app/gear/items.rs` | `gear::` |
 | Backpack window | `app/gear/inventory.rs`, `app/gear/grid.rs`, `app/gear/slots.rs`, `app/gear/icons.rs` | `gear::` |
 | Shop and village | `app/gear/shop.rs`, `app/wilds/village.rs`, decision 020 | `shop`, `village` |
-| Fuel, belt and damage | `app/gear/sled.rs`, `config/upkeep.ron`, decision 019 | `gear::sled` |
-| Camp, tools in hand, gear sync | `app/gear.rs`, `app/gear/view.rs` | `gear::` |
-| World save | `app/gear/state.rs`, `app/wilds/save.rs`, `engine/game_storage/src/lib.rs`, decision 016 | `gear::state`, `wilds::save`, `-p game_storage` |
+| Fuel, belt and damage | `app/gear/upkeep.rs`, `app/gear/upkeep/meters.rs`, `config/upkeep.ron`, decision 019 | `gear::upkeep` |
+| Woodpile and supply cache | `app/gear/camp.rs`, `app/gear/places.rs` | `gear::camp` |
+| Gear keys, hint and sync | `app/gear/input.rs`, `app/gear/hint.rs`, `app/gear/session.rs`, `app/gear/action.rs` | `gear::` |
+| World save | `app/gear/save.rs`, `app/gear/world.rs`, `app/wilds/save.rs`, `engine/game_storage/src/lib.rs`, decision 016 | `gear::save`, `wilds::save`, `-p game_storage` |
 | Terrain, trees and streaming | `app/wilds.rs`, `app/wilds/land.rs`, `app/wilds/chunk.rs`, `app/wilds/surface.rs` | `wilds::` |
 | Snow tracks | `app/wilds/trail.rs`, `app/wilds/share.rs`, decision 018 | `wilds::trail` |
 | Sky, time of day and map | `app/wilds/sky.rs`, `app/wilds/map.rs`, decision 021 | `wilds::sky`, `wilds::map` |
