@@ -4,7 +4,7 @@ The desktop must remain playable offline. A friend should be able to join an inv
 
 The local host simulates walking. Guests submit input. Closing the host ends the session. This avoids operating a dedicated game server and makes the host responsible for availability and upload capacity. Future world saves belong to the host. Persistence has not been implemented.
 
-The [desktop menu](../../sandbox/game_app/src/menu.rs) owns session entry and the clipboard. [game_network](../../sandbox/game_network/src/lib.rs) runs independently of Bevy. The [ECS adapter](../../sandbox/game_app/src/multiplayer.rs) maps participants to actors. Keep invitation tokens private and out of logs and captures.
+The [desktop menu](../../sandbox/game_app/src/menu.rs) owns session entry and the clipboard. [game_network](../../shared/game_network/src/lib.rs) runs independently of Bevy. The [ECS adapter](../../sandbox/game_app/src/multiplayer.rs) maps participants to actors. Keep invitation tokens private and out of logs and captures.
 
 ## Transport and admission
 

@@ -18,6 +18,24 @@ use tokio::{
 };
 
 const ALPN: &[u8] = b"rpg-game/session/2";
+
+/// Isolates game lobbies while preserving the original Winter Valley protocol.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum SessionKind {
+    WinterValley,
+    Courtyard,
+    Snowmobile,
+}
+
+impl SessionKind {
+    fn protocol(self) -> &'static [u8] {
+        match self {
+            Self::WinterValley => ALPN,
+            Self::Courtyard => b"rpg-courtyard/session/1",
+            Self::Snowmobile => b"snowmobile-course/session/1",
+        }
+    }
+}
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
 const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(5);
 const RELAY_TIMEOUT: Duration = Duration::from_secs(8);
@@ -106,14 +124,30 @@ pub struct NetworkSession {
 
 impl NetworkSession {
     pub fn host(connectivity: Connectivity) -> Result<Self, NetworkError> {
-        Self::start(Request::Host, connectivity)
+        Self::host_for(SessionKind::WinterValley, connectivity)
     }
 
     pub fn join(code: &str, connectivity: Connectivity) -> Result<Self, NetworkError> {
-        Self::start(Request::Join(Invitation::parse(code)?), connectivity)
+        Self::join_for(SessionKind::WinterValley, code, connectivity)
     }
 
-    fn start(request: Request, connectivity: Connectivity) -> Result<Self, NetworkError> {
+    pub fn host_for(kind: SessionKind, connectivity: Connectivity) -> Result<Self, NetworkError> {
+        Self::start(Request::Host, connectivity, kind)
+    }
+
+    pub fn join_for(
+        kind: SessionKind,
+        code: &str,
+        connectivity: Connectivity,
+    ) -> Result<Self, NetworkError> {
+        Self::start(Request::Join(Invitation::parse(code)?), connectivity, kind)
+    }
+
+    fn start(
+        request: Request,
+        connectivity: Connectivity,
+        kind: SessionKind,
+    ) -> Result<Self, NetworkError> {
         let (updates, receiver) = watch::channel(Snapshot {
             state: NetworkState::Starting,
             invite: None,
@@ -135,6 +169,7 @@ impl NetworkSession {
                     runtime.block_on(run(
                         request,
                         connectivity,
+                        kind,
                         &updates,
                         cancellation,
                         &worker_game,
@@ -256,6 +291,7 @@ fn set_state(updates: &watch::Sender<Snapshot>, state: NetworkState) {
 async fn run(
     request: Request,
     connectivity: Connectivity,
+    kind: SessionKind,
     updates: &watch::Sender<Snapshot>,
     mut cancellation: oneshot::Receiver<()>,
     game: &Arc<Mutex<GameState>>,
@@ -266,7 +302,7 @@ async fn run(
             Connectivity::DirectOnly => RelayMode::Disabled,
         })
         .alpns(if matches!(request, Request::Host) {
-            vec![ALPN.to_vec()]
+            vec![kind.protocol().to_vec()]
         } else {
             vec![]
         })
@@ -294,7 +330,7 @@ async fn run(
         result = async {
             match request {
                 Request::Host => host(&endpoint, connectivity, updates, game).await,
-                Request::Join(invite) => join(&endpoint, invite, updates, game).await,
+                Request::Join(invite) => join(&endpoint, invite, kind.protocol(), updates, game).await,
             }
         } => result,
     };
@@ -430,6 +466,7 @@ impl Drop for Reservation<'_> {
 async fn join(
     endpoint: &Endpoint,
     invite: Invitation,
+    protocol: &'static [u8],
     updates: &watch::Sender<Snapshot>,
     game: &Arc<Mutex<GameState>>,
 ) -> Result<NetworkState, NetworkError> {
@@ -438,7 +475,7 @@ async fn join(
     if address.ip_addrs().next().is_none() && address.relay_urls().next().is_none() {
         return Err(NetworkError::NoAddress);
     }
-    let connection = timeout(CONNECT_TIMEOUT, endpoint.connect(address, ALPN))
+    let connection = timeout(CONNECT_TIMEOUT, endpoint.connect(address, protocol))
         .await
         .map_err(|_| NetworkError::Timeout)?
         .map_err(|_| NetworkError::Connect)?;

@@ -3450,6 +3450,7 @@ dependencies = [
  "game_physics",
  "game_player",
  "game_rendering",
+ "game_sessions",
  "game_world",
  "serde",
 ]
@@ -3529,6 +3530,16 @@ dependencies = [
  "game_core",
  "game_physics",
  "game_rendering",
+ "game_sessions",
+]
+
+[[package]]
+name = "game_sessions"
+version = "0.1.0"
+dependencies = [
+ "bevy",
+ "game_core",
+ "game_network",
 ]
 
 [[package]]
@@ -3540,6 +3551,7 @@ dependencies = [
  "game_core",
  "game_physics",
  "game_rendering",
+ "game_sessions",
 ]
 
 [[package]]

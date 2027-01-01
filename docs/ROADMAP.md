@@ -2,7 +2,7 @@
 
 **M1.01 · Package move verified.** Five packages now live in `engine/` and four in `sandbox/`. The [package map](../ENGINE_MIGRATION_PLAN.md#step-2-package-move) describes what each package still owns. Winter Valley remains the playable sandbox.
 
-**M1.03 · Independent game composition verified.** The RPG courtyard and snowmobile course each run as a separate desktop app using the shared engine. Winter Valley remains the playable sandbox. **M2.01 · Repeatable physics baseline** is proposed next and requires owner approval. MP.04 remains open for public relay and two-network testing.
+**M1.04 · Developer portal and local private sessions verified.** The temporary portal launches all three games. The RPG and snowmobile prototypes share a lobby and host-authoritative session adapter. Winter Valley retains its existing session flow. **M2.01 · Repeatable physics baseline** is proposed next and requires owner approval. MP.04 remains open for public relay and two-network testing.
 
 [Architecture](ARCHITECTURE.md) · [Module map](MODULES.md) · [Development checks](DEVELOPMENT.md#full-verification) · [Decision 013](decisions/013-engine-boundaries.md) · [Existing checkpoints](#existing-checkpoints)
 
@@ -19,7 +19,7 @@
 | Milestone | Outcome | Status and related work |
 | --- | --- | --- |
 | M0 | [Audit](../ENGINE_MIGRATION_PLAN.md#step-1-audit) and [boundary proposal](decisions/013-engine-boundaries.md) | Review complete. |
-| M1 | [Workspace and consumer boundaries](#m1-workspace-and-consumer-boundaries) | M1.01–M1.03 verified. The RPG and snowmobile prototypes compose engine packages independently. |
+| M1 | [Workspace and consumer boundaries](#m1-workspace-and-consumer-boundaries) | M1.01–M1.04 verified. Each prototype runs independently and uses the common private-session code. |
 | M2 | [Physics validation](#m2-through-m5-simulation) | Extend phase 3 with measurements and missing cases. |
 | M3 | Reusable mechanics | Compare with current winter driving. Requires M2 evidence. |
 | M4 | Object definitions and characters | Build from 4, 6, 7 and 11. |
@@ -34,6 +34,7 @@
 - [x] **M1.01** Move the existing packages according to the [move map](../ENGINE_MIGRATION_PLAN.md#step-2-package-move). Preserve source bytes, package names, 14 local edges, features, lockfile, fixtures and launch commands. Compare metadata and all [acceptance checks](../ENGINE_MIGRATION_PLAN.md#acceptance) before and after the move. No new game entry points in this batch.
 - [x] **M1.02** Isolate sandbox policy in separately reviewed pieces. Start with riding. Prove walking without sled state and unchanged winter steering, braking, obstacle clearance, parking, remounting and re-entry. Keep menu state, game-specific bindings, roster policy and concrete visuals with the consumer. Verify per-mode ownership in [Architecture](ARCHITECTURE.md).
 - [x] **M1.03** Prove independent composition. Launch minimal RPG and snowmobile consumers separately with their own startup and content selection. Neither may depend on the other or the sandbox. Retain the sandbox, test an invalid dependency edge and demonstrate simulation without desktop plugins. Update the checker and CI alongside new composition roots.
+- [x] **M1.04** Add a temporary developer portal that selects a game and mode. Launch separate host and guest windows from the portal. Reuse private sessions for both prototypes, preserve the Winter Valley session flow, reject cross-game invites and verify host authority, guest movement and disconnects.
 
 **M1.01 verification on Windows against `f96d0b8`.** All 44 Rust files, the lockfile, configuration, content and assets matched by hash. After normalizing paths, Cargo reported the same nine packages, 14 targets, 14 local dependencies and features. Workspace, architecture, headless and feature checks passed before and after the move. Both runs passed 73 regular tests and all ten desktop probes run separately, including local host and guest windows. Both launchers worked.
 
@@ -46,6 +47,8 @@ All nine winter positions and parked states, 30 camera measurements and six fram
 **M1.02 phase, session and action batch.** The world owns the sandbox phase. The app owns session identity, actor scope, camera selection and debug input. The sandbox player owns ride actions. The engine consumes shared movement and camera actions plus an external-motion marker. Headless walking and riding tests and both local co-op window probes passed. All nine winter samples and screenshots, six camera reference images and 30 camera measurements matched the baseline.
 
 **M1.03 verification.** The RPG courtyard and snowmobile course each built separately and opened a 1280 × 720 window from outside the repository root. Both responded to keyboard input and exited cleanly. Their independent headless tests passed, and the dependency checker rejected four sample edges covering game-to-sandbox, cross-game and reverse dependencies. Winter Valley's nine recorded positions, parked states and screenshots matched M1.02. Both local multiplayer window probes passed.
+
+**M1.04 verification.** On Windows, the portal opened RPG singleplayer and separate snowmobile host and join windows. It opened Winter Valley directly in singleplayer, and Escape returned to the normal menu. Direct local host-and-guest tests for both prototypes verified authority, guest movement and disconnect cleanup. A wrong-game invite was rejected. Winter Valley's host and guest desktop probes passed, and the nine winter drive samples matched M1.03. Public relays are tracked separately.
 
 ## M2 through M5 simulation
 

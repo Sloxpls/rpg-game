@@ -13,7 +13,7 @@ The audit at `28cfc59` found nine packages in one workspace, one desktop binary 
 | [Workspace](Cargo.toml) and [app manifest](sandbox/game_app/Cargo.toml) | Only the app joins features. Six libraries depend on `game_core`. Neither core nor the Bevy-free network library depends on another local package. Preserve the 14 local dependency edges. |
 | [Player steering](sandbox/game_player/src/lib.rs) and [collision controller](engine/game_physics/src/controller.rs) | Walking and riding use the same kinematic capsule in frame-time `Update`. The shipped fixed clock is 60 Hz for Avian simulation. Riding adds clearance checks. A parked sled has a pose and model, with no separate body. Changing the clock or introducing suspension changes behavior. |
 | [Winter course](content/areas/winter.ron) and [world loader](sandbox/game_world/src/lib.rs) | Hills are pitched boxes. The one walkable slab sets spawn and bounds. Snow and slate select visible materials. They do not define tire, ski or track grip. |
-| [Menu](sandbox/game_app/src/menu.rs), [multiplayer adapter](sandbox/game_app/src/multiplayer.rs) and [wire data](sandbox/game_network/src/gameplay.rs) | The Iroh prototype already supports local host-authoritative walking with up to seven guests and 20 Hz snapshots. Keep the existing protocol. Internet relay and two-network acceptance remain open under MP.04. Network play omits the sled. |
+| [Menu](sandbox/game_app/src/menu.rs), [multiplayer adapter](sandbox/game_app/src/multiplayer.rs) and [wire data](shared/game_network/src/gameplay.rs) | The Iroh prototype already supports local host-authoritative walking with up to seven guests and 20 Hz snapshots. Keep the existing protocol. Internet relay and two-network acceptance remain open under MP.04. Network play omits the sled. |
 | [Architecture check](tools/check-architecture.ps1) and [CI](.github/workflows/checks.yml) | Local path dependencies outside `game_app` can only target `game_core`. Only `game_physics` can depend directly on Avian. CI separately tests the seven packages left after excluding the app and renderer. A desktop build with debug tools disabled still links graphics. |
 
 **Audit baseline on Windows at `28cfc59`.** Formatting, locked workspace check, Clippy with warnings denied, Cargo tests, architecture boundaries, independent headless tests and the app check without default features passed. The `profile-systems` build and isolated renderer tests with `gpu-timing` also passed. Nextest passed 73 tests. Ten desktop probes and one public-relay diagnostic were ignored. M1.01 added separate pre-move and post-move desktop runs.
@@ -31,12 +31,12 @@ The audit at `28cfc59` found nine packages in one workspace, one desktop binary 
 | `game_rendering` | [`engine/game_rendering`](engine/game_rendering/) | Retain material loading, quality and GPU utilities. The app owns the avatar and sled model. Grass selection and scene defaults remain candidates for later work. |
 | `game_world` | [`sandbox/game_world`](sandbox/game_world/) | The box schema, area path, walkable start and mounted flag describe this sandbox. Extract shared loading only when another world needs it. |
 | `game_player` | [`sandbox/game_player`](sandbox/game_player/) | Walking, riding, bounds and guest spawning share code. Separate walking from vehicle and session decisions with parity tests. |
-| `game_network` | [`sandbox/game_network`](sandbox/game_network/) | Transport is independent of Bevy but coupled to the invitation format, roster and walker packets. Evaluate transport reuse separately from replication. |
+| `game_network` | [`shared/game_network`](shared/game_network/) | The Bevy-free transport serves all three applications. Each game uses an isolated private-session protocol. |
 | `game_app` | [`sandbox/game_app`](sandbox/game_app/) | Keep the runnable menu, plugin registration, input capture, camera clearance bridge, network adapter, diagnostics and probes together. |
 
 ### Mechanical changes
 
-The [root manifest](Cargo.toml) discovers `engine/*`, `sandbox/*` and `games/*` and defines the shared path to `engine/game_core`. The [app manifest](sandbox/game_app/Cargo.toml) reaches camera, input, physics and rendering through `../../engine/<package>`. The three sandbox siblings retain their `../<package>` paths. Every consumer of core still inherits it from the workspace.
+The [root manifest](Cargo.toml) discovers `engine/*`, `sandbox/*`, `games/*` and `shared/*` and defines the shared path to `engine/game_core`. The [app manifest](sandbox/game_app/Cargo.toml) reaches camera, input, physics and rendering through `../../engine/<package>`. The sandbox player and world retain their sibling paths. The transport and session adapter live in `shared/`. Every consumer of core still inherits it from the workspace.
 
 Run from the root. All packages are still two levels deep, so tests using `../../` and desktop probes using `CARGO_MANIFEST_DIR/../..` reach the same fixtures. Keeping package names preserves the [Windows launcher](Start-RPG.bat), [debug launcher](tools/run-game.ps1), [framing script](tools/check-framing.ps1), CI package selection and the [profiler](sandbox/game_app/src/profiler.rs) filter for `game_` system names.
 
@@ -50,7 +50,7 @@ Compare the winter drive, dismount, remount, debug overlays, camera framing and 
 
 M1.02 finished the sandbox contract separation. M1.03 added the [RPG courtyard](games/rpg/) and [snowmobile course](games/snowmobile/) as independent engine consumers. Each can test its own simulation without the desktop feature. Winter Valley remains the third consumer.
 
-The [dependency checker](tools/check-architecture.ps1) recognizes game packages under `games/`. It rejects cross-game, reverse and sandbox dependencies from those packages. CI tests both games with desktop features disabled and also builds and tests the full workspace. Full game design remains subject to approval.
+The [dependency checker](tools/check-architecture.ps1) recognizes game packages under `games/`. It rejects cross-game, reverse and sandbox dependencies from those packages. They can share private sessions through `game_sessions` without importing one another. CI tests both games with desktop features disabled and also builds and tests the full workspace. Full game design remains subject to approval.
 
 ## Design constraints for later experiments
 

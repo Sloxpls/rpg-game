@@ -1,7 +1,8 @@
 use bevy::prelude::*;
 use game_camera::{CameraTarget, CheckSightLine, OrbitPlugin, SightLine};
-use game_core::{Player, ReadActions, SpawnPlayer};
+use game_core::{ReadActions, SpawnPlayer};
 use game_rpg::CourtyardPlugin;
+use game_sessions::{Controls, LobbyMenuPlugin, LocalActor, SessionPhase, StartMode};
 
 fn main() -> AppExit {
     match run() {
@@ -17,6 +18,7 @@ fn run() -> Result<AppExit, String> {
     let assets = concat!(env!("CARGO_MANIFEST_DIR"), "/assets");
     let orbit = OrbitPlugin::load(concat!(env!("CARGO_MANIFEST_DIR"), "/config/camera.ron"))?;
     let mut app = App::new();
+    app.insert_resource(StartMode::parse(std::env::args_os().skip(1))?);
     app.add_plugins(
         DefaultPlugins
             .set(AssetPlugin {
@@ -34,6 +36,7 @@ fn run() -> Result<AppExit, String> {
     )
     .add_plugins((
         CourtyardPlugin,
+        LobbyMenuPlugin("RPG Courtyard"),
         orbit,
         game_rendering::PresentationPlugin::with_asset_root(assets),
     ))
@@ -42,13 +45,14 @@ fn run() -> Result<AppExit, String> {
         PreUpdate,
         read_keys
             .in_set(ReadActions)
-            .after(bevy::input::InputSystems),
+            .after(bevy::input::InputSystems)
+            .run_if(in_state(SessionPhase::Playing)),
     )
     .add_systems(PostUpdate, clear_camera.in_set(CheckSightLine));
     Ok(app.run())
 }
 
-fn select_target(mut commands: Commands, actors: Query<Entity, Added<Player>>) {
+fn select_target(mut commands: Commands, actors: Query<Entity, Added<LocalActor>>) {
     for entity in &actors {
         commands.entity(entity).insert(CameraTarget);
     }
@@ -62,10 +66,10 @@ fn clear_camera(scene: game_physics::SceneQuery, mut line: ResMut<SightLine>) {
     });
 }
 
-fn read_keys(keys: Res<ButtonInput<KeyCode>>, mut actions: ResMut<game_core::Actions>) {
+fn read_keys(keys: Res<ButtonInput<KeyCode>>, mut actions: ResMut<Controls>) {
     let axis =
         |positive, negative| f32::from(keys.pressed(positive)) - f32::from(keys.pressed(negative));
-    *actions = game_core::Actions {
+    *actions = Controls {
         drive: axis(KeyCode::KeyW, KeyCode::KeyS),
         turn: axis(KeyCode::KeyD, KeyCode::KeyA),
         sprint: keys.pressed(KeyCode::ShiftLeft) || keys.pressed(KeyCode::ShiftRight),

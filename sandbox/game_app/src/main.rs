@@ -21,8 +21,18 @@ use game_rendering::{GrassPlugin, PresentationPlugin};
 use game_world::{Area, Phase, WorldPlugin};
 
 fn main() -> AppExit {
+    let start = match game_sessions::StartMode::parse(std::env::args_os().skip(1)) {
+        Ok(start) => start,
+        Err(error) => {
+            eprintln!("{error}");
+            return AppExit::error();
+        }
+    };
     match build_app(true) {
-        Ok(mut app) => app.run(),
+        Ok(mut app) => {
+            app.insert_resource(start);
+            app.run()
+        }
         Err(error) => {
             eprintln!("level=ERROR {error}");
             AppExit::error()

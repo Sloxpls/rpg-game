@@ -71,13 +71,19 @@ From the project root in PowerShell, run the dependency check and the independen
 cargo check --locked -p game_app --no-default-features
 ```
 
-The [architecture script](../tools/check-architecture.ps1) checks local package edges, Avian ownership and headless dependency trees. It also checks that the rule rejects forbidden sample edges. With `-TestHeadless` it runs the seven engine and sandbox packages that omit the desktop and renderer, then each game independently with desktop features disabled. CI uses the same selection. The final command verifies the sandbox desktop build without debug tools. It still enables rendering.
+The [architecture script](../tools/check-architecture.ps1) checks local package edges, Avian ownership and headless dependency trees. It also checks that the rule rejects forbidden sample edges. With `-TestHeadless` it runs the workspace packages that omit the desktop and renderer, then each game independently with desktop features disabled. CI uses the same selection. The final command verifies the sandbox desktop build without debug tools. It still enables rendering.
 
 For a focused edit, select one crate with `cargo test -p game_player` or `cargo test -p game_camera`. The app integration test uses synthetic mouse and keyboard state and exercises plugin ordering, camera-relative motion and player cleanup. It links the application dependencies but needs no display.
 
+## Developer portal
+
+On Windows, open [Start-Dev-Portal.bat](../Start-Dev-Portal.bat) with PowerShell 7 and Cargo installed. Choose a game and mode. For a local multiplayer test, launch Host and Join for the same game, copy the host invitation, paste it in the guest window, then start from the host. The portal stays open while each game runs. The **Open logs** button opens the per-launch build and error logs under `target/dev-portal/`.
+
+Run `cargo test --locked --test local_session -p game_rpg -p game_snowmobile --no-default-features` for the two real local multiplayer paths. Run `cargo test --locked -p game_network --test session_kind` for wrong-game rejection. These tests use direct connections and leave the clipboard alone.
+
 ## Standalone apps
 
-Launch each application separately and close its window before launching the next. In the RPG, walk through the courtyard gateway, jump and approach the end wall. On the snowmobile course, accelerate, steer and brake. Close either window to exit.
+Launch each application separately and choose **Singleplayer**. In the RPG, walk through the courtyard gateway, jump and approach the end wall. On the snowmobile course, accelerate, steer and brake. Close either window to exit.
 
 ```powershell
 cargo run --locked -p game_rpg

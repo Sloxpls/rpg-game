@@ -2,25 +2,22 @@
 use bevy::prelude::*;
 use game_core::{BodyKind, BoxSize, MotionRequest, Player, SteerPlayer, SurfaceMaterial};
 use game_physics::{ControllerPlugin, SimulationPlugin};
+use game_sessions::{Controls, RemoteControls, SessionKind, SessionPlugin};
 
 pub struct CoursePlugin;
-
-#[derive(Resource, Default)]
-pub struct DriveInput {
-    pub throttle: f32,
-    pub steer: f32,
-    pub brake: bool,
-}
 
 #[derive(Component, Default)]
 struct DriveSpeed(f32);
 
 impl Plugin for CoursePlugin {
     fn build(&self, app: &mut App) {
-        app.init_resource::<DriveInput>()
-            .add_plugins((SimulationPlugin, ControllerPlugin))
-            .add_systems(Startup, course)
-            .add_systems(Update, drive.in_set(SteerPlayer));
+        app.add_plugins(SessionPlugin {
+            kind: SessionKind::Snowmobile,
+            spawn_actor,
+        })
+        .add_plugins((SimulationPlugin, ControllerPlugin))
+        .add_systems(Startup, course)
+        .add_systems(Update, drive.in_set(SteerPlayer));
     }
 }
 
@@ -49,10 +46,19 @@ fn course(mut commands: Commands) {
             block([x, 0.62, z], [0.31, 1.24, 0.31], 0., "gate");
         }
     }
-    let mut actor = commands.spawn((
+}
+
+fn spawn_actor(world: &mut World, slot: usize) -> Entity {
+    let x = if slot == 0 {
+        0.
+    } else {
+        (slot as f32 - 4.) * 1.9
+    };
+    let z = if slot == 0 { 7. } else { 10. };
+    let mut actor = world.spawn((
         Player,
         DriveSpeed::default(),
-        Transform::from_xyz(0., 0.02, 7.),
+        Transform::from_xyz(x, 0.02, z),
     ));
     #[cfg(feature = "desktop")]
     actor.insert(Visibility::default());
@@ -72,16 +78,23 @@ fn course(mut commands: Commands) {
             ));
         }
     });
+    actor.id()
 }
 
 fn drive(
     time: Res<Time>,
-    input: Res<DriveInput>,
-    mut sleds: Query<(&mut Transform, &mut MotionRequest, &mut DriveSpeed)>,
+    input: Res<Controls>,
+    mut sleds: Query<(
+        &mut Transform,
+        &mut MotionRequest,
+        &mut DriveSpeed,
+        Option<&RemoteControls>,
+    )>,
 ) {
     let dt = time.delta_secs();
-    for (mut pose, mut motion, mut speed) in &mut sleds {
-        let throttle = input.throttle.clamp(-1., 1.);
+    for (mut pose, mut motion, mut speed, remote) in &mut sleds {
+        let input = remote.map_or(*input, |input| input.0);
+        let throttle = input.drive.clamp(-1., 1.);
         let (target, acceleration) = if input.brake {
             (0., 24.)
         } else if throttle == 0. {
@@ -92,7 +105,7 @@ fn drive(
         };
         let change = acceleration * dt;
         speed.0 += (target - speed.0).clamp(-change, change);
-        pose.rotate_y(-input.steer.clamp(-1., 1.) * 1.65 * dt);
+        pose.rotate_y(-input.turn.clamp(-1., 1.) * 1.65 * dt);
         motion.displacement = pose.forward().xz() * (speed.0 * dt);
     }
 }
@@ -124,23 +137,23 @@ mod tests {
         assert!(world.get::<GroundContact>(sled).unwrap().normal.is_some());
         let position = |app: &App| app.world().get::<Transform>(sled).unwrap().translation;
         let start = position(&app);
-        app.world_mut().resource_mut::<DriveInput>().throttle = 1.;
+        app.world_mut().resource_mut::<Controls>().drive = 1.;
         for _ in 0..60 {
             app.update();
         }
         let moving = position(&app);
         assert!(moving.z < start.z - 3.5);
-        app.world_mut().resource_mut::<DriveInput>().brake = true;
+        app.world_mut().resource_mut::<Controls>().brake = true;
         for _ in 0..40 {
             app.update();
         }
         let stopped = position(&app);
         assert!((1.0..1.6).contains(&moving.distance(stopped)));
         assert_eq!(app.world().get::<DriveSpeed>(sled).unwrap().0, 0.);
-        app.insert_resource(DriveInput {
-            throttle: -1.,
-            steer: 1.,
-            brake: false,
+        app.insert_resource(Controls {
+            drive: -1.,
+            turn: 1.,
+            ..default()
         });
         for _ in 0..30 {
             app.update();

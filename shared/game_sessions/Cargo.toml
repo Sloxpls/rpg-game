@@ -1,0 +1,13 @@
+[package]
+name = "game_sessions"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[features]
+desktop = ["bevy/ui_bevy_render", "bevy/system_clipboard", "bevy/keyboard", "bevy/mouse"]
+
+[dependencies]
+bevy.workspace = true
+game_core.workspace = true
+game_network.workspace = true

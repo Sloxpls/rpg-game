@@ -1,16 +1,20 @@
 //! Walking and collision slice in an authored courtyard.
 use bevy::prelude::*;
-use game_core::{Actions, BodyKind, BoxSize, MotionRequest, Player, SteerPlayer, SurfaceMaterial};
+use game_core::{BodyKind, BoxSize, MotionRequest, Player, SteerPlayer, SurfaceMaterial};
 use game_physics::{ControllerPlugin, SimulationPlugin};
+use game_sessions::{Controls, RemoteControls, SessionKind, SessionPlugin};
 
 pub struct CourtyardPlugin;
 
 impl Plugin for CourtyardPlugin {
     fn build(&self, app: &mut App) {
-        app.init_resource::<Actions>()
-            .add_plugins((SimulationPlugin, ControllerPlugin))
-            .add_systems(Startup, courtyard)
-            .add_systems(Update, walk.in_set(SteerPlayer));
+        app.add_plugins(SessionPlugin {
+            kind: SessionKind::Courtyard,
+            spawn_actor,
+        })
+        .add_plugins((SimulationPlugin, ControllerPlugin))
+        .add_systems(Startup, courtyard)
+        .add_systems(Update, walk.in_set(SteerPlayer));
     }
 }
 
@@ -38,7 +42,16 @@ fn courtyard(mut commands: Commands) {
     for x in [-5., 5.] {
         stone([x, 0.42, 0.], [2.4, 0.84, 2.4], "stone");
     }
-    let mut actor = commands.spawn((Player, Transform::from_xyz(0., 0.02, 4.)));
+}
+
+fn spawn_actor(world: &mut World, slot: usize) -> Entity {
+    let x = if slot == 0 {
+        0.
+    } else {
+        (slot as f32 - 4.) * 1.15
+    };
+    let z = if slot == 0 { 4. } else { 6. };
+    let mut actor = world.spawn((Player, Transform::from_xyz(x, 0.02, z)));
     #[cfg(feature = "desktop")]
     actor.insert(Visibility::default());
     actor.with_children(|parts| {
@@ -54,15 +67,17 @@ fn courtyard(mut commands: Commands) {
             ));
         }
     });
+    actor.id()
 }
 
 fn walk(
     time: Res<Time>,
-    actions: Res<Actions>,
-    mut actors: Query<(&mut Transform, &mut MotionRequest), With<Player>>,
+    actions: Res<Controls>,
+    mut actors: Query<(&mut Transform, &mut MotionRequest, Option<&RemoteControls>), With<Player>>,
 ) {
     let dt = time.delta_secs();
-    for (mut pose, mut motion) in &mut actors {
+    for (mut pose, mut motion, remote) in &mut actors {
+        let actions = remote.map_or(*actions, |input| input.0);
         pose.rotate_y(-actions.turn * 2.4 * dt);
         let speed = if actions.sprint { 6. } else { 3.5 };
         motion.displacement = pose.forward().xz() * (actions.drive * speed * dt);
@@ -96,14 +111,14 @@ mod tests {
             .unwrap();
         let position = |app: &App| app.world().get::<Transform>(player).unwrap().translation;
         assert!(world.get::<GroundContact>(player).unwrap().normal.is_some());
-        app.world_mut().resource_mut::<Actions>().drive = 1.;
+        app.world_mut().resource_mut::<Controls>().drive = 1.;
         for _ in 0..60 {
             app.update();
         }
         assert!((0.3..0.8).contains(&position(&app).z));
-        app.world_mut().resource_mut::<Actions>().jump = true;
+        app.world_mut().resource_mut::<Controls>().jump = true;
         app.update();
-        app.world_mut().resource_mut::<Actions>().jump = false;
+        app.world_mut().resource_mut::<Controls>().jump = false;
         for _ in 0..15 {
             app.update();
         }

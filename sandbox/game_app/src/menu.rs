@@ -8,6 +8,7 @@ use game_app::actors::NetworkPlay;
 use game_core::{Actions, ReadActions};
 use game_network::{Connectivity, NetworkSession, NetworkState, PathKind};
 use game_player::RideActions;
+use game_sessions::StartMode;
 use game_world::Phase;
 
 pub(super) struct MenuPlugin;
@@ -16,9 +17,13 @@ impl Plugin for MenuPlugin {
     fn build(&self, app: &mut App) {
         app.insert_state(Phase::Menu)
             .init_resource::<Selection>()
+            .insert_resource(StartMode::Menu)
             .init_resource::<Clipboard>()
             .configure_sets(PreUpdate, ReadActions.run_if(not(in_state(Phase::Menu))))
-            .add_systems(OnEnter(Phase::Menu), (open, reset))
+            .add_systems(
+                OnEnter(Phase::Menu),
+                (open, reset, enter_start_mode).chain(),
+            )
             .add_plugins(crate::multiplayer::MultiplayerPlugin)
             .add_systems(
                 PreUpdate,
@@ -28,6 +33,19 @@ impl Plugin for MenuPlugin {
                     .run_if(in_state(Phase::Sandbox)),
             )
             .add_systems(Update, navigate.run_if(in_state(Phase::Menu)));
+    }
+}
+
+fn enter_start_mode(
+    mut start: ResMut<StartMode>,
+    mut selection: ResMut<Selection>,
+    mut next: ResMut<NextState<Phase>>,
+) {
+    match std::mem::replace(&mut *start, StartMode::Menu) {
+        StartMode::Menu => {}
+        StartMode::Singleplayer => next.set(Phase::Sandbox),
+        StartMode::Host => selection.host(),
+        StartMode::Join => selection.show(Screen::Join),
     }
 }
 
@@ -443,6 +461,31 @@ fn navigate(
         }));
         border.set_if_neq(BorderColor::all(if active { ICE } else { NORMAL }));
     }
+}
+
+#[test]
+fn portal_route_is_consumed_once() {
+    use bevy::state::app::StatesPlugin;
+    for (flag, expected) in [
+        ("--singleplayer", StartMode::Singleplayer),
+        ("--host", StartMode::Host),
+        ("--join", StartMode::Join),
+    ] {
+        assert_eq!(StartMode::parse([flag.into()].into_iter()), Ok(expected));
+    }
+    assert!(StartMode::parse(["--join".into(), "--host".into()].into_iter()).is_err());
+    let mut app = App::new();
+    app.add_plugins((MinimalPlugins, StatesPlugin))
+        .init_state::<Phase>()
+        .init_resource::<Selection>()
+        .insert_resource(StartMode::Join)
+        .add_systems(Update, enter_start_mode);
+    app.update();
+    assert!(app.world().resource::<Selection>().screen == Screen::Join);
+    assert_eq!(*app.world().resource::<StartMode>(), StartMode::Menu);
+    app.world_mut().resource_mut::<Selection>().back();
+    app.update();
+    assert!(app.world().resource::<Selection>().screen == Screen::Main);
 }
 
 #[test]

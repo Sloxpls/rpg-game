@@ -16,6 +16,12 @@ The first release build can take several minutes. Cargo reuses the build on late
 
 In **Winter Valley**, click **Singleplayer** or use the arrow keys and Enter. **Esc** leaves the course and returns to the menu, discarding the current run. If the debug console is open, Esc closes it first. **Quit** exits the game.
 
+## Open the developer portal
+
+Double-click [Start-Dev-Portal.bat](Start-Dev-Portal.bat) on Windows. Select **Winter Valley**, **RPG Courtyard** or **Snowmobile Test Course**. Choose **Singleplayer**, or select **Multiplayer** and choose **Host private game** or **Join private game**. Each game opens in its own window, so the portal can start both sides of a local test.
+
+In the host window, copy the invitation. Open the **same game** as a guest, paste the invitation, and start from the host lobby. Keep the invite private. Closing or leaving the game ends that test. The developer portal requires PowerShell 7 and Cargo. The first builds may take a few minutes.
+
 ## Run the standalone prototypes
 
 | App | Launch from the workspace root | Controls |
@@ -23,7 +29,7 @@ In **Winter Valley**, click **Singleplayer** or use the arrow keys and Enter. **
 | RPG Courtyard | `cargo run --locked -p game_rpg` | W/S walk, A/D turn, Shift run, Space jump |
 | Snowmobile Test Course | `cargo run --locked -p game_snowmobile` | W/S accelerate or reverse, A/D steer, Space brake |
 
-Close the window to quit either prototype. The courtyard exercises walking and collision. The snowmobile course exercises throttle, braking and steering with the current kinematic capsule. See the [standalone verification commands](docs/DEVELOPMENT.md#standalone-apps).
+Each command opens its game's mode menu. Press Esc during play to return to the menu, or close the window to quit. The courtyard exercises walking and collision. The snowmobile course exercises throttle, braking and steering with the current kinematic capsule. See the [standalone verification commands](docs/DEVELOPMENT.md#standalone-apps).
 
 ## Private multiplayer (walking co-op)
 
@@ -52,7 +58,8 @@ Scroll up to move closer and down to see more of the landscape. The camera start
 | Location | Purpose |
 | --- | --- |
 | [engine/](engine/) | Five packages for shared contracts, camera, input, physics and rendering. Some [sandbox-specific behavior](ENGINE_MIGRATION_PLAN.md#step-2-package-move) still lives here. |
-| [sandbox/](sandbox/) | [game_app](sandbox/game_app/src/main.rs) composes the desktop plugins. The other three packages implement player movement, world loading and private sessions. |
+| [sandbox/](sandbox/) | [game_app](sandbox/game_app/src/main.rs) composes the desktop plugins. The other packages implement Winter Valley player movement and world loading. |
+| [shared/](shared/) | Common private-session transport and prototype lobby and replication code. |
 | [games/](games/) | Independent RPG and snowmobile packages with their own scenes, camera settings and materials. |
 | [config/](config/) | Window, controls, movement, camera and physics settings read at startup. |
 | [content/areas/](content/areas/) | [Area definitions](docs/CONTENT_SYSTEM.md) for winter, meadow and test. |

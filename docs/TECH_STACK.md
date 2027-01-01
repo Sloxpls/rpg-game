@@ -10,7 +10,7 @@ The [toolchain file](../rust-toolchain.toml) selects stable Rust with rustfmt an
 | [Avian3D](https://docs.rs/crate/avian3d/0.8.0) | 0.8.0 | Only [game_physics](../engine/game_physics/Cargo.toml) enables `3d`, `parry-f32` and `parallel`. Its debug feature adds Avian's debug plugin. |
 | [wgpu](https://docs.rs/wgpu/30.0.2/wgpu/) | 30.0.2 | Bevy's rendering backend. [game_rendering](../engine/game_rendering/Cargo.toml) also uses it directly for optional GPU timing. |
 | [Serde](https://docs.rs/serde/1.0.230/serde/) and [RON](https://docs.rs/ron/0.12.3/ron/) | 1.0.230 and 0.12.3 | Typed configuration, area and material definitions. |
-| [Iroh](https://docs.rs/iroh/1.7.0/iroh/) and Tokio | 1.7.0 and 1.55.1 | [game_network](../sandbox/game_network/Cargo.toml) runs a private session on a worker thread. Iroh defaults are off with `tls-ring-ml-kem` enabled. See [decision 012](decisions/012-local-host.md). |
+| [Iroh](https://docs.rs/iroh/1.7.0/iroh/) and Tokio | 1.7.0 and 1.55.1 | [game_network](../shared/game_network/Cargo.toml) runs a private session on a worker thread. Iroh defaults are off with `tls-ring-ml-kem` enabled. See [decision 012](decisions/012-local-host.md). |
 | base64, getrandom and subtle | 0.23.1, 0.4.4 and 2.6.1 | Direct invitation dependencies in `game_network`. Other transitive versions can coexist in the lockfile. |
 
 ## Feature boundaries

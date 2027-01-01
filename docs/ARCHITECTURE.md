@@ -1,6 +1,6 @@
 # Sandbox architecture
 
-[Winter Valley](../README.md) runs as one Bevy application. The [engine packages](../engine/) hold shared contracts and adapters. The [sandbox packages](../sandbox/) own the desktop app, player, world and network prototype. The [package map](../ENGINE_MIGRATION_PLAN.md#step-2-package-move) identifies the sandbox assumptions still present in the engine. See [decision 013](decisions/013-engine-boundaries.md) for the planned separation.
+[Winter Valley](../README.md) runs as one Bevy application. The [engine packages](../engine/) hold shared contracts and adapters. The [sandbox packages](../sandbox/) own the desktop app, player and world. The private-session code shared by the prototypes lives under [shared/](../shared/). The [package map](../ENGINE_MIGRATION_PLAN.md#step-2-package-move) identifies the sandbox assumptions still present in the engine. See [decision 013](decisions/013-engine-boundaries.md) for the planned separation.
 
 ## Dependency direction
 
@@ -10,6 +10,9 @@ game_app
   ├─ game_world, game_player, game_physics ──→ game_core
   ├─ game_camera, game_rendering ──────────→ game_core
   └─ game_input, game_network                 (no local dependencies)
+
+game_app, game_rpg, game_snowmobile ──→ game_sessions
+                                           └─ game_core, game_network
 
 game_rpg         ──→ game_core, game_physics, game_camera, game_rendering
 game_snowmobile  ──→ game_core, game_physics, game_camera, game_rendering
@@ -22,6 +25,8 @@ Arrows represent Cargo dependencies. [game_app](../sandbox/game_app/src/main.rs)
 ## Standalone composition
 
 The [RPG courtyard](../games/rpg/src/lib.rs) and [snowmobile course](../games/snowmobile/src/lib.rs) each spawn their own scene and publish a `MotionRequest` before the engine resolves capsule movement. The RPG consumes `Actions` for walking and jumping. The snowmobile owns a throttle, steering and brake sample and an acceleration model. Each desktop entry point samples its own keys, selects the chase target and loads its own presentation settings. Their headless builds use the same gameplay plugins with synthetic input and exclude the camera and rendering dependencies.
+
+The prototypes share the [session adapter](../shared/game_sessions/src/lib.rs) for their lobby and host-authoritative actor updates. Each provides a spawn function and interprets the common control sample. Winter Valley retains its existing Bevy adapter. All three use the same Bevy-free worker with distinct game protocol identifiers. The [temporary portal](../tools/dev-portal.ps1) launches one game and mode per process.
 
 The sections below describe Winter Valley.
 
@@ -64,7 +69,7 @@ The [world loader](../sandbox/game_world/src/lib.rs) marks the walkable surface 
 
 ### Private sessions
 
-Singleplayer starts no endpoint. Hosting or joining starts the Iroh and Tokio worker. `game_app` owns the clipboard, menu, session handoff and mapping from authenticated session IDs to entities. [game_network](../sandbox/game_network/src/lib.rs) owns invitation validation, admission, bounded lobby state and datagrams. The ECS adapter exchanges bounded samples through short mutex guards.
+Singleplayer starts no endpoint. Hosting or joining starts the Iroh and Tokio worker. `game_app` owns the clipboard, menu, session handoff and mapping from authenticated session IDs to entities. [game_network](../shared/game_network/src/lib.rs) owns invitation validation, admission, bounded lobby state and datagrams. The ECS adapter exchanges bounded samples through short mutex guards.
 
 - The host simulates its local walker and authenticated guests. Guest actors on the host carry `RemotePlayer` and `RemoteControl`. They use the normal steering and capsule systems.
 - On a guest, all walkers including the local one carry `ExternalMotion`. Steering and controller attachment skip them. The first pose snaps into place and later poses blend toward the latest sample. Each desktop follows its own `CameraTarget`.

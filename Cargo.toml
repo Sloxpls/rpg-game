@@ -1,5 +1,5 @@
 [workspace]
-members = ["engine/*", "sandbox/*", "games/*"]
+members = ["engine/*", "sandbox/*", "games/*", "shared/*"]
 resolver = "3"
 
 [workspace.dependencies]
@@ -9,6 +9,8 @@ serde = { version = "=1.0.230", features = ["derive"] }
 ron = "=0.12.3"
 wgpu = { version = "=30.0.2", default-features = false }
 game_core = { path = "engine/game_core" }
+game_network = { path = "shared/game_network" }
+game_sessions = { path = "shared/game_sessions" }
 
 [profile.dev]
 debug = 0

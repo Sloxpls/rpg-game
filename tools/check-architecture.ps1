@@ -18,6 +18,8 @@ foreach ($package in $packages) {
         }
         '^sandbox/[^/]+/Cargo.toml$' { 'sandbox'; break }
         '^games/[^/]+/Cargo.toml$' { 'game'; break }
+        '^shared/game_network/Cargo.toml$' { 'transport'; break }
+        '^shared/game_sessions/Cargo.toml$' { 'sessions'; break }
         default { throw "Unclassified workspace package $($package.name) at $path" }
     }
 }
@@ -26,8 +28,10 @@ function Assert-LocalDependency([string]$from, [string]$to) {
     $sourceGroup = $class[$from]
     $targetGroup = $class[$to]
     $allowed = switch ($sourceGroup) {
-        'game' { $targetGroup -eq 'engine' }
-        'sandbox-app' { $targetGroup -in 'engine', 'sandbox' }
+        'game' { $targetGroup -in 'engine', 'sessions' }
+        'sandbox-app' { $targetGroup -in 'engine', 'sandbox', 'transport', 'sessions' }
+        'sessions' { $to -in 'game_core', 'game_network' }
+        'transport' { $false }
         default { $to -eq 'game_core' -and $targetGroup -eq 'engine' }
     }
     if (!$allowed) { throw "Forbidden local dependency $from -> $to" }
