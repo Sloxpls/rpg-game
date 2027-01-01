@@ -8,6 +8,15 @@ use std::{
     time::SystemTime,
 };
 
+#[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq)]
+#[serde(rename_all = "snake_case")]
+enum OpacityMode {
+    #[default]
+    Opaque,
+    Mask(f32),
+    Blend,
+}
+
 #[derive(Clone, Debug, Deserialize, PartialEq)]
 #[serde(default, deny_unknown_fields)]
 struct Definition {
@@ -21,6 +30,10 @@ struct Definition {
     occlusion_texture: Option<String>,
     depth_map_texture: Option<String>,
     parallax_depth_scale: f32,
+    emissive: [f32; 3],
+    emissive_texture: Option<String>,
+    opacity: f32,
+    alpha_mode: OpacityMode,
 }
 
 impl Default for Definition {
@@ -36,6 +49,10 @@ impl Default for Definition {
             occlusion_texture: None,
             depth_map_texture: None,
             parallax_depth_scale: 0.05,
+            emissive: [0.; 3],
+            emissive_texture: None,
+            opacity: 1.,
+            alpha_mode: OpacityMode::Opaque,
         }
     }
 }
@@ -66,10 +83,24 @@ impl Definition {
         if !self.base_color.iter().all(|v| (0.0..=1.0).contains(v)) {
             return Err("expected base_color sRGB channels in 0..=1".into());
         }
-        for (field, value) in [("roughness", self.roughness), ("metallic", self.metallic)] {
+        for (field, value) in [
+            ("roughness", self.roughness),
+            ("metallic", self.metallic),
+            ("opacity", self.opacity),
+        ] {
             if !(0.0..=1.0).contains(&value) {
                 return Err(format!("expected {field} in 0..=1"));
             }
+        }
+        // Bound HDR values to keep ordinary material emission well within
+        // the scene's floating-point color range. Values above 1 are valid.
+        if !self.emissive.iter().all(|v| (0.0..=10_000.0).contains(v)) {
+            return Err("expected emissive linear RGB channels in 0..=10000".into());
+        }
+        if let OpacityMode::Mask(cutoff) = self.alpha_mode
+            && !(0.0..=1.0).contains(&cutoff)
+        {
+            return Err("expected alpha_mode mask cutoff in 0..=1".into());
         }
         // Keep the experiment in the shallow range recommended by Bevy.
         // Omit the depth map entirely to disable the extra shader work.
@@ -85,6 +116,7 @@ impl Definition {
             ),
             ("occlusion_texture", &self.occlusion_texture),
             ("depth_map_texture", &self.depth_map_texture),
+            ("emissive_texture", &self.emissive_texture),
         ] {
             if id.as_ref().is_some_and(|id| !valid_id(id)) {
                 return Err(format!(
@@ -97,8 +129,20 @@ impl Definition {
 
     fn material(&self, server: &AssetServer) -> StandardMaterial {
         StandardMaterial {
-            base_color: Color::srgb(self.base_color[0], self.base_color[1], self.base_color[2]),
+            base_color: Color::srgba(
+                self.base_color[0],
+                self.base_color[1],
+                self.base_color[2],
+                self.opacity,
+            ),
             base_color_texture: texture(server, &self.base_color_texture, true),
+            emissive: LinearRgba::rgb(self.emissive[0], self.emissive[1], self.emissive[2]),
+            emissive_texture: texture(server, &self.emissive_texture, true),
+            alpha_mode: match self.alpha_mode {
+                OpacityMode::Opaque => AlphaMode::Opaque,
+                OpacityMode::Mask(cutoff) => AlphaMode::Mask(cutoff),
+                OpacityMode::Blend => AlphaMode::Blend,
+            },
             normal_map_texture: texture(server, &self.normal_map_texture, false),
             flip_normal_map_y: self.flip_normal_map_y,
             perceptual_roughness: self.roughness,
@@ -209,6 +253,7 @@ impl Entry {
             &candidate.metallic_roughness_texture,
             &candidate.occlusion_texture,
             &candidate.depth_map,
+            &candidate.emissive_texture,
         ]
         .into_iter()
         .flatten()
@@ -328,6 +373,10 @@ mod tests {
             assert!(def.base_color_texture.is_none());
             assert!(def.normal_map_texture.is_none());
             assert!(def.depth_map_texture.is_none());
+            assert_eq!(def.emissive, [0.; 3]);
+            assert!(def.emissive_texture.is_none());
+            assert_eq!(def.opacity, 1.);
+            assert_eq!(def.alpha_mode, OpacityMode::Opaque);
         }
     }
 
@@ -348,6 +397,17 @@ mod tests {
             "(parallax_depth_scale: 0.0)",
             "(parallax_depth_scale: 0.101)",
             "(parallax_depth_scale: NaN)",
+            "(emissive: (-1.0, 0.0, 0.0))",
+            "(emissive: (0.0, NaN, 0.0))",
+            "(emissive: (10001.0, 0.0, 0.0))",
+            "(emissive_texture: Some(\"../glow\"))",
+            "(opacity: -0.01)",
+            "(opacity: 1.01)",
+            "(opacity: NaN)",
+            "(alpha_mode: mask(-0.1))",
+            "(alpha_mode: mask(1.1))",
+            "(alpha_mode: mask(NaN))",
+            "(alpha_mode: unknown)",
             "(unknown: true)",
             "(roughness:",
             "(0.0, -0.1, 0.0)",
@@ -383,6 +443,20 @@ mod tests {
         let depth = Definition::load(&root, "fixture").unwrap();
         assert_eq!(depth.depth_map_texture.as_deref(), Some("tiles_depth"));
         assert_eq!(depth.parallax_depth_scale, 0.08);
+        std::fs::write(
+            &path,
+            "(emissive: (4.0, 0.5, 0.1), emissive_texture: Some(\"glow\"), opacity: 0.8, alpha_mode: mask(0.5))",
+        )
+        .unwrap();
+        let surface = Definition::load(&root, "fixture").unwrap();
+        assert_eq!(surface.emissive, [4., 0.5, 0.1]);
+        assert_eq!(surface.emissive_texture.as_deref(), Some("glow"));
+        assert_eq!(surface.opacity, 0.8);
+        assert_eq!(surface.alpha_mode, OpacityMode::Mask(0.5));
+        std::fs::write(&path, "(opacity: 0.25, alpha_mode: blend)").unwrap();
+        let blend = Definition::load(&root, "fixture").unwrap();
+        assert_eq!(blend.opacity, 0.25);
+        assert_eq!(blend.alpha_mode, OpacityMode::Blend);
         assert!(Definition::load(&root, "../fixture").is_err());
         std::fs::remove_file(path).unwrap();
         std::fs::remove_dir(root.join("materials")).unwrap();

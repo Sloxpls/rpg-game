@@ -41,7 +41,7 @@ Before each implementation batch, display:
 
 **Current phase — 5. Graphics foundation**
 
-**Next checkpoint - 5.26. Support emissive materials.** Revisit 1.12 after 6.04.
+**Next checkpoint - 5.28. Profile low, medium, high and ultra presets on the same scene.** Revisit 1.12 after 6.04.
 
 ## How we work
 
@@ -233,8 +233,8 @@ The numbered phases below are the source of truth. Earlier M1 and M2 commits cov
 - [x] **5.23** Support metallic maps. Verified packed blue-channel metallic and scalar factors, with visible reflectivity variation.
 - [x] **5.24** Support ambient occlusion maps. Verified red-channel indirect-light attenuation, shared ORM texture and combined PBR at native and 75% resolution. See [material probes](DEVELOPMENT.md#pbr-texture-material-probes) and [decision 009](decisions/009-pbr-texture-materials.md).
 - [x] **5.25** Evaluate height maps and displacement. Verified optional linear depth maps and bounded GPU parallax occlusion against normal-only shading, relief mapping and a displaced mesh in all three presets and 75% rendering. Verified unchanged collision and material reload. Keep parallax opt-in; defer geometry-changing terrain displacement to matching mesh and collision work in 6.02–6.04. See [surface depth probes](DEVELOPMENT.md#surface-depth-and-displacement-evaluation) and [decision 010](decisions/010-surface-depth.md).
-- [ ] **5.26** Support emissive materials
-- [ ] **5.27** Support opacity and cutouts
+- [x] **5.26** Support emissive materials. Verified linear HDR emission, sRGB emissive textures, visible uniform/patterned emission with and without bloom, 75% rendering, and atomic material reload with failure recovery. See [surface probes](DEVELOPMENT.md#emission-and-opacity-probes) and [decision 011](decisions/011-emission-opacity.md).
+- [x] **5.27** Support opacity and cutouts. Verified scalar/texture alpha, opaque, cutoff mask and blend against contrasting backing surfaces in all camera presets at native and 75% scene scale, with shared-handle reload and unchanged colliders. See [surface probes](DEVELOPMENT.md#emission-and-opacity-probes).
 - [ ] **5.28** Profile low, medium, high and ultra presets on the same scene
 
 ## Phase 6

@@ -1,6 +1,7 @@
 //! Desktop integration probes: actual PNG files, production SurfaceMaterial
 //! loading, prepared GPU images, and rendered PBR comparisons.
 mod depth;
+mod surface;
 
 use super::*;
 use bevy::render::{

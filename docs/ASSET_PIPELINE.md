@@ -30,10 +30,40 @@ For example, save `assets/materials/stone.ron` with the following fields and pro
 | `occlusion_texture` | `None` | `assets/textures/data/<id>.png`, linear red ambient visibility (0 dark, 1 open). |
 | `depth_map_texture` | `None` | Experimental `assets/textures/data/<id>.png`, linear red depth (0 raised, 1 recessed). |
 | `parallax_depth_scale` | `0.05` | Relative UV depth, 0.001 through 0.1. Omit the depth map to disable parallax. |
+| `emissive` | `(0., 0., 0.)` | Linear RGB emission, each channel 0..10000; values above 1 support HDR highlights. |
+| `emissive_texture` | `None` | `assets/textures/color/<id>.png`, sRGB emission multiplier. |
+| `opacity` | `1.0` | Linear base-color alpha, 0..1. Multiplied by base-color texture alpha. |
+| `alpha_mode` | `opaque` | `opaque`, `mask(cutoff)` (cutoff 0..1), or `blend`. |
 
 Use 8-bit RGB/RGBA PNGs. Texture IDs contain no extension, slash, or traversal. Color and data directories are deliberately separate because an image handle is cached by path, not sampling color space. For roughness alone use the green channel and `metallic: 0.0`; for metallic alone put white in green to preserve the scalar roughness. Set a factor to 1 to use the full corresponding map range. A glTF-style ORM texture can use red for AO, green for roughness and blue for metallic, referenced by both fields with the same handle. Material AO affects indirect lighting and is independent of screen-space AO. The normal map uses mesh UV0, normals and generated tangents; maps do not modify geometry. Textures use the default sampler unless overridden by Bevy asset metadata. PNG loading does not generate a mip chain; compressed/mipmapped asset authoring is separate future work.
 
 Debug builds poll material definitions once per second using real time. Invalid initial definitions or image loading failures produce a warning and magenta fallback. Later errors retain the last usable material; a definition is applied only once all its referenced images have loaded. Edit the definition or repair a missing/corrupt referenced image to recover. Texture pixel edits to an already loaded image require restarting; general texture hot reload is a later checkpoint. Restart release builds after editing. The meadow's shipped color-only materials remain unchanged.
+
+## Emission and opacity
+
+A surface can emit color even with dark base color and little incident light. For example:
+
+```ron
+(
+    base_color: (0.03, 0.03, 0.03),
+    emissive: (4.0, 4.0, 4.0),
+    emissive_texture: Some("indicator"),
+)
+```
+
+The linear emissive RGB is multiplied by the sRGB texture's decoded RGB (black emits nothing). Set a nonzero factor to enable emission; omitting the texture gives uniform emission. Set `hdr: true` and an optional `bloom_intensity` in the window graphics settings for bright highlights and a glow halo. Without HDR, highlights have a limited display range. This adds visible surface light, not a physical light source illuminating nearby objects; use a scene light for that. Bevy's default emissive exposure weight remains unchanged.
+
+For a cutout, use an RGBA PNG with transparent areas:
+
+```ron
+(
+    base_color_texture: Some("leaf"),
+    opacity: 1.0,
+    alpha_mode: mask(0.5),
+)
+```
+
+The effective alpha is the scalar opacity times the texture's linear alpha channel (or 1 without a texture). `opaque` ignores alpha, `mask(cutoff)` discards values below the cutoff and renders the remainder as opaque, and `blend` uses ordinary straight-alpha compositing. Omit the texture to use constant opacity. Prefer mask for hard holes and foliage silhouettes; blending is useful for partial transparency but can introduce sorting artifacts with overlapping or intersecting surfaces. This is not refractive glass or order-independent transparency. Alpha changes appearance only: a box still has its original collider and area material ID. Do not expect holes in a texture to create holes in collision. These modes use Bevy's existing render paths and do not alter the procedural grass geometry. See [decision 011](decisions/011-emission-opacity.md).
 
 ## Experimental surface depth
 

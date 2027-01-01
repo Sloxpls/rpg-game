@@ -171,6 +171,27 @@ Verified 2026-12-31 on Windows, RTX 3060 (Vulkan, driver 621.47). All six varian
 
 Workspace checks passed on 2027-01-01: formatting, compilation, Clippy, Nextest and Cargo tests (60 non-desktop tests), isolated rendering/core/world/physics tests, the independent headless workspace, dependency boundaries and the build without debug tools. All four earlier PBR probe variants, the native and 75% window smoke checks (including 3440 x 1440), the native quality probe and the valid shader probe passed; the window and PBR regression captures were inspected. The six ignored desktop test entry points were exercised separately; the other shader failure and quality variants were not rerun for this isolated change.
 
+## Emission and opacity probes
+
+Run each desktop variant in a separate process from the workspace root:
+
+```powershell
+foreach ($variant in 'native','hdr','bloom','scaled','reload') {
+    $env:RPG_SURFACE_PROBE = $variant
+    cargo test -p game_app --bin game_app surface_probe -- --ignored --nocapture
+    if ($LASTEXITCODE -ne 0) { throw "Surface probe failed: $variant" }
+}
+Remove-Item Env:RPG_SURFACE_PROBE
+```
+
+Inspect `target/material-surface-<variant>-{default,overview,close}.png`. The top row is a very dark reference, a uniform orange emissive panel and a patterned emissive panel. Compare the matching HDR and bloom captures to see the glow around emitting regions. The bottom row is the same orange RGBA map with four alpha levels, over a blue backing: opaque (all bands solid), mask (opacity 0.8, cutoff 0.5, two bands discarded), and blend (opacity 0.5, fractional transparency). `native` uses 1280 x 720 with 4x MSAA; HDR and bloom retain that resolution, while `scaled` uses 75% scene scale, MSAA off and HDR/bloom. The probe checks material factors, alpha modes, texture pixels and the actual GPU color image formats.
+
+The debug `reload` variant renders two objects sharing a material: inspect `target/material-surface-reload-{initial,retained,recovered,legacy}.png`. It checks that a missing emissive image and an invalid cutoff retain the original mask; adding the image and correcting the definition atomically enables emission and blend, then a legacy tuple restores an opaque color-only material. Physics rays and shared material handles must remain unchanged throughout. See [decision 011](decisions/011-emission-opacity.md) for limitations.
+
+Verified 2027-01-01 on Windows, RTX 3060 (Vulkan, driver 621.47). All five variants passed. Inspection of all 16 captures confirmed the dark reference, uniform orange emission, orange/blue emission pattern with dark gaps, the soft halo in the bloom comparison, all-solid opaque output, two missing cutout bands revealing the backing, and graded transparency through the other panel. The scaled variant retained these effects with the expected lower-resolution edges. Both shared reload panels retained their initial cutout through the missing image and invalid cutoff, changed together to emitting blended surfaces after repair, and returned to solid blue on the legacy definition. GPU image uploads, stable material handles and unmodified physics ray hits passed. This is a functional desktop comparison using synthetic time and synchronous pipeline compilation, not a controlled GPU performance benchmark. Other adapters/backends, dense intersecting translucent geometry and combined parallax/cutout materials were not specifically tested.
+
+Formatting, workspace check, Clippy, Nextest and Cargo tests passed (60 non-desktop tests), as did isolated rendering and core/world tests, the independent headless workspace, architecture check and build without debug tools. Ten desktop regression runs also passed: four earlier PBR variants, occlusion/scaled/reload height variants, native and scaled window smoke tests (including the 3440 x 1440 resize), and the native quality probe. Representative regression screenshots were inspected. The separate custom shader and other height/quality variants were not rerun for this batch.
+
 ## Full verification
 
 The default game_app build enables debug-tools. Check the smaller build with `cargo check -p game_app --no-default-features`. Verify F1 metrics update while walking, F2 displays the surface grid and F4 lets you fly above the field and return to chase mode. FPS and frame time are averages from the real frame clock over approximately 200 ms. Velocity uses player displacement over the same interval. Frame time includes waiting for display sync and is not GPU execution time.

@@ -86,3 +86,5 @@ For shader development, set `shader_preview: true` and restart. A cyan/purple ch
 Material definitions now support base-color, tangent-space normal, roughness, metallic and ambient-occlusion PNG maps using Bevy's GPU PBR pipeline. Legacy color tuples still work. See the [material format and texture channel conventions](docs/ASSET_PIPELINE.md#textured-materials) to author a textured surface. The default meadow remains color-only.
 
 For shallow surface relief, an optional [depth map](docs/ASSET_PIPELINE.md#experimental-surface-depth) enables parallax occlusion mapping. This is a visual approximation, not physical displacement; keep the texture omitted for ordinary materials and terrain.
+
+Material definitions also support optional [emission and opacity](docs/ASSET_PIPELINE.md#emission-and-opacity), including emissive color/maps, blended transparency and alpha cutouts. These are visual properties; the meadow's original materials and physics are unchanged.
