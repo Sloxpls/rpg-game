@@ -47,6 +47,17 @@ Run `cargo fetch --locked` and `cargo tree --locked -d` from the root. Keep `Car
 
 Run `cargo test -p game_physics --test drop` to simulate three seconds without opening a window. The test checks that the cube falls and remains within 0.05 units of its expected resting height during the final half second.
 
+## Focused checks
+
+Use the smallest check that exercises the change during development. Run from the workspace root and keep the Cargo cache between edits. Avoid simultaneous Cargo commands competing for the same build directory.
+
+- For instructions and documentation, check the diff and relevant links or commands. No Rust build is needed.
+- For content or configuration, run the owning loader or validation tests. Exercise affected gameplay when behavior changes.
+- For an isolated Rust edit, check formatting for that package and run its relevant tests, e.g. `cargo fmt -p game_player -- --check` and `cargo test --locked -p game_player`. Use `cargo check --locked -p game_app` for a quick integration check when needed. Test affected callers and run the relevant desktop probe for visible changes.
+- For launcher changes, verify the affected launcher, working directory and build mode. Use `cargo build --locked -p game_app` for a development build. The developer portal uses the same profile. Reserve release builds for performance measurements and distribution.
+
+Escalate to [full verification](#full-verification) for shared contracts, architecture, dependency or feature changes, broad impact, uncertain scope, milestone sign-off or releases. Report what actually ran and any remaining gaps. CI still runs the workspace checks on pushes and pull requests.
+
 ## Full verification
 
 Run the four workspace checks from the root. CI uses the locked graph. For a source edit, format the intended files before checking. Avoid formatting unrelated work.
