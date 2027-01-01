@@ -1,5 +1,5 @@
 //! Persistent identities stay on the host. Session numbers only appear on the wire.
-use super::model::*;
+use super::{model::*, sled::Sled};
 use game_network::HOST_ID;
 use serde::{Deserialize, Serialize};
 use std::{
@@ -9,7 +9,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-const VERSION: u8 = 3;
+const VERSION: u8 = 4;
 const OWNER: &str = "owner";
 
 #[derive(Serialize, Deserialize)]
@@ -21,6 +21,9 @@ struct World {
     logs: u8,
     chest: Bag,
     packs: BTreeMap<String, Bag>,
+    /// Each player's own machine.
+    #[serde(default)]
+    sleds: BTreeMap<String, Sled>,
 }
 #[derive(Deserialize)]
 struct OldBag(BTreeMap<Item, u16>);
@@ -56,7 +59,8 @@ impl World {
             Ok(bag)
         };
         let pack = convert(old.pack)?;
-        let chest = convert(old.chest)?;
+        let mut chest = convert(old.chest)?;
+        supply(&mut chest, &mut next, defs);
         Ok(Self {
             version: VERSION,
             seed: crate::wilds::DEFAULT_SEED,
@@ -64,16 +68,21 @@ impl World {
             logs: old.logs,
             chest,
             packs: BTreeMap::from([(OWNER.into(), pack)]),
+            sleds: BTreeMap::new(),
         })
     }
     fn valid(&self, defs: &Catalog) -> bool {
+        let known = |id: &String| {
+            id == OWNER || (id.len() == 64 && id.bytes().all(|b| b.is_ascii_hexdigit()))
+        };
         self.version == VERSION
             && self.logs <= 12
             && self.chest.valid(defs, CHEST)
-            && self.packs.iter().all(|(id, b)| {
-                (id == OWNER || (id.len() == 64 && id.bytes().all(|b| b.is_ascii_hexdigit())))
-                    && b.valid(defs, PACK)
-            })
+            && self
+                .packs
+                .iter()
+                .all(|(id, b)| known(id) && b.valid(defs, PACK))
+            && self.sleds.iter().all(|(id, s)| known(id) && s.valid())
             && unique(
                 std::iter::once(&self.chest).chain(self.packs.values()),
                 self.next,
@@ -87,10 +96,16 @@ pub(super) struct Store {
     lock: Option<fs::File>,
     offline: BTreeMap<String, Bag>,
     online: BTreeMap<u64, String>,
+    /// Everyone seen in this session, and the owner of each machine in it.
+    keys: BTreeMap<u64, String>,
+    owners: BTreeMap<u8, u64>,
+    sleds: BTreeMap<String, Sled>,
     pub recovered: bool,
     /// There was no earlier world to open.
     pub fresh: bool,
     pub dirty: bool,
+    /// Machines have worn a little. That can wait for the next regular save.
+    pub worn: bool,
 }
 
 fn read(path: &Path) -> Result<Option<String>, String> {
@@ -127,6 +142,10 @@ impl Store {
                 for bag in world.packs.values_mut() {
                     bag.arrange(PACK)?;
                 }
+                world.version = 3;
+            }
+            if world.version == 3 {
+                supply(&mut world.chest, &mut world.next, defs);
                 world.version = VERSION;
             }
             if !world.valid(defs) {
@@ -141,7 +160,7 @@ impl Store {
                 struct Header {
                     version: u8,
                 }
-                if ron::from_str::<Header>(&raw).is_ok_and(|h| !matches!(h.version, 2 | VERSION)) {
+                if ron::from_str::<Header>(&raw).is_ok_and(|h| !matches!(h.version, 2..=VERSION)) {
                     return Err("Unsupported world version".into());
                 }
                 match parse(&raw) {
@@ -174,9 +193,11 @@ impl Store {
             return Err("Invalid world save".into());
         }
         store.offline = world.packs;
+        store.sleds = world.sleds;
         Ok((
             store,
             Camp {
+                sleds: BTreeMap::new(),
                 holes: vec![],
                 logs: world.logs,
                 seed: world.seed,
@@ -207,8 +228,39 @@ impl Store {
                 ..Default::default()
             });
         }
+        self.keys.extend(roster.clone());
         self.online = roster;
         true
+    }
+
+    /// Give every machine the values its owner left it with, or those of a new one.
+    pub fn park(&mut self, camp: &mut Camp, owners: BTreeMap<u8, u64>, new: Sled) -> bool {
+        if self.owners == owners {
+            return false;
+        }
+        self.sleds = self.garage(camp);
+        camp.sleds.retain(|id, _| owners.contains_key(id));
+        for (&id, owner) in &owners {
+            if self.owners.get(&id) != Some(owner) {
+                let saved = self.keys.get(owner).and_then(|key| self.sleds.get(key));
+                camp.sleds.insert(id, saved.copied().unwrap_or(new));
+            }
+        }
+        self.owners = owners;
+        true
+    }
+
+    /// Everyone's own machine as it is now. After a rejoin the newest one counts.
+    fn garage(&self, camp: &Camp) -> BTreeMap<String, Sled> {
+        let mut sleds = self.sleds.clone();
+        let mut owned: Vec<_> = self.owners.iter().collect();
+        owned.sort_by_key(|(_, owner)| **owner);
+        for (id, owner) in owned {
+            if let (Some(key), Some(sled)) = (self.keys.get(owner), camp.sleds.get(id)) {
+                sleds.insert(key.clone(), *sled);
+            }
+        }
+        sleds
     }
 
     pub fn flush(&mut self, camp: &Camp, defs: &Catalog) -> Result<(), String> {
@@ -233,6 +285,7 @@ impl Store {
             logs: camp.logs,
             chest: camp.chest.clone(),
             packs,
+            sleds: self.garage(camp),
         };
         if !world.valid(defs) {
             return Err("Invalid world state".into());
@@ -254,6 +307,7 @@ impl Store {
         write().map_err(|e| e.to_string())?;
         self.recovered = false;
         self.dirty = false;
+        self.worn = false;
         Ok(())
     }
 }
@@ -298,7 +352,8 @@ mod tests {
         assert!(Store::open(&path, None, &defs).is_err());
         store.reconcile(&mut camp, vec![]);
         assert_eq!(camp.members[&HOST_ID].pack.0.len(), 7);
-        assert_eq!(camp.chest.grams(), 12000);
+        // Eight logs, and the spares that every older world gets.
+        assert_eq!(camp.chest.grams(), 12000 + 14700);
         assert_eq!(camp.logs, 4);
         store.flush(&camp, &defs).unwrap();
         assert!(camp.apply(&defs, HOST_ID, PILE, Action::Gather.request(1)));
@@ -342,6 +397,8 @@ mod tests {
             (pack[&1].slot, pack[&1].condition, pack[&2].grams),
             (8, 88, 325)
         );
+        // The spares came once, not again with the second load.
+        assert_eq!(c.chest.0.len(), SPARES.len());
         drop(store);
         fs::remove_dir_all(dir).unwrap();
     }
@@ -361,9 +418,9 @@ mod tests {
             condition: 83,
             slot: 9,
         };
-        camp.chest.0.insert(9, Instance { slot: 8, ..catch });
-        camp.next = 10;
-        assert!(camp.apply(&defs, 2, LOCKER, Action::Take(9).request(1)));
+        camp.chest.0.insert(15, Instance { slot: 12, ..catch });
+        camp.next = 16;
+        assert!(camp.apply(&defs, 2, LOCKER, Action::Take(15).request(1)));
         store.reconcile(&mut camp, vec![(3, b.clone())]);
         assert!(camp.members[&3].pack.0.is_empty());
         store.flush(&camp, &defs).unwrap();
@@ -372,12 +429,12 @@ mod tests {
         store.reconcile(&mut camp, vec![(2, b), (8, a)]);
         assert_eq!(camp.seed, 121212);
         assert!(camp.members[&2].pack.0.is_empty());
-        assert_eq!(camp.members[&8].pack.0[&9], catch);
+        assert_eq!(camp.members[&8].pack.0[&15], catch);
         assert_eq!(camp.members[&8].pack.grams(), 723);
         assert_eq!(camp.members[&8].ack, 0);
         let wire = encode(&camp);
         assert_eq!(decode(&wire, &defs).unwrap(), camp);
-        camp.chest.0.insert(9, catch);
+        camp.chest.0.insert(15, catch);
         assert!(!camp.valid(&defs));
         drop(store);
         fs::remove_dir_all(dir).unwrap();

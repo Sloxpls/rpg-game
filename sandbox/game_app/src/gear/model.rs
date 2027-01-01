@@ -10,6 +10,9 @@ pub const CHEST: u32 = 60000;
 pub const SLOTS: u8 = 36;
 pub const PILE: Vec3 = Vec3::new(1.5, 0., -5.);
 pub const LOCKER: Vec3 = Vec3::new(5., 0., -4.);
+pub const SERVICE_POINT: Vec3 = Vec3::new(-4., 0., -5.);
+/// What every world starts with for long trips: fuel cans, drive belts and tool kits.
+pub(super) const SPARES: [Item; 6] = [6, 6, 7, 7, 8, 8];
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -48,7 +51,7 @@ impl Catalog {
         {
             return Err(format!("{path}: invalid perch settings for item 5"));
         }
-        if !(1..=4).all(|id| catalog.0.contains_key(&id)) || !Camp::fresh(&catalog).valid(&catalog)
+        if !(1..=8).all(|id| catalog.0.contains_key(&id)) || !Camp::fresh(&catalog).valid(&catalog)
         {
             return Err(format!("{path}: invalid starting supplies"));
         }
@@ -145,16 +148,28 @@ pub(super) fn unique<'a>(bags: impl Iterator<Item = &'a Bag>, next: Serial) -> b
             .all(|&id| id > 0 && id < next && ids.insert(id))
 }
 
+/// Add the spares that fit. Saves from before they existed get them once.
+pub(super) fn supply(chest: &mut Bag, next: &mut Serial, defs: &Catalog) {
+    for kind in SPARES {
+        if chest.insert(defs, CHEST, *next, Instance::new(kind, defs.0[&kind].grams)) {
+            *next += 1;
+        }
+    }
+}
+
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Target {
     Wood,
     Chest,
+    Service,
 }
 pub fn target(pos: Vec3) -> Option<Target> {
     if pos.distance(PILE) <= 2.35 {
         Some(Target::Wood)
     } else if pos.distance(LOCKER) <= 2.35 {
         Some(Target::Chest)
+    } else if pos.distance(SERVICE_POINT) <= 2.35 {
+        Some(Target::Service)
     } else {
         None
     }
@@ -167,12 +182,21 @@ pub enum Action {
     Store(Serial),
     Take(Serial),
     Fish(super::fishing::Input),
+    /// Refuel and repair at the camp.
+    Service,
+    /// Use a carried item on the nearest machine.
+    Use(Serial),
 }
+/// Low command bytes after the 144 that move items.
+pub const SERVICE: u8 = 152;
+pub const USE: u8 = 153;
 impl Action {
     pub fn request(self, seq: u32) -> u64 {
         let op = match self {
             Self::Fish(input) => input as u64,
             Self::Gather => 1,
+            Self::Service => u64::from(SERVICE),
+            Self::Use(id) => u64::from(USE) | (u64::from(id) << 8),
             Self::Move(id, to, chest) => {
                 (u64::from(id) << 8) | (8 + u64::from(to) + if chest { 72 } else { 0 })
             }
@@ -200,6 +224,9 @@ pub struct Camp {
     pub logs: u8,
     pub chest: Bag,
     pub members: BTreeMap<u64, Member>,
+    /// Machines by their number in the session.
+    #[serde(default)]
+    pub sleds: BTreeMap<u8, super::sled::Sled>,
 }
 impl Camp {
     pub fn fresh(defs: &Catalog) -> Self {
@@ -215,10 +242,13 @@ impl Camp {
                 },
             );
         }
+        let mut next = 9;
+        supply(&mut chest, &mut next, defs);
         Self {
+            sleds: BTreeMap::new(),
             holes: vec![],
             seed: crate::wilds::DEFAULT_SEED,
-            next: 9,
+            next,
             logs: 12,
             chest,
             members: BTreeMap::new(),
@@ -227,6 +257,8 @@ impl Camp {
     pub fn valid(&self, defs: &Catalog) -> bool {
         super::fishing::valid(self)
             && self.logs <= 12
+            && self.sleds.len() <= game_network::CAPACITY
+            && self.sleds.values().all(super::sled::Sled::valid)
             && unique(
                 std::iter::once(&self.chest).chain(self.members.values().map(|m| &m.pack)),
                 self.next,

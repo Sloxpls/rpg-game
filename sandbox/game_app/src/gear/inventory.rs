@@ -203,7 +203,7 @@ mod tests {
                 assert!(c.valid(&defs));
             }
             assert!(c.members[&1].pack.0.is_empty());
-            assert_eq!(c.chest.0.len(), 7);
+            assert_eq!(c.chest.0.len(), 13);
         }
     }
 }

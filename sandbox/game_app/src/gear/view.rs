@@ -108,6 +108,9 @@ pub(super) fn draw(
         if matches!(u.kind, 2..=4) && !machines.carries(player) {
             line.push_str("   LMB  Use");
         }
+        if let Some(verb) = sled::verb(u.kind).filter(|_| !machines.carries(player)) {
+            let _ = write!(line, " {}%   LMB  {verb}", u.condition);
+        }
     }
     let key = if machines.can_mount(player, pose.translation) {
         "F"
@@ -117,6 +120,9 @@ pub(super) fn draw(
     match at {
         Some(Target::Wood) if camp.logs > 0 => {
             let _ = write!(line, "\n{key}   Collect firewood  ({})", camp.logs);
+        }
+        Some(Target::Service) => {
+            let _ = write!(line, "\n{key}   Refuel and repair");
         }
         Some(Target::Chest) if !panel.open => {
             let _ = write!(line, "\n{key}   Open supply cache");

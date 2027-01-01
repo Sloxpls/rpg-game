@@ -6,4 +6,5 @@
     (id: 5, name: "Perch", variable_weight: true, perch: Some((min_g: 80, max_g: 1350, wait_s: 6.0, strike_s: 1.4)), grams: 400, stack: 20),
     (id: 6, name: "Fuel can", grams: 4500, stack: 2),
     (id: 7, name: "Drive belt", grams: 850, stack: 3),
+    (id: 8, name: "Tool kit", grams: 2000, stack: 3),
 ]

@@ -12,7 +12,7 @@ use game_sessions::StartMode;
 use game_world::Phase;
 
 /// Winter Valley's session format. Change the version when older builds can no longer join.
-const PROTOCOL: SessionProtocol = SessionProtocol::new("rpg-game/session/8");
+const PROTOCOL: SessionProtocol = SessionProtocol::new("rpg-game/session/9");
 
 pub(super) struct MenuPlugin;
 

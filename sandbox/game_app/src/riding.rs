@@ -41,7 +41,7 @@ fn equip(mut commands: Commands, model: Res<Model>, new: Query<Entity, New>) {
 fn control(mut machines: Query<(&Snowmobile, &mut VehicleControl)>) {
     for (sled, mut control) in &mut machines {
         *control = VehicleControl {
-            throttle: sled.throttle,
+            throttle: sled.throttle * (1. - sled.weakness),
             brake: sled.brake,
             steer: sled.ski_angle,
             lean: sled.lean,

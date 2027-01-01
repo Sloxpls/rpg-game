@@ -1,0 +1,18 @@
+# 019 · Fuel, belt wear and damage
+
+**Requested by the owner on 2027-01-01.** Implemented in step V0.1.4g. The owner asked for fuel, damage and repairs so that long trips need planning. The numbers and details below are defaults that playing can change.
+
+## What
+
+- **Three values.** Each machine has fuel in millilitres, and a drive belt and body in hundredths of a percent. An empty tank or broken belt stops the engine. Damage only weakens it, down to 45 % of its pull, so a crash never ends a trip by itself.
+- **Use.** Fuel follows throttle and belt speed. The belt wears with throttle and much faster when the track spins. Damage comes from sudden changes of velocity within one simulation step, which the engine reports as `VehicleState::knock`. Eight machines at full throttle for 20 seconds over real terrain only passed the limit in about a dozen steps, nearly all of them collisions.
+- **Repairs.** A carried fuel can, belt or tool kit works anywhere. The camp refuels and repairs for free, and refills cans.
+- **Authority.** The computer that simulates a machine measures its use, applies an empty tank at once and reports once a second. The host limits each report, ignores senders more than 60 m from the machine, keeps the values and decides all repairs.
+- **Saving.** Each player's own machine is stored under the same lasting identity as the backpack. Save version 4 adds them, and gives older worlds the spares once. Wear is saved every 30 seconds and when the world or game closes. Session ID 9 keeps older builds out.
+
+## Consequences
+
+- Sleds still return to the start with each session, so nobody is stranded for good. Saving positions later needs another way out, such as towing.
+- Belts and tool kits are limited until the shop in V0.1.6.
+- Wear travels with the complete shared state, at most every two seconds.
+- A modified guest can under-report its own use, as with its driving.

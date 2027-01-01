@@ -1,7 +1,6 @@
 mod track;
 mod vehicles;
 
-#[cfg(test)]
 pub(super) use vehicles::SessionVehicle;
 
 use bevy::prelude::*;
@@ -19,6 +18,7 @@ use crate::menu::Selection;
 pub(super) const EQUIPMENT: u8 = 1;
 const RIDE: u8 = 2;
 pub(super) const SNOW: u8 = 3;
+pub(super) const SLED: u8 = 4;
 
 /// Equipment commands received by the host, waiting for the gear rules.
 #[derive(Resource, Default)]
@@ -28,12 +28,17 @@ pub(super) struct EquipmentCommands(pub Vec<(u64, Vec<u8>)>);
 #[derive(Resource, Default)]
 pub(super) struct SnowCommands(pub Vec<(u64, Vec<u8>)>);
 
+/// Fuel and wear reported by drivers, waiting for the gear rules.
+#[derive(Resource, Default)]
+pub(super) struct SledCommands(pub Vec<(u64, Vec<u8>)>);
+
 pub(super) struct MultiplayerPlugin;
 impl Plugin for MultiplayerPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<GuestSample>()
             .init_resource::<EquipmentCommands>()
             .init_resource::<SnowCommands>()
+            .init_resource::<SledCommands>()
             .init_resource::<vehicles::GuestRide>()
             .add_systems(
                 Update,
@@ -83,6 +88,7 @@ fn cleanup(mut commands: Commands) {
     commands.insert_resource(GuestSample::default());
     commands.insert_resource(EquipmentCommands::default());
     commands.insert_resource(SnowCommands::default());
+    commands.insert_resource(SledCommands::default());
     commands.insert_resource(vehicles::GuestRide::default());
 }
 
@@ -199,6 +205,10 @@ fn sync_session(world: &mut World) {
                     .push((id, message.to_vec())),
                 Some((&SNOW, message)) => world
                     .resource_mut::<SnowCommands>()
+                    .0
+                    .push((id, message.to_vec())),
+                Some((&SLED, message)) => world
+                    .resource_mut::<SledCommands>()
                     .0
                     .push((id, message.to_vec())),
                 Some((&RIDE, message)) => {

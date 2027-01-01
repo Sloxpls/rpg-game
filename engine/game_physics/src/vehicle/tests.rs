@@ -251,7 +251,15 @@ fn a_wall_stops_the_hull() {
         BoxSize(Vec3::new(20., 4., 1.)),
         Transform::from_xyz(0., 2., -30.),
     ));
-    rig.run(6., throttle(1.));
+    let mut hardest = 0_f32;
+    for frame in 0..360 {
+        rig.run(1. / 59., throttle(1.));
+        let knock = rig.state().knock;
+        // Nothing stands out before the wall.
+        assert!(frame > 120 || knock < 1.5, "{frame}: {knock}");
+        hardest = hardest.max(knock);
+    }
+    assert!(hardest > 8., "{hardest}");
     let pose = rig.pose();
     assert!((-29.5..-25.).contains(&pose.translation.z), "{pose:?}");
     assert!(pose.up().y > 0.8, "{pose:?}");
