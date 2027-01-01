@@ -3,6 +3,8 @@ mod chunk;
 pub(crate) mod lakes;
 mod land;
 mod map;
+mod save;
+mod share;
 mod sky;
 mod surface;
 mod trail;
@@ -19,7 +21,7 @@ pub struct WildsPlugin;
 impl Plugin for WildsPlugin {
     fn build(&self, app: &mut App) {
         app.insert_resource(sky::environment())
-            .add_systems(OnEnter(Phase::Sandbox), (begin, sky::spawn))
+            .add_systems(OnEnter(Phase::Sandbox), (begin, share::begin, sky::spawn))
             .add_systems(PreUpdate, stream.run_if(in_state(Phase::Sandbox)))
             .add_systems(
                 FixedUpdate,
@@ -29,10 +31,17 @@ impl Plugin for WildsPlugin {
             )
             .add_systems(
                 Update,
-                (map::update, carve).run_if(in_state(Phase::Sandbox)),
+                (map::update, share::exchange, carve.after(share::exchange))
+                    .run_if(in_state(Phase::Sandbox)),
             )
             .add_systems(PostUpdate, sky::follow.before(TransformSystems::Propagate))
-            .add_systems(OnExit(Phase::Sandbox), end);
+            .add_systems(
+                Last,
+                (save::regularly, save::finish.run_if(on_message::<AppExit>))
+                    .chain()
+                    .run_if(in_state(Phase::Sandbox)),
+            )
+            .add_systems(OnExit(Phase::Sandbox), (save::finish, end).chain());
     }
 }
 
@@ -61,6 +70,8 @@ fn end(mut commands: Commands) {
     commands.remove_resource::<Stream>();
     commands.remove_resource::<game_physics::GroundCover>();
     commands.remove_resource::<trail::Trails>();
+    commands.remove_resource::<save::Archive>();
+    commands.remove_resource::<share::Exchange>();
     commands.remove_resource::<map::Atlas>();
 }
 
@@ -88,19 +99,27 @@ fn stream(
     mut commands: Commands,
     mut world: ResMut<Stream>,
     camp: Option<Res<crate::gear::model::Camp>>,
-    trails: Option<Res<trail::Trails>>,
+    (trails, file): (
+        Option<Res<trail::Trails>>,
+        Option<Res<crate::gear::WorldFile>>,
+    ),
     mut meshes: ResMut<Assets<Mesh>>,
     players: Query<(&Transform, Has<CameraTarget>), With<Player>>,
 ) {
+    let mut trails = trails.map(|trails| trails.clone());
     let seed = camp.map_or(DEFAULT_SEED, |c| c.seed);
     if world.seed != Some(seed) {
         world.seed = Some(seed);
-        let trails = trail::Trails::new(seed);
-        commands.insert_resource(trails.clone());
+        let fresh = trail::Trails::new(seed);
+        if let Some(file) = file {
+            commands.insert_resource(save::Archive::open(&file, &fresh));
+        }
+        trails = Some(fresh.clone());
+        commands.insert_resource(fresh.clone());
         commands.insert_resource(game_physics::GroundCover::new(move |at| {
             let mut ground = land::ground(seed, at);
             if ground.loose > 0. {
-                ground.rut = trails.read().packed(at.xz());
+                ground.rut = fresh.read().packed(at.xz());
             }
             ground
         }));
@@ -343,6 +362,43 @@ fn drive_across_ice_and_stream_past_the_original_world() {
     assert!(!stream.physical.contains_key(&IVec2::new(1, -1)));
 }
 
+/// Places with deep, fairly level snow and about 24 m of room ahead.
+#[cfg(test)]
+pub(crate) fn deep_starts() -> impl Iterator<Item = Vec3> {
+    let seed = DEFAULT_SEED;
+    let deep = move |p: Vec2| {
+        let h = land::height(seed, p);
+        h > land::ICE + 1. && land::loose_snow(seed, p, h) > 0.5
+    };
+    let level = move |p: Vec2| {
+        (land::height(seed, p) - land::height(seed, p - Vec2::Y * 24.)).abs() < 1.5
+            && !square(IVec2::ZERO, 5).any(|c| {
+                land::feature(seed, (p / 6.).floor().as_ivec2() + c)
+                    .is_some_and(|f| (f.point.x - p.x).abs() < 3.)
+            })
+    };
+    square(IVec2::ZERO, 60)
+        .map(|c| c.as_vec2() * 7.)
+        .filter(move |&p| (0..5).all(|i| deep(p - Vec2::Y * i as f32 * 6.)) && level(p))
+        .map(move |p| p.extend(land::height(seed, p) + 0.1).xzy())
+}
+
+/// Every pressed quad in a running game, in a stable order.
+#[cfg(test)]
+pub(crate) fn pressed_snow(app: &App) -> Vec<([i32; 2], Vec<i8>)> {
+    let Some(trails) = app.world().get_resource::<trail::Trails>() else {
+        return vec![];
+    };
+    let field = trails.read();
+    let mut quads: Vec<_> = field
+        .pressed()
+        .into_iter()
+        .map(|quad| (quad.to_array(), field.cells(quad).unwrap().to_vec()))
+        .collect();
+    quads.sort();
+    quads
+}
+
 #[test]
 fn a_machine_leaves_a_rut_that_is_seen_and_felt() {
     use game_physics::{GroundCover, Vehicle, VehicleControl, VehicleState};
@@ -364,24 +420,9 @@ fn a_machine_leaves_a_rut_that_is_seen_and_felt() {
     .add_systems(Update, carve);
     app.finish();
     app.cleanup();
-    // Deep, fairly level snow with room ahead.
     let seed = DEFAULT_SEED;
-    let deep = |p: Vec2| {
-        let h = land::height(seed, p);
-        h > land::ICE + 1. && land::loose_snow(seed, p, h) > 0.5
-    };
-    let level = |p: Vec2| {
-        (land::height(seed, p) - land::height(seed, p - Vec2::Y * 24.)).abs() < 1.5
-            && !square(IVec2::ZERO, 5).any(|c| {
-                land::feature(seed, (p / 6.).floor().as_ivec2() + c)
-                    .is_some_and(|f| (f.point.x - p.x).abs() < 3.)
-            })
-    };
-    let start = square(IVec2::ZERO, 60)
-        .map(|c| c.as_vec2() * 7.)
-        .find(|&p| (0..5).all(|i| deep(p - Vec2::Y * i as f32 * 6.)) && level(p))
-        .expect("deep snow");
-    let pose = Transform::from_translation(start.extend(land::height(seed, start) + 0.1).xzy());
+    let pose = Transform::from_translation(deep_starts().next().expect("deep snow"));
+    let start = pose.translation.xz();
     let machine = app
         .world_mut()
         .spawn((

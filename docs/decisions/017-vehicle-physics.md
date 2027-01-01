@@ -31,7 +31,7 @@ Each 3 m terrain quad gets a 12.5 cm grid when a machine first presses it. Quads
 
 A belt that spins under a machine slower than 1 m/s digs until the hull would rest on the snow. Backing up fills the hole, and so does parking.
 
-Tracks last for the session on each computer. Every computer derives the tracks of remote machines from their poses, so these can differ slightly. Sharing and saving follow in V0.1.4d. Memory grows with the driven distance by roughly 0.5 MB per km. People on foot still walk at the height of the untouched snow.
+Tracks are shared between players and saved with the world, see [decision 018](018-shared-snow.md). Memory grows with the driven distance by roughly 0.5 MB per km. People on foot still walk at the height of the untouched snow.
 
 ## Alternatives
 

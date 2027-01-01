@@ -628,3 +628,93 @@ fn shared_ice_hole_and_independent_catches() {
     assert_eq!(*h.world().resource::<Camp>(), *g.world().resource::<Camp>());
     assert_eq!(h.world().resource::<Camp>().next, 11);
 }
+
+#[test]
+fn pressed_snow_is_shared_reaches_late_guests_and_survives_a_restart() {
+    use crate::{gear::SaveFolder, wilds::pressed_snow};
+    let dir = std::env::temp_dir().join(format!("wv-snow-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let open = |name: &str| {
+        let mut app = app();
+        app.insert_resource(SaveFolder(dir.join(name)));
+        app
+    };
+    let (mut h, mut g) = connect_pair(open("server"), open("client"));
+    let id = g.world().resource::<NetworkPlay>().local_id;
+    until(&mut h, &mut g, |_, g| !poses(g)[1].3);
+    press_ride(&mut h);
+    press_ride(&mut g);
+    until(&mut h, &mut g, |h, g| {
+        poses(g)[1].3 && machines(h).iter().all(|m| m.1.is_none()) && !poses(h)[1].3
+    });
+    // Everyone moves to deep snow, each beside a machine of their own.
+    let starts: Vec<_> = crate::wilds::deep_starts().collect();
+    let first = starts[0];
+    let second = *starts
+        .iter()
+        .find(|at| (15. ..80.).contains(&at.distance(first)))
+        .unwrap();
+    let world = h.world_mut();
+    let mut sleds = world.query_filtered::<&mut Transform, With<Snowmobile>>();
+    for (mut pose, at) in sleds.iter_mut(world).zip([first, second]) {
+        *pose = Transform::from_translation(at);
+    }
+    move_player(&mut h, 1, first + Vec3::X);
+    move_player(&mut h, id, second + Vec3::X);
+    until(&mut h, &mut g, |_, g| {
+        poses(g)[1].1.distance(second) < 1.5
+            && machines(g).iter().any(|m| m.0.distance(second) < 1.)
+    });
+    press_ride(&mut h);
+    press_ride(&mut g);
+    until(&mut h, &mut g, |h, g| {
+        !poses(g)[1].3 && machines(h).iter().all(|m| m.1.is_some())
+    });
+    for app in [&mut h, &mut g] {
+        app.world_mut().resource_mut::<Actions>().drive = 1.;
+    }
+    for _ in 0..100 {
+        tick(&mut h, &mut g);
+    }
+    for app in [&mut h, &mut g] {
+        *app.world_mut().resource_mut::<Actions>() = default();
+        app.world_mut().resource_mut::<RideActions>().brake = true;
+    }
+    for _ in 0..60 {
+        tick(&mut h, &mut g);
+    }
+    until(&mut h, &mut g, |h, g| pressed_snow(h) == pressed_snow(g));
+    let near = |app: &App, at: Vec3| {
+        pressed_snow(app)
+            .iter()
+            .filter(|(quad, _)| (IVec2::from(*quad).as_vec2() * 3.).distance(at.xz()) < 8.)
+            .count()
+    };
+    assert!(near(&h, first) > 2 && near(&h, second) > 2);
+
+    // A third player joins afterwards and sees all of it.
+    let code = h.world().resource::<Selection>().session.as_ref().unwrap();
+    let code = code.invite_code().unwrap();
+    let mut late = open("late");
+    {
+        let mut menu = late.world_mut().resource_mut::<Selection>();
+        menu.show(Screen::Join);
+        menu.join_code(&code);
+    }
+    until(&mut h, &mut late, |h, late| {
+        g.update();
+        !pressed_snow(h).is_empty() && pressed_snow(h) == pressed_snow(late)
+    });
+    let snow = pressed_snow(&h);
+    drop((g, late));
+    tap(&mut h, KeyCode::Escape);
+    assert!(h.world().resource::<Selection>().session.is_none());
+
+    let (h, g) = connect_pair(open("server"), open("client"));
+    assert_eq!(pressed_snow(&h), snow);
+    drop((h, g));
+    for guest in ["client", "late"] {
+        assert!(!dir.join(guest).exists());
+    }
+    std::fs::remove_dir_all(dir).unwrap();
+}

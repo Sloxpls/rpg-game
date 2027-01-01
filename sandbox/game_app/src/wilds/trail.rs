@@ -1,10 +1,11 @@
 //! Snow that machines have pressed down. One fine grid per terrain quad, created on first use.
 //! The physics and the visible surface read the same grid.
+//! Strokes and quads merge to the same result in any order and any number of times, so players
+//! can exchange them freely. See decision 018.
 use super::land::{ICE, STEP, height, loose_snow};
 use bevy::prelude::*;
 use game_core::ExternalMotion;
 use game_physics::{Vehicle, VehicleState};
-use game_player::Snowmobile;
 use std::{
     collections::{HashMap, HashSet, VecDeque},
     sync::{Arc, PoisonError, RwLock, RwLockReadGuard, RwLockWriteGuard},
@@ -13,6 +14,8 @@ use std::{
 /// Grid cells along one side of a terrain quad, 12.5 cm each.
 pub const CELLS: i32 = 24;
 pub const CELL: f32 = STEP as f32 / CELLS as f32;
+/// Number of grid cells in a quad.
+pub const AREA: usize = (CELLS * CELLS) as usize;
 /// Depths are stored in steps of 5 mm.
 const UNIT: f32 = 0.005;
 /// Width of the slope from the bottom of a rut to the surface.
@@ -26,9 +29,9 @@ const LEFT_BEHIND: f32 = 2.4;
 #[derive(Clone)]
 struct Tile {
     /// Visible depth, negative for banks.
-    shown: [i8; (CELLS * CELLS) as usize],
+    shown: [i8; AREA],
     /// Packed depth for the physics.
-    packed: [i8; (CELLS * CELLS) as usize],
+    packed: [i8; AREA],
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -37,12 +40,101 @@ enum Layer {
     Packed,
 }
 
-#[derive(Clone, Copy, Debug)]
-struct Stroke {
-    from: Vec2,
-    to: Vec2,
-    half_width: f32,
-    depth: f32,
+/// Snow pressed down along a short line. Whole numbers give every computer the same result.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Stroke {
+    /// End and the way back to the start, in centimetres.
+    to: IVec2,
+    back: IVec2,
+    /// In steps of `UNIT`.
+    depth: u8,
+    belt: bool,
+}
+
+impl Stroke {
+    pub const BYTES: usize = 13;
+    const LONGEST: f32 = 3.;
+
+    fn new(seed: u32, from: Vec2, to: Vec2, depth: f32, belt: bool) -> Self {
+        let cm = |p: Vec2| (p * 100.).round().as_ivec2();
+        let end = cm(to);
+        let mut stroke = Self {
+            to: end,
+            back: cm(from) - end,
+            depth: 0,
+            belt,
+        };
+        let depth = (depth / UNIT).round().clamp(0., 127.) as u8;
+        stroke.depth = depth.min(stroke.deepest(seed));
+        stroke
+    }
+
+    pub fn end(&self) -> Vec2 {
+        self.to.as_vec2() / 100.
+    }
+
+    /// A machine never presses quite through the loose snow.
+    fn deepest(&self, seed: u32) -> u8 {
+        let p = self.end();
+        (loose_snow(seed, p, height(seed, p)) * 0.9 / UNIT).clamp(0., 127.) as u8
+    }
+
+    /// Whether a machine could have made this stroke in this world.
+    pub fn possible(&self, seed: u32) -> bool {
+        self.back.as_vec2().length() / 100. < Self::LONGEST + 0.1
+            && (1..=self.deepest(seed).saturating_add(1)).contains(&self.depth)
+    }
+
+    pub fn write(&self, bytes: &mut Vec<u8>) {
+        bytes.extend(self.to.x.to_le_bytes());
+        bytes.extend(self.to.y.to_le_bytes());
+        bytes.extend((self.back.x as i16).to_le_bytes());
+        bytes.extend((self.back.y as i16).to_le_bytes());
+        bytes.push(self.depth | u8::from(self.belt) << 7);
+    }
+
+    /// None unless the bytes hold whole strokes.
+    pub fn read_all(bytes: &[u8]) -> Option<Vec<Self>> {
+        let (strokes, rest) = bytes.as_chunks::<{ Self::BYTES }>();
+        rest.is_empty().then(|| {
+            strokes
+                .iter()
+                .map(|&[a, b, c, d, e, f, g, h, i, j, k, l, depth]| Self {
+                    to: IVec2::new(
+                        i32::from_le_bytes([a, b, c, d]),
+                        i32::from_le_bytes([e, f, g, h]),
+                    ),
+                    back: IVec2::new(
+                        i16::from_le_bytes([i, j]).into(),
+                        i16::from_le_bytes([k, l]).into(),
+                    ),
+                    depth: depth & 127,
+                    belt: depth > 127,
+                })
+                .collect()
+        })
+    }
+
+    fn half_width(&self) -> f32 {
+        if self.belt { 0.13 } else { 0.07 }
+    }
+
+    /// Lowest and highest grid node that the stroke and its banks can change.
+    fn nodes(&self) -> (IVec2, IVec2) {
+        let (to, from) = (self.end(), (self.to + self.back).as_vec2() / 100.);
+        let reach = self.half_width() + EDGE + BANK.0;
+        (
+            ((from.min(to) - reach) / CELL).floor().as_ivec2(),
+            ((from.max(to) + reach) / CELL).ceil().as_ivec2(),
+        )
+    }
+
+    /// Every quad the stroke can change.
+    pub fn quads(&self) -> impl Iterator<Item = IVec2> + use<> {
+        let (low, high) = self.nodes();
+        let (low, high) = (split(low).0, split(high).0);
+        (low.y..=high.y).flat_map(move |y| (low.x..=high.x).map(move |x| IVec2::new(x, y)))
+    }
 }
 
 #[derive(Default)]
@@ -51,6 +143,10 @@ pub struct Field {
     /// None marks a quad with lake ice, which keeps its surface.
     tiles: HashMap<IVec2, Option<Box<Tile>>>,
     changed: HashSet<IVec2>,
+    /// Strokes of the machines this computer simulates, for the other players.
+    drawn: Vec<Stroke>,
+    /// Changed since the last save.
+    unsaved: bool,
 }
 
 fn split(node: IVec2) -> (IVec2, usize) {
@@ -60,6 +156,14 @@ fn split(node: IVec2) -> (IVec2, usize) {
 }
 
 impl Field {
+    pub fn new(seed: u32) -> Self {
+        Self { seed, ..default() }
+    }
+
+    pub fn seed(&self) -> u32 {
+        self.seed
+    }
+
     fn open(&mut self, tile: IVec2) -> bool {
         let seed = self.seed;
         self.tiles
@@ -70,8 +174,8 @@ impl Field {
                 let ice = frozen(1, 0) && frozen(0, 1) && (frozen(0, 0) || frozen(1, 1));
                 (!ice).then(|| {
                     Box::new(Tile {
-                        shown: [0; (CELLS * CELLS) as usize],
-                        packed: [0; (CELLS * CELLS) as usize],
+                        shown: [0; AREA],
+                        packed: [0; AREA],
                     })
                 })
             })
@@ -84,6 +188,67 @@ impl Field {
 
     pub fn take_changed(&mut self) -> HashSet<IVec2> {
         std::mem::take(&mut self.changed)
+    }
+
+    pub fn take_drawn(&mut self) -> Vec<Stroke> {
+        std::mem::take(&mut self.drawn)
+    }
+
+    pub fn unsaved(&self) -> bool {
+        self.unsaved
+    }
+
+    pub fn set_unsaved(&mut self, unsaved: bool) {
+        self.unsaved = unsaved;
+    }
+
+    /// Every quad with pressed snow, in no particular order.
+    pub fn pressed(&self) -> Vec<IVec2> {
+        self.tiles
+            .iter()
+            .filter(|(_, tile)| tile.as_ref().is_some_and(|tile| tile.shown != [0; AREA]))
+            .map(|(&quad, _)| quad)
+            .collect()
+    }
+
+    /// The visible depths of a quad. They hold everything others need to know about it.
+    pub fn cells(&self, quad: IVec2) -> Option<&[i8; AREA]> {
+        self.tiles.get(&quad)?.as_ref().map(|tile| &tile.shown)
+    }
+
+    /// Add a quad from a save or another player to what is known here.
+    pub fn merge(&mut self, quad: IVec2, cells: &[i8; AREA]) {
+        // Neighbours draw the nodes along the shared edges too.
+        let side = CELLS as usize;
+        let left = cells.iter().step_by(side).any(|&cell| cell != 0);
+        let back = cells[..side].iter().any(|&cell| cell != 0);
+        for (used, step) in [
+            (left, IVec2::NEG_X),
+            (back, IVec2::NEG_Y),
+            (left && back, IVec2::NEG_ONE),
+        ] {
+            if used && self.open(quad + step) {
+                self.changed.insert(quad + step);
+            }
+        }
+        if !self.open(quad) {
+            return;
+        }
+        let Some(Some(tile)) = self.tiles.get_mut(&quad) else {
+            return;
+        };
+        for (i, &value) in cells.iter().enumerate() {
+            for (cell, value) in [
+                (&mut tile.shown[i], value),
+                (&mut tile.packed[i], value.max(0)),
+            ] {
+                if deeper(value, *cell) {
+                    *cell = value;
+                }
+            }
+        }
+        self.changed.insert(quad);
+        self.unsaved = true;
     }
 
     fn read(&self, node: IVec2, layer: Layer) -> f32 {
@@ -116,8 +281,7 @@ impl Field {
         row(0).lerp(row(1), t.y)
     }
 
-    fn write(&mut self, node: IVec2, value: f32, layer: Layer) {
-        let value = (value / UNIT).round().clamp(-127., 127.) as i8;
+    fn write(&mut self, node: IVec2, value: i8, layer: Layer) {
         let (tile, index) = split(node);
         // Quads share the nodes along their edges. All of them must be able to follow.
         let back = IVec2::new(
@@ -140,30 +304,34 @@ impl Field {
             Layer::Shown => &mut cells.shown[index],
             Layer::Packed => &mut cells.packed[index],
         };
-        // Ruts only get deeper, and banks never fill a rut.
-        if value > (*cell).max(0) || (value < *cell && *cell <= 0) {
+        if deeper(value, *cell) {
             *cell = value;
             if layer == Layer::Shown {
                 self.changed.extend(sharing);
+                self.unsaved = true;
             }
         }
     }
 
+    /// Press a stroke from another player's machine. It is not under any machine here.
+    pub fn follow(&mut self, stroke: Stroke) {
+        self.press(stroke, Layer::Shown);
+        self.press(stroke, Layer::Packed);
+    }
+
     fn press(&mut self, stroke: Stroke, layer: Layer) {
-        let Stroke {
-            from,
-            to,
-            half_width,
-            depth,
-        } = stroke;
-        let reach = half_width + EDGE + BANK.0;
-        let low = ((from.min(to) - reach) / CELL).floor().as_ivec2();
-        let high = ((from.max(to) + reach) / CELL).ceil().as_ivec2();
+        // Work from the end of the stroke. Small numbers keep the precision far from the start.
+        let origin = stroke.to.div_euclid(IVec2::splat(STEP * 100)) * STEP;
+        let to = (stroke.to - origin * 100).as_vec2() / 100.;
+        let from = (stroke.to + stroke.back - origin * 100).as_vec2() / 100.;
+        let first = origin / STEP * CELLS;
+        let (half_width, depth) = (stroke.half_width(), f32::from(stroke.depth));
+        let (low, high) = stroke.nodes();
         let along = to - from;
         for y in low.y..=high.y {
             for x in low.x..=high.x {
                 let node = IVec2::new(x, y);
-                let p = node.as_vec2() * CELL;
+                let p = (node - first).as_vec2() * CELL;
                 let t = (p - from).dot(along) / along.length_squared().max(1e-6);
                 let beside = p.distance(from + along * t.clamp(0., 1.)) - half_width;
                 let value = if beside < EDGE {
@@ -173,11 +341,16 @@ impl Field {
                     -depth * BANK.1 * (t * std::f32::consts::PI).sin()
                 };
                 if value > 0. || layer == Layer::Shown {
-                    self.write(node, value, layer);
+                    self.write(node, value.round() as i8, layer);
                 }
             }
         }
     }
+}
+
+/// Ruts only get deeper, and banks never fill a rut. The order of changes does not matter.
+fn deeper(value: i8, cell: i8) -> bool {
+    value > cell.max(0) || (value < cell && cell <= 0)
 }
 
 /// Shared with the physics, which asks for the ground at any point.
@@ -186,7 +359,7 @@ pub struct Trails(Arc<RwLock<Field>>);
 
 impl Trails {
     pub fn new(seed: u32) -> Self {
-        Self(Arc::new(RwLock::new(Field { seed, ..default() })))
+        Self(Arc::new(RwLock::new(Field::new(seed))))
     }
     pub fn read(&self) -> RwLockReadGuard<'_, Field> {
         self.0.read().unwrap_or_else(PoisonError::into_inner)
@@ -209,62 +382,56 @@ type Machine<'a> = (
     &'a Transform,
     &'a Vehicle,
     &'a VehicleState,
-    &'a Snowmobile,
     Has<ExternalMotion>,
     Option<&'a mut Wake>,
 );
 
-/// Press the snow under every machine, including those that other computers simulate.
+/// Press the snow under every machine this computer simulates. Others send theirs.
 pub fn mark(mut commands: Commands, trails: Option<Res<Trails>>, mut machines: Query<Machine>) {
     let Some(trails) = trails else { return };
-    for (entity, pose, vehicle, state, sled, external, wake) in &mut machines {
+    for (entity, pose, vehicle, state, external, wake) in &mut machines {
         let Some(mut wake) = wake else {
             commands.entity(entity).insert(Wake::default());
             continue;
         };
         let wake = &mut *wake;
         let seed = trails.read().seed;
+        if external {
+            wake.last.clear();
+        }
         for (i, (point, belt)) in vehicle.runner_points().enumerate() {
+            if external {
+                break;
+            }
             if wake.last.len() <= i {
                 wake.last.push(None);
             }
-            let at = pose.transform_point(point);
-            let p = at.xz();
-            let h = height(seed, p);
-            let pressed = if external {
-                // Poses do not carry the sinking, but they show how low the machine rides.
-                (sled.grounded && at.y < h + 0.15).then_some(h - at.y)
-            } else {
-                state.pressed.get(i).copied().flatten()
-            };
-            let Some(depth) = pressed else {
+            let p = pose.transform_point(point).xz();
+            let Some(depth) = state.pressed.get(i).copied().flatten() else {
                 wake.last[i] = None;
                 continue;
             };
-            let depth = depth.min(loose_snow(seed, p, h) * 0.9);
             let (from, before) = wake.last[i]
-                .filter(|(last, _)| last.distance(p) < 3.)
+                .filter(|(last, _)| last.distance(p) < Stroke::LONGEST)
                 .unwrap_or((p, 0.));
             if from.distance(p) < 0.04 && depth < before + 0.01 {
                 continue;
             }
             wake.last[i] = Some((p, depth));
-            if depth < 0.01 {
+            let stroke = Stroke::new(seed, from, p, depth, belt);
+            if stroke.depth < 2 {
                 continue;
             }
-            let stroke = Stroke {
-                from,
-                to: p,
-                half_width: if belt { 0.13 } else { 0.07 },
-                depth,
-            };
-            trails.write().press(stroke, Layer::Shown);
+            let mut field = trails.write();
+            field.press(stroke, Layer::Shown);
+            field.drawn.push(stroke);
+            drop(field);
             wake.under.push_back(stroke);
         }
         let middle = pose.translation.xz();
         while let Some(stroke) = wake
             .under
-            .pop_front_if(|stroke| stroke.to.distance(middle) > LEFT_BEHIND)
+            .pop_front_if(|stroke| stroke.end().distance(middle) > LEFT_BEHIND)
         {
             trails.write().press(stroke, Layer::Packed);
         }
@@ -279,11 +446,80 @@ mod tests {
     /// A stroke of 6 m on land, across several quads.
     fn stroke() -> Stroke {
         Stroke {
-            from: Vec2::new(-3., 1.),
-            to: Vec2::new(3., 2.),
-            half_width: 0.13,
-            depth: 0.2,
+            to: IVec2::new(300, 200),
+            back: IVec2::new(-600, -100),
+            depth: 40,
+            belt: true,
         }
+    }
+
+    #[test]
+    fn strokes_and_quads_give_the_same_snow_in_any_order() {
+        let strokes: Vec<_> = (0..40)
+            .map(|i| Stroke {
+                to: IVec2::new(i * 37 - 700, (i * 53) % 400 - 200),
+                back: IVec2::new(-150 + i * 7, 90 - i * 5),
+                depth: 10 + (i * 11 % 60) as u8,
+                belt: i % 3 == 0,
+            })
+            .collect();
+        let mut bytes = vec![];
+        for stroke in &strokes {
+            stroke.write(&mut bytes);
+        }
+        assert_eq!(bytes.len(), strokes.len() * Stroke::BYTES);
+        assert_eq!(Stroke::read_all(&bytes).unwrap(), strokes);
+        assert!(Stroke::read_all(&bytes[1..]).is_none());
+
+        let field = || Field {
+            seed: DEFAULT_SEED,
+            ..default()
+        };
+        let (mut first, mut second) = (field(), field());
+        strokes.iter().for_each(|&s| first.follow(s));
+        // The other player gets half of the strokes twice, backwards, and the rest as quads.
+        let mut half = field();
+        strokes[..25].iter().for_each(|&s| half.follow(s));
+        strokes[20..].iter().rev().for_each(|&s| second.follow(s));
+        for quad in half.pressed() {
+            second.merge(quad, half.cells(quad).unwrap());
+            second.merge(quad, half.cells(quad).unwrap());
+        }
+        let quads = |field: &Field| {
+            let mut quads = field.pressed();
+            quads.sort_by_key(|quad| quad.to_array());
+            quads
+        };
+        assert!(quads(&first).len() > 6);
+        assert_eq!(quads(&first), quads(&second));
+        for quad in quads(&first) {
+            assert!(strokes.iter().any(|s| s.quads().any(|q| q == quad)));
+            let [a, b] = [&first, &second].map(|f| f.tiles[&quad].as_ref().unwrap());
+            assert!(a.shown == b.shown && a.packed == b.packed);
+        }
+    }
+
+    #[test]
+    fn impossible_strokes_are_recognized() {
+        let seed = DEFAULT_SEED;
+        // Firmly packed snow at the start, deep snow elsewhere.
+        let fits = |at: Vec2, back, depth| {
+            let stroke = Stroke {
+                back,
+                depth,
+                ..Stroke::new(seed, at, at, 0., true)
+            };
+            stroke.possible(seed)
+        };
+        let deep = (0..400)
+            .map(|i| Vec2::new(i as f32 * 3., 200.))
+            .find(|&p| (0.4..0.6).contains(&loose_snow(seed, p, height(seed, p))))
+            .unwrap();
+        assert!(fits(deep, IVec2::new(40, 0), 50));
+        assert!(!fits(deep, IVec2::new(900, 0), 50));
+        assert!(!fits(deep, IVec2::new(40, 0), 127));
+        assert!(!fits(deep, IVec2::new(40, 0), 0));
+        assert!(!fits(Vec2::new(72., -86.), IVec2::new(40, 0), 50));
     }
 
     #[test]
@@ -304,7 +540,7 @@ mod tests {
         field.take_changed();
         field.press(
             Stroke {
-                depth: 0.1,
+                depth: 20,
                 ..stroke()
             },
             Layer::Shown,
@@ -319,11 +555,10 @@ mod tests {
             seed: DEFAULT_SEED,
             ..default()
         };
-        let middle = Vec2::new(72., -86.);
         field.press(
             Stroke {
-                from: middle,
-                to: middle + Vec2::X * 4.,
+                to: IVec2::new(7600, -8600),
+                back: IVec2::new(-400, 0),
                 ..stroke()
             },
             Layer::Shown,

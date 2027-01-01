@@ -19,6 +19,8 @@ bevy_input = { version = "=0.20.1", default-features = false, features = ["seria
 game_core.workspace = true
 serde.workspace = true
 ron.workspace = true
+# Compresses pressed snow for the save and the network. Bevy's image loader already uses it.
+flate2 = "=1.2.0"
 game_camera = { path = "../../engine/game_camera" }
 game_input = { path = "../../engine/game_input" }
 game_physics = { path = "../../engine/game_physics" }

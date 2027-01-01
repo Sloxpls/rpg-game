@@ -325,6 +325,23 @@ impl NetworkSession {
         std::iter::from_fn(|| incoming.try_recv().ok()).collect()
     }
 
+    /// Queue a message for one guest. Messages arrive once and in order while it is connected.
+    /// Returns false for an unknown player, above `MAX_MESSAGE` bytes or while the queue is full.
+    #[must_use]
+    pub fn send_message(&self, to: PlayerId, message: Vec<u8>) -> bool {
+        let outboxes = self.reliable.outboxes.lock().unwrap();
+        message.len() <= reliable::MAX_MESSAGE
+            && outboxes
+                .get(&to)
+                .is_some_and(|outbox| outbox.try_send(message).is_ok())
+    }
+
+    /// Take the messages from the host since the last call. A full queue pauses the host.
+    pub fn take_messages(&self) -> Vec<Vec<u8>> {
+        let mut messages = self.reliable.messages.lock().unwrap();
+        std::iter::from_fn(|| messages.try_recv().ok()).collect()
+    }
+
     fn is_host(&self) -> bool {
         self.game.lock().unwrap().local_id == HOST_ID
     }
@@ -554,10 +571,11 @@ async fn host(
                         let updates = updates.clone();
                         let state = reliable.shared.subscribe();
                         let commands = reliable.incoming.clone();
+                        let messages = reliable::outbox(&reliable.outboxes, id);
                         peers.spawn(async move {
                             tokio::select! {
                                 _ = host_peer(&connection, id, &shared, &updates) => {}
-                                _ = reliable::publish_state(&connection, state) => {}
+                                _ = reliable::publish(&connection, state, messages) => {}
                                 _ = reliable::receive_commands(&connection, id, &commands, &shared) => {}
                             }
                             connection.close(0u8.into(), b"session ended");
@@ -568,7 +586,10 @@ async fn host(
                 }
             }
             result = peers.join_next(), if !peers.is_empty() => {
-                if let Some(Ok(id)) = result { game.lock().unwrap().depart(id); }
+                if let Some(Ok(id)) = result {
+                    reliable.outboxes.lock().unwrap().remove(&id);
+                    game.lock().unwrap().depart(id);
+                }
                 if peers.is_empty() { set_state(updates, NetworkState::Hosting { relay_ready }); }
             }
         }
@@ -666,7 +687,7 @@ async fn join(
     game.lock().unwrap().local_id = id;
     tokio::select! {
         _ = guest_peer(&connection, game, updates) => {}
-        _ = reliable::receive_state(&connection, &reliable.shared, game) => {}
+        _ = reliable::receive(&connection, &reliable.shared, &reliable.messages, game) => {}
         _ = reliable::send_commands(&connection, &mut reliable.outgoing) => {}
     }
     connection.close(0u8.into(), b"session ended");

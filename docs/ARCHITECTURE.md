@@ -79,6 +79,7 @@ Singleplayer starts no endpoint. Hosting or joining starts the Iroh and Tokio wo
 - The [vehicle adapter](../sandbox/game_app/src/multiplayer/vehicles.rs) lets the driver's computer simulate its machine. The host raises a claim number at every change of driver and ignores poses with an older number. It refuses impossible jumps by raising the claim, which returns the driver to the last accepted pose. Others play the poses back 100 ms late on the [driver's clock](../sandbox/game_app/src/multiplayer/track.rs) for even motion.
 - Mounting and stepping off are reliable commands. A guest stands still after stepping off until the host confirms.
 - Equipment uses the [reliable channel](decisions/015-session-channels-and-vehicles.md). Guests send commands, the host applies them and publishes the shared state when it changes.
+- Pressed snow travels as commands from drivers and as ordered messages from the host, which checks every stroke. See [decision 018](decisions/018-shared-snow.md).
 - Inputs and full snapshots travel at 20 Hz. This cadence is independent of the physics tick. Stale sequences are rejected and missing input becomes neutral after 500 ms. A pose transmits ID, position, rotation and crouch. Animation stays local.
 - Collisions between players or machines, replicated props, prediction of walking, reconnect and saves remain outside it. See [decision 012](decisions/012-local-host.md) and [MP.04 verification](DEVELOPMENT.md#network-verification).
 

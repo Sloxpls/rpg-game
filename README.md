@@ -61,6 +61,8 @@ Take the hand auger, ice rod and one jig from the supply cache. New worlds have 
 
 Singleplayer uses `saves/winter-solo.ron`. The first run imports an existing `saves/winter-gear.ron` and leaves the original intact. Host Game uses a separate `saves/winter-host.ron`. The game saves the terrain seed, woodpile, supply cache and backpacks after equipment changes. Player and sled positions reset. New worlds use the original terrain seed.
 
+Tracks in the snow are kept in `winter-solo.snow` and `winter-host.snow` beside those files. They are saved every 30 seconds while someone drives and when you leave the world. Everyone in a session sees the same tracks, also players who join late. Delete the `.snow` and `.snow.bak` files while the game is closed to get untouched snow back.
+
 Both players need the updated game. Version 1 and 2 saves receive slots automatically. Once saved as version 3, use the updated build to open the world. Return to the same host with the same Windows account on the same PC to recover your gear. The host keeps your pack while you are away. Your private guest identity lives in `%LOCALAPPDATA%\WinterValley\player.key`. Keep it private and back it up before moving computers. Losing it gives you a new identity.
 
 A successful replacement keeps the previous save as `.ron.bak`. If recovery succeeds, the damaged file is copied to `.ron.damaged`. If **Save unavailable** appears, progress in that session will not persist. Close other copies of the game and check the save files before continuing.

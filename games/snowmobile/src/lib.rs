@@ -4,7 +4,7 @@ use game_core::{BodyKind, BoxSize, MotionRequest, Player, SteerPlayer, SurfaceMa
 use game_physics::{ControllerPlugin, SimulationPlugin};
 use game_sessions::{Controls, RemoteControls, SessionPlugin, SessionProtocol};
 
-const PROTOCOL: SessionProtocol = SessionProtocol::new("snowmobile-course/session/2");
+const PROTOCOL: SessionProtocol = SessionProtocol::new("snowmobile-course/session/3");
 
 pub struct CoursePlugin;
 

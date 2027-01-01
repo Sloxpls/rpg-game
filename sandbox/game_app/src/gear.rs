@@ -54,6 +54,14 @@ impl Plugin for GearPlugin {
 }
 #[derive(Resource)]
 pub(crate) struct SaveFolder(pub PathBuf);
+/// The open world save, for features that keep their own file beside it. Missing on a guest and
+/// when nothing may be saved.
+#[derive(Resource)]
+pub(crate) struct WorldFile {
+    pub path: PathBuf,
+    /// The world started now, so files left beside it belong to an earlier one.
+    pub fresh: bool,
+}
 /// The local player's pending action, kept until the host acknowledges it.
 #[derive(Resource, Default)]
 struct Request {
@@ -94,6 +102,10 @@ fn begin(
                 if store.recovered {
                     panel.notice = "Backup restored. Damaged save preserved.".into();
                 }
+                commands.insert_resource(WorldFile {
+                    path: path.clone(),
+                    fresh: store.fresh,
+                });
                 panel.store = store;
                 camp = loaded;
             }
@@ -109,6 +121,7 @@ fn begin(
 }
 fn end(mut commands: Commands) {
     commands.remove_resource::<Camp>();
+    commands.remove_resource::<WorldFile>();
     commands.remove_resource::<Panel>();
     commands.remove_resource::<Request>();
 }

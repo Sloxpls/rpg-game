@@ -18,16 +18,22 @@ use crate::menu::Selection;
 /// First byte of a command from a guest. The rest belongs to the feature that reads it.
 pub(super) const EQUIPMENT: u8 = 1;
 const RIDE: u8 = 2;
+pub(super) const SNOW: u8 = 3;
 
 /// Equipment commands received by the host, waiting for the gear rules.
 #[derive(Resource, Default)]
 pub(super) struct EquipmentCommands(pub Vec<(u64, Vec<u8>)>);
+
+/// Pressed snow received by the host, waiting for the terrain.
+#[derive(Resource, Default)]
+pub(super) struct SnowCommands(pub Vec<(u64, Vec<u8>)>);
 
 pub(super) struct MultiplayerPlugin;
 impl Plugin for MultiplayerPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<GuestSample>()
             .init_resource::<EquipmentCommands>()
+            .init_resource::<SnowCommands>()
             .init_resource::<vehicles::GuestRide>()
             .add_systems(
                 Update,
@@ -76,6 +82,7 @@ fn cleanup(mut commands: Commands) {
     commands.remove_resource::<NetworkPlay>();
     commands.insert_resource(GuestSample::default());
     commands.insert_resource(EquipmentCommands::default());
+    commands.insert_resource(SnowCommands::default());
     commands.insert_resource(vehicles::GuestRide::default());
 }
 
@@ -188,6 +195,10 @@ fn sync_session(world: &mut World) {
             match command.split_first() {
                 Some((&EQUIPMENT, message)) => world
                     .resource_mut::<EquipmentCommands>()
+                    .0
+                    .push((id, message.to_vec())),
+                Some((&SNOW, message)) => world
+                    .resource_mut::<SnowCommands>()
                     .0
                     .push((id, message.to_vec())),
                 Some((&RIDE, message)) => {

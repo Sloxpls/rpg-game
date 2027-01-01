@@ -88,6 +88,8 @@ pub(super) struct Store {
     offline: BTreeMap<String, Bag>,
     online: BTreeMap<u64, String>,
     pub recovered: bool,
+    /// There was no earlier world to open.
+    pub fresh: bool,
     pub dirty: bool,
 }
 
@@ -163,6 +165,7 @@ impl Store {
                 } else if let Some(raw) = legacy.map(read).transpose()?.flatten() {
                     World::migrate(&raw, defs)?
                 } else {
+                    store.fresh = true;
                     return Ok((store, Camp::fresh(defs)));
                 }
             }

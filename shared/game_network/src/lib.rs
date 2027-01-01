@@ -7,7 +7,7 @@ pub use gameplay::{
     CAPACITY, DrivenVehicle, HOST_ID, Lobby, PlayerId, PlayerInput, PlayerPose, VehiclePose,
     VehicleState, WorldSnapshot, player_name,
 };
-pub use reliable::{MAX_COMMAND, MAX_SHARED_STATE};
+pub use reliable::{MAX_COMMAND, MAX_MESSAGE, MAX_SHARED_STATE};
 pub use transport::{
     Connectivity, NetworkError, NetworkSession, NetworkState, PathKind, SessionProtocol,
 };

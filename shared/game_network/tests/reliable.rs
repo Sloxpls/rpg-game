@@ -1,11 +1,11 @@
 //! State and commands that must arrive, exercised over real local connections.
 use game_network::{
-    Connectivity, HOST_ID, MAX_COMMAND, MAX_SHARED_STATE, NetworkSession, NetworkState, PlayerPose,
-    SessionProtocol,
+    Connectivity, HOST_ID, MAX_COMMAND, MAX_MESSAGE, MAX_SHARED_STATE, NetworkSession,
+    NetworkState, PlayerPose, SessionProtocol,
 };
 use std::time::{Duration, Instant};
 
-const PROTOCOL: SessionProtocol = SessionProtocol::new("network-test/reliable/1");
+const PROTOCOL: SessionProtocol = SessionProtocol::new("network-test/reliable/2");
 
 fn until(mut condition: impl FnMut() -> bool) {
     let deadline = Instant::now() + Duration::from_secs(20);
@@ -63,6 +63,52 @@ fn large_state_reaches_current_and_late_guests_alongside_poses() {
             .all(|g| g.world_snapshot().poses == [pose])
     });
     assert!(!first.set_shared_state(vec![1]));
+}
+
+#[test]
+fn messages_reach_only_their_guest_once_and_in_order() {
+    let (host, code) = host();
+    let guests = [join(&code), join(&code)];
+    until(|| guests.iter().all(|g| g.lobby().players.len() == 3));
+    let ids = guests.each_ref().map(|g| g.lobby().local_id);
+    assert!(!host.send_message(99, vec![1]));
+    assert!(!host.send_message(ids[0], vec![0; MAX_MESSAGE + 1]));
+    assert!(!guests[0].send_message(ids[1], vec![1]));
+    const COUNT: u32 = 200;
+    let mut received = [vec![], vec![]];
+    for n in 0..COUNT {
+        for (i, id) in ids.into_iter().enumerate() {
+            let mut message = n.to_le_bytes().to_vec();
+            message.resize(MAX_MESSAGE, i as u8);
+            // The first guest does not read until the end, which must not delay the second.
+            until(|| {
+                received[1].extend(guests[1].take_messages());
+                (i == 0 && n >= 40) || host.send_message(id, message.clone())
+            });
+        }
+    }
+    until(|| {
+        for (guest, received) in guests.iter().zip(&mut received) {
+            received.extend(guest.take_messages());
+        }
+        received[0].len() >= 40 && received[1].len() >= COUNT as usize
+    });
+    for (i, received) in received.iter().enumerate() {
+        assert!(
+            received
+                .iter()
+                .all(|m| m[4..].iter().all(|&b| b == i as u8))
+        );
+        let order = received
+            .iter()
+            .map(|m| u32::from_le_bytes(m[..4].try_into().unwrap()));
+        assert!(order.eq(0..[40, COUNT][i]));
+    }
+    // A guest that left no longer has a queue.
+    let [first, second] = guests;
+    first.stop_and_join().unwrap();
+    until(|| second.lobby().players.len() == 2);
+    assert!(!host.send_message(ids[0], vec![1]));
 }
 
 #[test]
