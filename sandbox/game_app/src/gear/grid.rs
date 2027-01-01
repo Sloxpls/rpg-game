@@ -1,0 +1,341 @@
+//! Retained inventory cards. Rebuild only on inventory, selection or layout changes.
+use super::{
+    inventory::{Layout, item},
+    *,
+};
+use bevy::{text::FontSize, window::PrimaryWindow};
+use std::collections::BTreeMap;
+
+#[derive(Default)]
+pub(super) struct Grid {
+    root: Option<Entity>,
+    details: Option<Entity>,
+    highlight: Option<Entity>,
+    last: Option<Layout>,
+    selected: u8,
+    hover: Option<u8>,
+    dragging: Option<Serial>,
+    pack: Bag,
+    chest: Bag,
+    notice: String,
+}
+#[derive(Component)]
+pub(super) struct Ghost;
+#[derive(Resource, Default)]
+pub(super) struct Icons(BTreeMap<Item, Handle<Image>>);
+pub(super) fn load(
+    mut icons: ResMut<Icons>,
+    defs: Res<Catalog>,
+    mut images: ResMut<Assets<Image>>,
+) {
+    for &kind in defs.0.keys() {
+        icons
+            .0
+            .entry(kind)
+            .or_insert_with(|| images.add(super::icons::icon(kind)));
+    }
+}
+fn rect(p: Vec2, w: f32, h: f32) -> Node {
+    Node {
+        position_type: PositionType::Absolute,
+        left: px(p.x),
+        top: px(p.y),
+        width: px(w),
+        height: px(h),
+        ..default()
+    }
+}
+fn label(p: Vec2, s: impl Into<String>, size: f32, color: Color) -> impl Bundle {
+    (
+        Text::new(s.into()),
+        TextFont {
+            font_size: FontSize::Px(size),
+            ..default()
+        },
+        TextColor(color),
+        Node {
+            position_type: PositionType::Absolute,
+            left: px(p.x),
+            top: px(p.y),
+            ..default()
+        },
+    )
+}
+type Scene<'w, 's> = (
+    LocalWalker<'w, 's>,
+    Snowmobiles<'w, 's>,
+    Query<'w, 's, &'static Window, With<PrimaryWindow>>,
+);
+pub(super) fn draw(
+    mut commands: Commands,
+    mut panel: ResMut<Panel>,
+    camp: Res<Camp>,
+    defs: Res<Catalog>,
+    icons: Res<Icons>,
+    (players, machines, windows): Scene,
+    mut ghost: Query<&mut Node, With<Ghost>>,
+) {
+    let Ok((player, pose, id)) = players.single() else {
+        return;
+    };
+    let Ok(window) = windows.single() else { return };
+    let Some(me) = camp.members.get(&id.map_or(HOST_ID, |p| p.0)) else {
+        return;
+    };
+    let layout = Layout::new(
+        window.size(),
+        panel.open,
+        nearby(pose, machines.carries(player)) == Some(Target::Chest),
+    );
+    let s = layout.cell;
+    let (selected, hover, dragging) = (
+        panel.ui.selected,
+        panel.ui.hover,
+        panel.ui.drag.map(|(_, id)| id),
+    );
+    let pointer = panel.ui.pointer.unwrap_or_default() + Vec2::splat(5.);
+    if dragging.is_some()
+        && let Ok(mut node) = ghost.single_mut()
+    {
+        node.left = px(pointer.x);
+        node.top = px(pointer.y);
+    }
+    let describe = || {
+        hover
+            .and_then(|n| item(me, &camp, n))
+            .map(|(id, u)| {
+                let mut line = format!(
+                    "{}  #{}   {} g   {}%",
+                    defs.0[&u.kind].name, id, u.grams, u.condition
+                );
+                if u.kind == 5 {
+                    line.push_str(&format!("   {:.1} cm", fishing::length_cm(u.grams)))
+                }
+                line
+            })
+            .unwrap_or_else(|| "Select a slot to inspect gear".into())
+    };
+    let highlight = || {
+        if let Some(n) = hover {
+            rect(layout.pos(n), s - 3., s - 3.)
+        } else {
+            Node {
+                display: Display::None,
+                ..default()
+            }
+        }
+    };
+    let Panel { grid, notice, .. } = &mut *panel;
+    if grid.last == Some(layout)
+        && grid.selected == selected
+        && grid.dragging == dragging
+        && grid.pack == me.pack
+        && (!layout.chest || grid.chest == camp.chest)
+        && (!layout.open || grid.notice == *notice)
+    {
+        if hover != grid.hover && layout.open {
+            grid.hover = hover;
+            if let Some(id) = grid.details {
+                commands.entity(id).insert(Text::new(describe()));
+            }
+            if let Some(id) = grid.highlight {
+                commands.entity(id).insert(highlight());
+            }
+        }
+        return;
+    }
+    grid.last = Some(layout);
+    grid.selected = selected;
+    grid.hover = hover;
+    grid.dragging = dragging;
+    grid.pack.clone_from(&me.pack);
+    if layout.chest {
+        grid.chest.clone_from(&camp.chest)
+    }
+    grid.notice.clone_from(notice);
+    if let Some(old) = grid.root.take() {
+        commands.entity(old).despawn();
+    }
+    let root = commands
+        .spawn((
+            DespawnOnExit(Phase::Sandbox),
+            GlobalZIndex(90),
+            rect(Vec2::ZERO, layout.size.x, layout.size.y),
+        ))
+        .id();
+    grid.root = Some(root);
+    let white = Color::srgb(0.94, 0.98, 1.);
+    let mint = Color::srgb(0.42, 0.92, 0.84);
+    let gold = Color::srgb(1., 0.72, 0.35);
+    let ink = Color::srgba(0.024, 0.065, 0.10, 0.97);
+    let muted = Color::srgb(0.63, 0.75, 0.80);
+    let pos = |x: f32, y: f32| Vec2::new(layout.left + x * s, layout.top + y * s);
+
+    if layout.open {
+        commands.spawn((
+            ChildOf(root),
+            rect(Vec2::ZERO, layout.size.x, layout.size.y),
+            BackgroundColor(Color::srgba(0.01, 0.03, 0.05, 0.53)),
+        ));
+        let footer = if layout.chest { 7.95 } else { 3.1 };
+        commands.spawn((
+            ChildOf(root),
+            rect(pos(-0.25, -0.87), 9.45 * s, (footer + 1.97) * s),
+            BackgroundColor(ink),
+        ));
+        commands.spawn((
+            ChildOf(root),
+            rect(pos(-0.25, -0.87), 9.45 * s, 3.),
+            BackgroundColor(mint),
+        ));
+        commands.spawn((
+            ChildOf(root),
+            label(pos(0., -0.64), "FIELD PACK", s * 0.34, white),
+        ));
+        commands.spawn((
+            ChildOf(root),
+            label(
+                pos(5.96, -0.59),
+                format!("{:.2} / 12 kg", me.pack.grams() as f32 / 1000.),
+                s * 0.25,
+                mint,
+            ),
+        ));
+        commands.spawn((
+            ChildOf(root),
+            rect(pos(5.96, -0.20), s * 2.9, 4.),
+            BackgroundColor(Color::srgb(0.13, 0.24, 0.30)),
+        ));
+        commands.spawn((
+            ChildOf(root),
+            rect(
+                pos(5.96, -0.20),
+                s * 2.9 * me.pack.grams() as f32 / PACK as f32,
+                4.,
+            ),
+            BackgroundColor(mint),
+        ));
+        if layout.chest {
+            commands.spawn((
+                ChildOf(root),
+                label(pos(0., 3.18), "SUPPLY CACHE", s * 0.29, gold),
+            ));
+            commands.spawn((
+                ChildOf(root),
+                label(
+                    pos(5.96, 3.2),
+                    format!("{:.2} / 60 kg", camp.chest.grams() as f32 / 1000.),
+                    s * 0.25,
+                    gold,
+                ),
+            ));
+        }
+        grid.details = Some(
+            commands
+                .spawn((
+                    ChildOf(root),
+                    label(pos(0., footer), describe(), s * 0.25, white),
+                ))
+                .id(),
+        );
+        let help = if layout.chest {
+            "Drag to swap   Shift+click moves one   I / Esc close"
+        } else {
+            "Drag to arrange    1-9 select    I / Esc close"
+        };
+        let msg = if !notice.is_empty() && notice != "Item moved" {
+            notice.as_str()
+        } else {
+            help
+        };
+        commands.spawn((
+            ChildOf(root),
+            label(pos(0., footer + 0.47), msg, s * 0.216, muted),
+        ));
+    }
+    let bar = layout.pos(0);
+    commands.spawn((
+        ChildOf(root),
+        rect(bar - Vec2::splat(6.), s * 9. + 9., s + 9.),
+        BackgroundColor(ink),
+    ));
+    for n in 0..layout.count() {
+        let p = layout.pos(n);
+        let active = n == selected;
+        let rim = if active {
+            mint
+        } else {
+            Color::srgb(0.19, 0.30, 0.36)
+        };
+        commands.spawn((ChildOf(root), rect(p, s - 3., s - 3.), BackgroundColor(rim)));
+        let fill = if active {
+            Color::srgb(0.07, 0.29, 0.30)
+        } else {
+            Color::srgb(0.063, 0.13, 0.18)
+        };
+        let pad = if active { 2.5 } else { 1. };
+        commands.spawn((
+            ChildOf(root),
+            rect(p + Vec2::splat(pad), s - 3. - 2. * pad, s - 3. - 2. * pad),
+            BackgroundColor(fill),
+        ));
+        if let Some((id, u)) = item(me, &camp, n) {
+            let icon = &icons.0[&u.kind];
+            if dragging == Some(id) {
+                commands.spawn((
+                    ChildOf(root),
+                    Ghost,
+                    GlobalZIndex(100),
+                    rect(pointer, s * 0.8, s * 0.8),
+                    ImageNode::new(icon.clone()),
+                ));
+            } else {
+                commands.spawn((
+                    ChildOf(root),
+                    rect(p + Vec2::splat(s * 0.12), s * 0.74, s * 0.74),
+                    ImageNode::new(icon.clone()),
+                ));
+            }
+            let bag = if n < SLOTS { &me.pack } else { &camp.chest };
+            let count = bag.0.values().filter(|v| v.slot == u.slot).count();
+            if count > 1 {
+                commands.spawn((
+                    ChildOf(root),
+                    rect(p + Vec2::new(s * 0.48, s * 0.63), s * 0.45, s * 0.29),
+                    BackgroundColor(ink),
+                ));
+                commands.spawn((
+                    ChildOf(root),
+                    label(
+                        p + Vec2::new(s * 0.52, s * 0.64),
+                        format!("x{count}"),
+                        s * 0.215,
+                        gold,
+                    ),
+                ));
+            }
+        }
+        if n < 9 {
+            commands.spawn((
+                ChildOf(root),
+                label(
+                    p + Vec2::new(5., 2.),
+                    (n + 1).to_string(),
+                    s * 0.22,
+                    if active { mint } else { muted },
+                ),
+            ));
+        }
+    }
+    if layout.open {
+        grid.highlight = Some(
+            commands
+                .spawn((
+                    ChildOf(root),
+                    highlight(),
+                    BackgroundColor(Color::srgba(0.6, 0.86, 1., 0.22)),
+                ))
+                .id(),
+        );
+    }
+}

@@ -3,18 +3,45 @@ use super::land::{ICE, STEP, bottom, height};
 use bevy::prelude::*;
 use std::collections::HashSet;
 
-pub(crate) fn spot(seed: u32, at: Vec3) -> Option<Vec2> {
+// Use the same diagonal as Geometry::build. A sloping fourth corner
+// belongs to the neighbouring triangle, not necessarily the ice underfoot.
+fn triangle(p: Vec2) -> [IVec2; 3] {
+    let grid = p / STEP as f32;
+    let base = grid.floor();
+    let q = base.as_ivec2();
+    [
+        q + IVec2::X,
+        q + IVec2::Y,
+        if (grid - base).element_sum() <= 1. {
+            q
+        } else {
+            q + IVec2::ONE
+        },
+    ]
+}
+pub(crate) fn check(seed: u32, at: Vec3) -> Result<Vec2, &'static str> {
     if !at.is_finite() || !(ICE - 0.25..=ICE + 1.35).contains(&at.y) {
-        return None;
+        return Err("Stand on the ice to drill");
     }
     let p = at.xz();
-    let cell = (p / STEP as f32).floor();
-    // Require a fully frozen quad so a hole cannot straddle the sloping bank.
-    ([Vec2::ZERO, Vec2::X, Vec2::Y, Vec2::ONE]
+    if triangle(p)
         .into_iter()
-        .all(|d| height(seed, (cell + d) * STEP as f32) == ICE)
-        && depth(seed, p) >= 0.3)
-        .then_some(p)
+        .any(|q| height(seed, q.as_vec2() * STEP as f32) > ICE)
+    {
+        return Err("Move off the bank onto solid ice");
+    }
+    if depth(seed, p) < 0.3 {
+        return Err("Too shallow  /  find at least 0.3 m");
+    }
+    Ok(p)
+}
+pub(crate) fn spot(seed: u32, at: Vec3) -> Option<Vec2> {
+    check(seed, at).ok()
+}
+pub(crate) fn fits(seed: u32, p: Vec2) -> bool {
+    [Vec2::ZERO, Vec2::X, -Vec2::X, Vec2::Y, -Vec2::Y]
+        .into_iter()
+        .all(|d| spot(seed, surface(p + d * 0.22)).is_some())
 }
 pub(crate) fn depth(seed: u32, p: Vec2) -> f32 {
     (ICE - bottom(seed, p)).max(0.)
@@ -33,7 +60,7 @@ pub(crate) struct Lakes {
 }
 impl Lakes {
     pub fn survey(&mut self, seed: u32, p: Vec2) -> Option<[i32; 2]> {
-        let start = (p / STEP as f32).floor().as_ivec2();
+        let start = triangle(p)[2];
         if self.pending.is_empty() {
             if self.ice.contains(&start) {
                 return Some(self.lowest);
@@ -62,6 +89,28 @@ impl Lakes {
 mod tests {
     use super::super::DEFAULT_SEED as SEED;
     use super::*;
+    #[test]
+    fn frozen_triangle_does_not_require_a_frozen_fourth_corner() {
+        for x in 6..48 {
+            for z in -55..-8 {
+                let base = Vec2::new(x as f32, z as f32) * STEP as f32;
+                for fraction in [0.2, 0.8] {
+                    let p = base + Vec2::splat(fraction * STEP as f32);
+                    let opposite = if fraction < 0.5 {
+                        base + Vec2::splat(STEP as f32)
+                    } else {
+                        base
+                    };
+                    if fits(SEED, p) && height(SEED, opposite) > ICE {
+                        assert_eq!(check(SEED, surface(p)), Ok(p));
+                        assert!(spot(SEED, surface(opposite)).is_none());
+                        return;
+                    }
+                }
+            }
+        }
+        panic!("no drillable triangle found by the starting shore");
+    }
     #[test]
     fn same_basin_independent_of_visit_order() {
         let p = Vec2::new(72., -86.);

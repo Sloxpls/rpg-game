@@ -43,13 +43,17 @@ Iroh tries direct encrypted connectivity or uses its default public relays. No V
 
 ## Winter course
 
-Press **I** to open the backpack. Near the woodpile or supply cache at the start, press **E** to collect or open it, or **F** when a parked sled is within reach. In the cache, select with the arrow keys and press Enter to move one item. Each item has an individual number, weight and condition. Use Up and Down to scroll.
+Press **I** to open the backpack. Near the woodpile or supply cache at the start, press **E** to collect or open it, or **F** when a parked sled is within reach. The nine numbered slots are always available. Press **1–9** or turn the **mouse wheel** to select a tool. Hold **Left Alt** while scrolling to zoom the camera.
+
+- **I** releases the cursor and opens 27 backpack slots. **I** or **Esc** returns to the game.
+- Drag an icon onto another slot to move or swap it. Jigs and firewood stack. Dragging moves a whole stack. **Shift-click** by the supply cache transfers one item. Hover to inspect the item, condition and weight.
+- The backpack and hotbar share the 12 kg limit. The cache holds 60 kg. Return to the same host to recover your slot assignments.
 
 ### Ice fishing
 
 Take the hand auger, ice rod and one jig from the supply cache. New worlds have two rods, so a second angler only needs a rod and jig. Older saves keep their original supplies. Try the lake east of camp near X 72, Z -86. Park and walk onto flat ice until the depth appears.
 
-- Press **F** to drill, then **F** near a hole to lower the jig. Anyone can use a drilled hole.
+- Select the hand auger and **left-click** on the ice when the green ring appears. Move more than 1.6 m from existing holes into at least 0.3 m of water. Select the ice rod and **left-click** to lower the jig and again to strike. **F** still chooses the action for you. Anyone can use a drilled hole.
 - Tap **J** once per drop to attract perch sooner. Watch the lower left corner for the orange **BITE** cue and press **F** within 1.4 seconds. Striking early or late misses the fish. Walk away to stop.
 - Each perch takes space in the backpack. Its saved weight determines the displayed length. Holes last until the host leaves the world.
 
@@ -57,7 +61,7 @@ Take the hand auger, ice rod and one jig from the supply cache. New worlds have 
 
 Singleplayer uses `saves/winter-solo.ron`. The first run imports an existing `saves/winter-gear.ron` and leaves the original intact. Host Game uses a separate `saves/winter-host.ron`. The game saves the terrain seed, woodpile, supply cache and backpacks after equipment changes. Player and sled positions reset. New worlds use the original terrain seed.
 
-Both players need the updated game. Return to the same host with the same Windows account on the same PC to recover your gear. The host keeps your pack while you are away. Your private guest identity lives in `%LOCALAPPDATA%\WinterValley\player.key`. Keep it private and back it up before moving computers. Losing it gives you a new identity.
+Both players need the updated game. Version 1 and 2 saves receive slots automatically. Once saved as version 3, use the updated build to open the world. Return to the same host with the same Windows account on the same PC to recover your gear. The host keeps your pack while you are away. Your private guest identity lives in `%LOCALAPPDATA%\WinterValley\player.key`. Keep it private and back it up before moving computers. Losing it gives you a new identity.
 
 A successful replacement keeps the previous save as `.ron.bak`. If recovery succeeds, the damaged file is copied to `.ron.damaged`. If **Save unavailable** appears, progress in that session will not persist. Close other copies of the game and check the save files before continuing.
 

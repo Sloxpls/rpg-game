@@ -15,7 +15,12 @@ fn ice_fishing_window() {
           mut keys: ResMut<ButtonInput<KeyCode>>,
           mut players: Query<&mut Transform, With<game_core::Player>>,
           camp: Option<ResMut<Camp>>,
-          defs: Res<Catalog>| {
+          defs: Res<Catalog>,
+          mut mouse: ResMut<ButtonInput<MouseButton>>,
+          mut w: Single<&mut Window>| {
+            if *frame >= 100 {
+                w.bypass_change_detection().focused = true
+            }
             *frame += 1;
             match *frame {
                 60 => {
@@ -37,10 +42,16 @@ fn ice_fishing_window() {
                     players.single_mut().unwrap().translation = Vec3::new(72., -4., -86.);
                 }
                 120 | 135 | 370 => {
-                    keys.press(KeyCode::KeyF);
+                    mouse.press(MouseButton::Left);
                 }
                 121 | 136 | 371 => {
-                    keys.release(KeyCode::KeyF);
+                    mouse.release(MouseButton::Left);
+                }
+                130 => {
+                    keys.press(KeyCode::Digit2);
+                }
+                131 => {
+                    keys.release(KeyCode::Digit2);
                 }
                 150 => {
                     keys.press(KeyCode::KeyJ);
@@ -61,6 +72,11 @@ fn ice_fishing_window() {
          mut commands: Commands,
          mut exit: MessageWriter<AppExit>| {
             *frame += 1;
+            if *frame == 115 {
+                commands
+                    .spawn(Screenshot::primary_window())
+                    .observe(save_to_disk("target/drill.png"));
+            }
             if matches!(*frame, 180 | 335 | 390) {
                 let line = camp.unwrap().members[&HOST_ID].line;
                 assert!(matches!(
@@ -75,6 +91,110 @@ fn ice_fishing_window() {
                     .observe(save_to_disk(format!("target/fishing-{}.png", *frame)));
             }
             if *frame == 410 {
+                exit.write(AppExit::Success);
+            }
+        },
+    );
+    assert_eq!(app.run(), AppExit::Success);
+}
+
+#[test]
+#[ignore = "requires a desktop GPU"]
+fn inventory_window() {
+    use bevy::render::view::screenshot::{Screenshot, save_to_disk};
+    std::env::set_current_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/../..")).unwrap();
+    let mut app = crate::build_app(false).unwrap();
+    crate::menu::add_pointer_test(&mut app);
+    app.insert_resource(bevy::time::TimeUpdateStrategy::ManualDuration(
+        std::time::Duration::from_secs_f64(1. / 60.),
+    ));
+    app.add_systems(
+        PreUpdate,
+        (|mut frame: Local<u32>,
+          mut keys: ResMut<ButtonInput<KeyCode>>,
+          mut mouse: ResMut<ButtonInput<MouseButton>>,
+          mut players: Query<&mut Transform, With<game_core::Player>>,
+          mut w: Single<&mut Window>| {
+            *frame += 1;
+            if *frame >= 70 {
+                let w = w.bypass_change_detection();
+                w.focused = true;
+                let grid = inventory::Layout::new(w.size(), true, true);
+                let slot = match *frame {
+                    85..=90 => 36,
+                    91..=95 => 0,
+                    96..=99 => 37,
+                    100..=103 => 38,
+                    104..=110 => 39,
+                    111..=114 => 11,
+                    _ => 1,
+                };
+                w.set_cursor_position(Some(grid.pos(slot) + Vec2::splat(grid.cell / 2.)));
+            }
+            match *frame {
+                60 => {
+                    keys.press(KeyCode::KeyE);
+                }
+                61 => {
+                    keys.release(KeyCode::KeyE);
+                }
+                70 => players.single_mut().unwrap().translation = LOCKER + Vec3::Z,
+                78 => {
+                    keys.press(KeyCode::KeyF);
+                }
+                79 => {
+                    keys.release(KeyCode::KeyF);
+                }
+                85 | 104 => {
+                    mouse.press(MouseButton::Left);
+                }
+                96 | 100 => {
+                    keys.press(KeyCode::ShiftLeft);
+                    mouse.press(MouseButton::Left);
+                }
+                91 | 97 | 101 | 111 => {
+                    keys.release(KeyCode::ShiftLeft);
+                    mouse.release(MouseButton::Left);
+                }
+                130 => {
+                    keys.press(KeyCode::Escape);
+                }
+                131 => {
+                    keys.release(KeyCode::Escape);
+                    keys.press(KeyCode::Digit2);
+                }
+                132 => {
+                    keys.release(KeyCode::Digit2);
+                }
+                _ => (),
+            }
+        })
+        .after(bevy::input::InputSystems)
+        .before(game_core::ReadActions),
+    );
+    app.add_systems(
+        Last,
+        |mut frame: Local<u32>,
+         camp: Option<Res<Camp>>,
+         panel: Option<Res<Panel>>,
+         mut commands: Commands,
+         mut exit: MessageWriter<AppExit>| {
+            *frame += 1;
+            if *frame == 120 {
+                commands
+                    .spawn(Screenshot::primary_window())
+                    .observe(save_to_disk("target/inventory.png"));
+                let c = camp.unwrap();
+                let bag = &c.members[&HOST_ID].pack;
+                assert_eq!(bag.first(0).unwrap().1.kind, 2);
+                assert_eq!(bag.first(1).unwrap().1.kind, 3);
+                assert_eq!(bag.first(2).unwrap().1.kind, 4);
+                assert_eq!(bag.first(11).unwrap().1.kind, 3);
+            }
+            if *frame == 145 {
+                let p = panel.unwrap();
+                assert!(!p.open);
+                assert_eq!(p.ui.selected, 1);
                 exit.write(AppExit::Success);
             }
         },

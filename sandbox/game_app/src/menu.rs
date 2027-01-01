@@ -12,7 +12,7 @@ use game_sessions::StartMode;
 use game_world::Phase;
 
 /// Winter Valley's session format. Change the version when older builds can no longer join.
-const PROTOCOL: SessionProtocol = SessionProtocol::new("rpg-game/session/6");
+const PROTOCOL: SessionProtocol = SessionProtocol::new("rpg-game/session/7");
 
 pub(super) struct MenuPlugin;
 
@@ -53,6 +53,7 @@ fn enter_start_mode(
 }
 
 fn leave_game(
+    inventory: Option<Res<crate::gear::Panel>>,
     keys: Res<ButtonInput<KeyCode>>,
     mut next: ResMut<NextState<Phase>>,
     #[cfg(feature = "debug-tools")] debug: Option<Res<game_app::debug_input::DebugControls>>,
@@ -61,7 +62,7 @@ fn leave_game(
     if debug.is_some_and(|d| d.console) {
         return;
     }
-    if keys.just_pressed(KeyCode::Escape) {
+    if keys.just_pressed(KeyCode::Escape) && !inventory.is_some_and(|p| p.open) {
         next.set(Phase::Menu);
     }
 }

@@ -289,6 +289,7 @@ fn multiplayer_walkers_share_authoritative_world_and_keep_independent_cameras() 
     });
     tap(&mut guest, KeyCode::KeyF);
     tap(&mut guest, KeyCode::Enter);
+    tap(&mut guest, KeyCode::KeyI);
     until(&mut host, &mut guest, |h, g| {
         [h, g].iter().all(|app| {
             let camp = app.world().resource::<Camp>();
@@ -510,7 +511,34 @@ fn returning_profile_restores_gear_after_host_restart() {
     move_player(&mut h, id, LOCKER + Vec3::Z);
     until(&mut h, &mut g, |_, g| poses(g)[1].1.distance(LOCKER) < 1.5);
     tap(&mut g, KeyCode::KeyF);
-    tap(&mut g, KeyCode::Enter);
+    // Drag the auger directly from the shared cache to hotbar key 9.
+    let window = Window {
+        focused: true,
+        ..default()
+    };
+    let layout = crate::gear::inventory::Layout::new(window.size(), true, true);
+    let window = g
+        .world_mut()
+        .spawn((window, bevy::window::PrimaryWindow))
+        .id();
+    for (n, press) in [(36, true), (8, false)] {
+        g.world_mut()
+            .get_mut::<Window>(window)
+            .unwrap()
+            .set_cursor_position(Some(layout.pos(n) + Vec2::splat(layout.cell / 2.)));
+        let mut mouse = g.world_mut().resource_mut::<ButtonInput<MouseButton>>();
+        mouse.clear();
+        if press {
+            mouse.press(MouseButton::Left)
+        } else {
+            mouse.release(MouseButton::Left)
+        }
+        g.update();
+    }
+    g.world_mut()
+        .resource_mut::<ButtonInput<MouseButton>>()
+        .reset_all();
+    tap(&mut g, KeyCode::KeyI);
     until(&mut h, &mut g, |_, g| {
         g.world().resource::<Camp>().members[&id]
             .pack
@@ -523,7 +551,8 @@ fn returning_profile_restores_gear_after_host_restart() {
     assert!(!g.world().resource::<Camp>().chest.0.contains_key(&2));
     stop(h, g);
     let (h, g, id) = start("alice.key");
-    assert_eq!(g.world().resource::<Camp>().members[&id].pack.0[&2].kind, 2);
+    let auger = g.world().resource::<Camp>().members[&id].pack.0[&2];
+    assert_eq!((auger.kind, auger.slot), (2, 8));
     stop(h, g);
     assert!(!dir.join("client").exists());
     std::fs::remove_dir_all(dir).unwrap();

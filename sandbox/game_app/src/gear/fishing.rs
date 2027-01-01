@@ -83,6 +83,47 @@ fn nearest(holes: &[Hole], p: Vec2) -> Option<usize> {
         .min_by(|a, b| a.1.total_cmp(&b.1))
         .map(|(i, _)| i)
 }
+pub(super) fn placement(c: &Camp, m: &Member, at: Vec3) -> Result<Vec2, &'static str> {
+    if !has(m, 2) {
+        return Err("Need a working hand auger");
+    }
+    let p = lakes::check(c.seed, at)?;
+    if c.holes.len() >= LIMIT {
+        return Err("Session hole limit reached");
+    }
+    if nearest(&c.holes, p).is_some() {
+        return Err("Already by a hole  /  move 1.6 m away");
+    }
+    [Vec2::X, -Vec2::X, Vec2::Y, -Vec2::Y, Vec2::ZERO]
+        .into_iter()
+        .map(|d| p + d * 0.75)
+        .find(|&q| nearest(&c.holes, q).is_none() && lakes::fits(c.seed, q))
+        .ok_or("Move farther from the shore or another hole")
+}
+pub(super) fn tool(
+    c: &Camp,
+    m: &Member,
+    at: Vec3,
+    jig: bool,
+    kind: Option<Item>,
+) -> Result<Input, &'static str> {
+    if !jig {
+        match kind {
+            Some(2) => return placement(c, m, at).map(|_| Input::Drill),
+            Some(3 | 4) | None => {}
+            Some(0) => return Err("Empty slot  /  select your auger or rod"),
+            _ => return Err("Select the auger or ice rod to fish"),
+        }
+    }
+    lakes::check(c.seed, at)?;
+    let op = input(c, m, at, jig).ok_or("Lower the jig first  /  one jig per drop")?;
+    match op {
+        Input::Drill if kind.is_some() => Err("Move to a hole or select the hand auger"),
+        Input::Drill => placement(c, m, at).map(|_| op),
+        Input::Lower if !tackle(m) => Err("Need an ice rod and jig"),
+        _ => Ok(op),
+    }
+}
 pub fn input(c: &Camp, m: &Member, at: Vec3, jig: bool) -> Option<Input> {
     let p = lakes::spot(c.seed, at)?;
     if jig {
@@ -128,6 +169,14 @@ impl Camp {
         command: u64,
         now: f64,
     ) -> bool {
+        let Some(player) = self.members.get(&id) else {
+            return false;
+        };
+        let drill = if command as u32 == Input::Drill as u32 {
+            placement(self, player, at).ok()
+        } else {
+            None
+        };
         let Some(m) = self.members.get_mut(&id) else {
             return false;
         };
@@ -144,11 +193,8 @@ impl Camp {
         let near = nearest(&self.holes, p);
         let op = command as u32;
         match (op, m.line) {
-            (4, _) if near.is_none() && has(m, 2) && self.holes.len() < LIMIT => {
-                let offset = p + Vec2::X * 0.75;
-                let point = lakes::spot(self.seed, lakes::surface(offset))
-                    .filter(|&q| nearest(&self.holes, q).is_none())
-                    .unwrap_or(p);
+            (4, _) => {
+                let Some(point) = drill else { return false };
                 self.holes.push(Hole {
                     point: point.to_array(),
                     lake: None,
@@ -198,13 +244,7 @@ pub fn hint(c: &Camp, m: &Member, at: Vec3) -> Option<String> {
         return Some(format!(
             "Ice   {:.1} m    {}",
             lakes::depth(c.seed, p),
-            if c.holes.len() >= LIMIT {
-                "Hole limit reached"
-            } else if has(m, 2) {
-                "F   Drill hole"
-            } else {
-                "Need hand auger"
-            }
+            placement(c, m, at).err().unwrap_or("F   Drill hole")
         ));
     };
     let hole = c.holes[i];
@@ -236,6 +276,49 @@ mod tests {
     use super::*;
     use game_network::HOST_ID as ID;
     const AT: Vec3 = Vec3::new(72., -4., -86.);
+    #[test]
+    fn drill_again_after_landing_and_changing_lakes() {
+        let defs = Catalog::load("../../content/items.ron").unwrap();
+        let mut c = Camp::fresh(&defs);
+        c.members.insert(ID, Member::default());
+        for id in 2..=4 {
+            assert!(c.apply(&defs, ID, LOCKER, Action::Take(id).request(id)));
+        }
+        let mut seq = 4;
+        for (index, at) in [
+            AT,
+            AT + Vec3::X * 6.,
+            (-100..100)
+                .map(|i| Vec3::new(i as f32 * 30., -4., 600.))
+                .find(|&at| placement(&c, &c.members[&ID], at).is_ok())
+                .unwrap(),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let now = index as f64 * 20.;
+            for (op, t) in [
+                (Input::Drill, now),
+                (Input::Lower, now + 0.1),
+                (Input::Strike, now + 10.),
+            ] {
+                advance(
+                    c.members.get_mut(&ID).unwrap(),
+                    &c.holes,
+                    at,
+                    t,
+                    defs.0[&5].perch.unwrap(),
+                );
+                seq += 1;
+                let action = input(&c, &c.members[&ID], at, false).unwrap();
+                assert_eq!(action as u8, op as u8);
+                c.fish(&defs, ID, at, Action::Fish(action).request(seq), t);
+                assert!(c.members[&ID].success);
+            }
+            assert_eq!(c.holes.len(), index + 1);
+            assert!(matches!(c.members[&ID].line, Line::Landed(_)));
+        }
+    }
     #[test]
     fn host_checks_ice_gear_distance_time_and_capacity() {
         let defs = Catalog::load("../../content/items.ron").unwrap();

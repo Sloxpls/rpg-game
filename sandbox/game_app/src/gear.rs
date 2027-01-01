@@ -1,6 +1,10 @@
 //! Winter Valley equipment and contextual interaction.
 pub(crate) mod fishing;
+mod grid;
+mod icons;
+pub(crate) mod inventory;
 pub(crate) mod model;
+mod slots;
 mod state;
 mod tackle;
 mod view;
@@ -21,7 +25,11 @@ impl Plugin for GearPlugin {
         if !cfg!(test) {
             app.insert_resource(SaveFolder("saves".into()));
         }
-        app.add_systems(OnEnter(Phase::Sandbox), (begin, view::spawn, tackle::spawn))
+        app.init_resource::<grid::Icons>()
+            .add_systems(
+                OnEnter(Phase::Sandbox),
+                (begin, view::spawn, tackle::spawn, grid::load),
+            )
             .add_systems(
                 PreUpdate,
                 input
@@ -30,7 +38,14 @@ impl Plugin for GearPlugin {
             )
             .add_systems(
                 PostUpdate,
-                (sync, view::draw, view::holes, tackle::animate)
+                (
+                    sync,
+                    view::draw,
+                    view::holes,
+                    tackle::animate,
+                    grid::draw,
+                    view::preview,
+                )
                     .chain()
                     .run_if(in_state(Phase::Sandbox)),
             )
@@ -46,10 +61,11 @@ struct Request {
     sent: bool,
 }
 #[derive(Default, Resource)]
-struct Panel {
+pub(crate) struct Panel {
+    ui: inventory::Controls,
+    grid: grid::Grid,
     lakes: crate::wilds::lakes::Lakes,
-    open: bool,
-    row: usize,
+    pub(crate) open: bool,
     notice: String,
     save_error: bool,
     store: state::Store,
@@ -96,14 +112,6 @@ fn end(mut commands: Commands) {
     commands.remove_resource::<Panel>();
     commands.remove_resource::<Request>();
 }
-fn rows(member: &Member, camp: &Camp, at: Option<Target>) -> Vec<Action> {
-    let mut list: Vec<_> = member.pack.0.keys().copied().map(Action::Store).collect();
-    if at == Some(Target::Chest) {
-        list.extend(camp.chest.0.keys().copied().map(Action::Take));
-    }
-    list
-}
-
 type LocalWalker<'w, 's> =
     Query<'w, 's, (Entity, &'static Transform, Option<&'static SessionPlayer>), With<CameraTarget>>;
 fn nearby(pose: &Transform, riding: bool) -> Option<Target> {
@@ -115,11 +123,11 @@ fn nearby(pose: &Transform, riding: bool) -> Option<Target> {
 }
 fn input(
     keys: Res<ButtonInput<KeyCode>>,
+    devices: inventory::Devices,
     mut ride: ResMut<RideActions>,
     (players, machines): (LocalWalker, Snowmobiles),
     camp: Res<Camp>,
-    mut panel: ResMut<Panel>,
-    mut request: ResMut<Request>,
+    (mut panel, mut request): (ResMut<Panel>, ResMut<Request>),
     #[cfg(feature = "debug-tools")] debug: Option<Res<game_app::debug_input::DebugControls>>,
 ) {
     #[cfg(feature = "debug-tools")]
@@ -133,9 +141,9 @@ fn input(
         return;
     };
     let at = nearby(pose, machines.carries(player));
-    if keys.just_pressed(KeyCode::KeyI) {
+    if keys.just_pressed(KeyCode::KeyI) || (panel.open && keys.just_pressed(KeyCode::Escape)) {
         panel.open = !panel.open;
-        panel.row = 0;
+        panel.ui.drag = None;
         panel.notice.clear();
     }
     let mut action = None;
@@ -150,35 +158,51 @@ fn input(
             Some(Target::Chest) => {
                 ride.toggle_ride = false;
                 panel.open = !panel.open;
-                panel.row = 0;
+                panel.ui.drag = None;
                 panel.notice.clear();
             }
             _ => {}
         }
     }
+    let use_tool = devices.1.just_pressed(MouseButton::Left)
+        && !devices.1.pressed(MouseButton::Right)
+        && devices.0.single().is_ok_and(|w| w.focused);
+    let at_chest = at == Some(Target::Chest);
+    if let Some(gesture) = inventory::read(devices, &keys, &mut panel, me, &camp, at_chest) {
+        action = Some(gesture);
+    }
     if panel.open {
-        let list = rows(me, &camp, at);
-        if !list.is_empty() {
-            let n = list.len();
-            if keys.just_pressed(KeyCode::ArrowDown) {
-                panel.row = (panel.row + 1) % n;
-            }
-            if keys.just_pressed(KeyCode::ArrowUp) {
-                panel.row = (panel.row + n - 1) % n;
-            }
-            panel.row = panel.row.min(n - 1);
-            if at == Some(Target::Chest) && keys.just_pressed(KeyCode::Enter) {
-                action = Some(list[panel.row]);
-            }
+        ride.toggle_ride = false;
+        // Enter remains a keyboard shortcut to take the first supply.
+        if at_chest
+            && keys.just_pressed(KeyCode::Enter)
+            && let Some(&id) = camp.chest.0.keys().next()
+        {
+            action = Some(Action::Take(id));
         }
     }
     let jig = keys.just_pressed(KeyCode::KeyJ);
     if !panel.open
         && !machines.carries(player)
         && at.is_none()
-        && (keys.just_pressed(KeyCode::KeyF) || jig)
+        && (keys.just_pressed(KeyCode::KeyF) || jig || use_tool)
     {
-        action = fishing::input(&camp, me, pose.translation, jig).map(Action::Fish);
+        let selected = me.pack.first(panel.ui.selected).map(|(_, u)| u.kind);
+        let result = fishing::tool(
+            &camp,
+            me,
+            pose.translation,
+            jig,
+            if use_tool {
+                Some(selected.unwrap_or(0))
+            } else {
+                None
+            },
+        );
+        match result {
+            Ok(input) => action = Some(Action::Fish(input)),
+            Err(reason) => panel.notice = reason.into(),
+        }
     }
     if let Some(action) = action
         && request.command == 0

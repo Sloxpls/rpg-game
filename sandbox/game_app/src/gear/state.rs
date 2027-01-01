@@ -9,7 +9,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-const VERSION: u8 = 2;
+const VERSION: u8 = 3;
 const OWNER: &str = "owner";
 
 #[derive(Serialize, Deserialize)]
@@ -52,6 +52,7 @@ impl World {
                     next += 1;
                 }
             }
+            bag.arrange(PACK)?;
             Ok(bag)
         };
         let pack = convert(old.pack)?;
@@ -118,7 +119,14 @@ impl Store {
             ..Default::default()
         };
         let parse = |raw: &str| -> Result<World, String> {
-            let world: World = ron::from_str(raw).map_err(|e| e.to_string())?;
+            let mut world: World = ron::from_str(raw).map_err(|e| e.to_string())?;
+            if world.version == 2 {
+                world.chest.arrange(CHEST)?;
+                for bag in world.packs.values_mut() {
+                    bag.arrange(PACK)?;
+                }
+                world.version = VERSION;
+            }
             if !world.valid(defs) {
                 return Err("Invalid world data".into());
             }
@@ -131,7 +139,7 @@ impl Store {
                 struct Header {
                     version: u8,
                 }
-                if ron::from_str::<Header>(&raw).is_ok_and(|h| h.version != VERSION) {
+                if ron::from_str::<Header>(&raw).is_ok_and(|h| !matches!(h.version, 2 | VERSION)) {
                     return Err("Unsupported world version".into());
                 }
                 match parse(&raw) {
@@ -311,6 +319,30 @@ mod tests {
         fs::remove_dir_all(dir).unwrap();
     }
     #[test]
+    fn version_two_arranges_once_and_retains_moved_slots() {
+        let dir = folder("slots");
+        let path = dir.join("old.ron");
+        let defs = defs();
+        fs::write(&path,r#"(version:2,seed:123,next:4,logs:4,chest:({}),packs:{"owner":({1:(kind:2,grams:4800,condition:88),2:(kind:5,grams:325,condition:100),3:(kind:4,grams:15,condition:100)})})"#).unwrap();
+        let (mut store, mut c) = Store::open(&path, None, &defs).unwrap();
+        store.reconcile(&mut c, vec![]);
+        assert_eq!(c.members[&HOST_ID].pack.0[&2].slot, 9);
+        assert!(c.apply(&defs, HOST_ID, PILE, Action::Move(1, 8, false).request(1)));
+        assert!(!c.apply(&defs, HOST_ID, PILE, Action::Move(1, 36, false).request(2)));
+        store.dirty = true;
+        store.flush(&c, &defs).unwrap();
+        drop(store);
+        let (mut store, mut c) = Store::open(&path, None, &defs).unwrap();
+        store.reconcile(&mut c, vec![]);
+        let pack = &c.members[&HOST_ID].pack.0;
+        assert_eq!(
+            (pack[&1].slot, pack[&1].condition, pack[&2].grams),
+            (8, 88, 325)
+        );
+        drop(store);
+        fs::remove_dir_all(dir).unwrap();
+    }
+    #[test]
     fn reconnect_with_new_slot_restores_exact_item_and_seed() {
         let dir = folder("host");
         let path = dir.join("host.ron");
@@ -324,8 +356,9 @@ mod tests {
             kind: 5,
             grams: 723,
             condition: 83,
+            slot: 9,
         };
-        camp.chest.0.insert(9, catch);
+        camp.chest.0.insert(9, Instance { slot: 8, ..catch });
         camp.next = 10;
         assert!(camp.apply(&defs, 2, LOCKER, Action::Take(9).request(1)));
         store.reconcile(&mut camp, vec![(3, b.clone())]);

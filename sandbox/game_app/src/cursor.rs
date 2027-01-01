@@ -8,6 +8,7 @@ pub(super) fn sync(
     phase: Option<Res<State<game_world::Phase>>>,
     window: Single<(&Window, &mut CursorOptions), With<PrimaryWindow>>,
     mouse: Res<ButtonInput<MouseButton>>,
+    inventory: Option<Res<crate::gear::Panel>>,
     mut motion: ResMut<AccumulatedMouseMotion>,
 ) {
     let (window, mut cursor) = window.into_inner();
@@ -15,6 +16,7 @@ pub(super) fn sync(
         return;
     }
     let lock = window.focused
+        && !inventory.is_some_and(|p| p.open)
         && !mouse.pressed(MouseButton::Right)
         && !phase.is_some_and(|s| *s.get() == game_world::Phase::Menu);
     let mode = if lock {

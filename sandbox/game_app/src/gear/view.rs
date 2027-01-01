@@ -12,6 +12,15 @@ pub(super) fn spawn(
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
 ) {
+    let ring = meshes.add(Annulus::new(0.165, 0.215));
+    commands.spawn((
+        DespawnOnExit(Phase::Sandbox),
+        Mesh3d(ring),
+        MeshMaterial3d(materials.add(Color::srgb(0.05, 0.98, 0.68))),
+        Preview,
+        Visibility::Hidden,
+        Transform::from_rotation(Quat::from_rotation_x(-std::f32::consts::FRAC_PI_2)),
+    ));
     let cube = meshes.add(Cuboid::new(1., 1., 1.));
     let bark = materials.add(Color::srgb(0.39, 0.19, 0.09));
     let wood = materials.add(Color::srgb(0.83, 0.57, 0.31));
@@ -59,7 +68,7 @@ pub(super) fn spawn(
         Node {
             position_type: PositionType::Absolute,
             left: px(22),
-            bottom: px(22),
+            bottom: px(102),
             padding: UiRect::all(px(14)),
             ..default()
         },
@@ -94,56 +103,11 @@ pub(super) fn draw(
     };
     let at = nearby(pose, machines.carries(player));
     let mut line = String::from("I   Backpack");
-    if panel.open {
-        line = format!(
-            "FIELD KIT      {:.2} / {} kg\n",
-            me.pack.grams() as f32 / 1000.,
-            PACK / 1000
-        );
-        let chest = at == Some(Target::Chest);
-        if chest {
-            let _ = writeln!(
-                line,
-                "Cache          {:.2} / {} kg",
-                camp.chest.grams() as f32 / 1000.,
-                CHEST / 1000
-            );
+    if let Some((_, u)) = me.pack.first(panel.ui.selected) {
+        let _ = write!(line, "   /   {}", defs.0[&u.kind].name);
+        if matches!(u.kind, 2..=4) && !machines.carries(player) {
+            line.push_str("   LMB  Use");
         }
-        let list = rows(me, &camp, at);
-        if list.is_empty() {
-            line.push_str("\nEmpty");
-        }
-        let selected = panel.row.min(list.len().saturating_sub(1));
-        let offset = selected.saturating_sub(7);
-        for (i, action) in list.iter().enumerate().skip(offset).take(8) {
-            let (id, source, label) = match action {
-                Action::Store(id) => (*id, &me.pack, if chest { "Store" } else { "" }),
-                Action::Take(id) => (*id, &camp.chest, "Take"),
-                _ => continue,
-            };
-            let select = if i == selected { ">" } else { " " };
-            let unit = source.0[&id];
-            let _ = write!(
-                line,
-                "\n{select} {label}   {}  #{id}    {} g   {}%",
-                defs.0[&unit.kind].name, unit.grams, unit.condition
-            );
-            if unit.kind == 5 {
-                let _ = write!(line, "   {:.1} cm", fishing::length_cm(unit.grams));
-            }
-        }
-        if !list.is_empty() {
-            let _ = write!(
-                line,
-                "\n{}/{}   Weight / condition",
-                selected + 1,
-                list.len()
-            );
-        }
-        if chest {
-            line.push_str("\n\nUp / Down   Select     Enter   Move one");
-        }
-        line.push_str("\nI   Close");
     }
     let key = if machines.can_mount(player, pose.translation) {
         "F"
@@ -159,27 +123,29 @@ pub(super) fn draw(
         }
         _ => {}
     }
-    let mut fishing_here = false;
+
     if !panel.open
         && !machines.carries(player)
         && let Some(hint) = fishing::hint(&camp, me, pose.translation)
     {
-        fishing_here = true;
         let _ = write!(line, "\n{hint}");
     }
-    if (at.is_some() || panel.open || fishing_here) && !panel.notice.is_empty() {
+    if !panel.open && !panel.notice.is_empty() && panel.notice != "Item moved" {
         let _ = write!(line, "\n{}", panel.notice);
     }
     if panel.save_error {
         line.push_str("\nSave unavailable. Original file preserved.");
     }
-    background.set_if_neq(BackgroundColor(
-        if !panel.open && matches!(me.line, fishing::Line::Bite(..)) {
-            Color::srgb(0.65, 0.16, 0.015)
-        } else {
-            Color::srgba(0.02, 0.07, 0.10, 0.91)
-        },
-    ));
+    background.set_if_neq(BackgroundColor(if panel.open {
+        Color::NONE
+    } else if matches!(me.line, fishing::Line::Bite(..)) {
+        Color::srgb(0.65, 0.16, 0.015)
+    } else {
+        Color::srgba(0.02, 0.07, 0.10, 0.91)
+    }));
+    if panel.open {
+        line.clear()
+    }
     text.set_if_neq(Text::new(line));
 }
 
@@ -220,5 +186,46 @@ pub(super) fn holes(
         };
         commands.spawn((IceHole, mark(0.22, 0.008, rim)));
         commands.spawn(mark(0.155, 0.023, water));
+    }
+}
+
+#[derive(Component)]
+pub(super) struct Preview;
+type PreviewMarker<'w, 's> = Query<
+    'w,
+    's,
+    (&'static mut Transform, &'static mut Visibility),
+    (
+        With<Preview>,
+        Without<CameraTarget>,
+        Without<game_player::Snowmobile>,
+    ),
+>;
+pub(super) fn preview(
+    camp: Res<Camp>,
+    panel: Res<Panel>,
+    players: LocalWalker,
+    machines: Snowmobiles,
+    mut marker: PreviewMarker,
+) {
+    let Ok((mut pose, mut visible)) = marker.single_mut() else {
+        return;
+    };
+    let position = (|| {
+        let (e, actor, id) = players.single().ok()?;
+        if panel.open || machines.carries(e) {
+            return None;
+        }
+        let me = camp.members.get(&id.map_or(HOST_ID, |p| p.0))?;
+        if me.pack.first(panel.ui.selected)?.1.kind != 2 {
+            return None;
+        }
+        fishing::placement(&camp, me, actor.translation).ok()
+    })();
+    if let Some(p) = position {
+        pose.translation = crate::wilds::lakes::surface(p) + Vec3::Y * 0.025;
+        visible.set_if_neq(Visibility::Inherited);
+    } else {
+        visible.set_if_neq(Visibility::Hidden);
     }
 }

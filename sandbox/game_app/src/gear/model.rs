@@ -7,7 +7,7 @@ pub type Item = u16;
 pub const WOOD: Item = 1;
 pub const PACK: u32 = 12000;
 pub const CHEST: u32 = 60000;
-const SLOTS: usize = 12;
+pub const SLOTS: u8 = 36;
 pub const PILE: Vec3 = Vec3::new(1.5, 0., -5.);
 pub const LOCKER: Vec3 = Vec3::new(5., 0., -4.);
 
@@ -64,6 +64,11 @@ pub struct Instance {
     pub kind: Item,
     pub grams: u32,
     pub condition: u8,
+    #[serde(default = "unplaced")]
+    pub slot: u8,
+}
+fn unplaced() -> u8 {
+    u8::MAX
 }
 impl Instance {
     pub fn new(kind: Item, grams: u32) -> Self {
@@ -71,6 +76,7 @@ impl Instance {
             kind,
             grams,
             condition: 100,
+            slot: unplaced(),
         }
     }
 }
@@ -97,7 +103,7 @@ impl Bag {
                 return false;
             }
         }
-        counts.len() <= SLOTS && self.grams() <= u64::from(limit)
+        self.slots_valid() && self.grams() <= u64::from(limit)
     }
     pub(super) fn insert(
         &mut self,
@@ -109,7 +115,10 @@ impl Bag {
         if !(1..=MAX_SERIAL).contains(&id) || self.0.contains_key(&id) {
             return false;
         }
-        self.0.insert(id, unit);
+        let Some(slot) = self.free_slot(unit.kind, limit) else {
+            return false;
+        };
+        self.0.insert(id, Instance { slot, ..unit });
         if !self.valid(defs, limit) {
             self.0.remove(&id);
             return false;
@@ -154,6 +163,7 @@ pub fn target(pos: Vec3) -> Option<Target> {
 #[derive(Clone, Copy)]
 pub enum Action {
     Gather,
+    Move(Serial, u8, bool),
     Store(Serial),
     Take(Serial),
     Fish(super::fishing::Input),
@@ -163,6 +173,9 @@ impl Action {
         let op = match self {
             Self::Fish(input) => input as u64,
             Self::Gather => 1,
+            Self::Move(id, to, chest) => {
+                (u64::from(id) << 8) | (8 + u64::from(to) + if chest { 72 } else { 0 })
+            }
             Self::Store(id) => 2 | (u64::from(id) << 8),
             Self::Take(id) => 3 | (u64::from(id) << 8),
         };
@@ -193,7 +206,14 @@ impl Camp {
         let mut chest = Bag::default();
         for id in 2..=8 {
             let kind = if id == 8 { 3 } else { id.min(4) as Item };
-            chest.0.insert(id, Instance::new(kind, defs.0[&kind].grams));
+            let unit = Instance::new(kind, defs.0[&kind].grams);
+            chest.0.insert(
+                id,
+                Instance {
+                    slot: chest.free_slot(kind, CHEST).unwrap(),
+                    ..unit
+                },
+            );
         }
         Self {
             holes: vec![],
@@ -245,6 +265,20 @@ impl Camp {
             }
             (Some(Target::Chest), op) if op == 3 | (id << 8) => {
                 self.chest.transfer(&mut m.pack, defs, PACK, id)
+            }
+            (place, op) if (8..152).contains(&(op as u8)) && at.is_finite() => {
+                let code = op as u8 - 8;
+                let from_chest = code >= 72;
+                let to = code % 72;
+                (place == Some(Target::Chest) || (!from_chest && to < SLOTS))
+                    && super::slots::relocate(
+                        &mut m.pack,
+                        &mut self.chest,
+                        defs,
+                        id,
+                        from_chest,
+                        to,
+                    )
             }
             _ => false,
         };
