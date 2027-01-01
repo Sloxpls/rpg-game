@@ -234,7 +234,7 @@ fn follow(
     time: Res<Time>,
     actions: Res<Actions>,
     mut chase: ResMut<Chase>,
-    players: Query<&Transform, With<Player>>,
+    players: Query<&Transform, (With<Player>, Without<game_core::RemotePlayer>)>,
     mut cameras: Query<&mut Transform, (With<MainCamera>, Without<Player>)>,
 ) {
     *line = SightLine::default();

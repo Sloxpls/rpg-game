@@ -13,7 +13,7 @@ profile-systems = ["debug-tools", "bevy/debug", "bevy_ecs/trace"]
 [dependencies]
 # Enable just ECS spans without instrumenting the entire renderer.
 bevy_ecs = { version = "=0.20.1", default-features = false }
-bevy = { workspace = true, features = ["3d", "ui_bevy_render"] }
+bevy = { workspace = true, features = ["3d", "ui_bevy_render", "system_clipboard"] }
 game_core.workspace = true
 serde.workspace = true
 game_camera = { path = "../game_camera" }
@@ -22,3 +22,4 @@ game_physics = { path = "../game_physics" }
 game_player = { path = "../game_player" }
 game_rendering = { path = "../game_rendering" }
 game_world = { path = "../game_world" }
+game_network = { path = "../game_network" }

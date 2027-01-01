@@ -1,0 +1,13 @@
+[package]
+name = "game_network"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+base64 = "=0.23.1"
+getrandom = "=0.4.4"
+subtle = "=2.6.1"
+iroh = { version = "=1.7.0", default-features = false, features = ["tls-ring-ml-kem"] }
+tokio = { version = "=1.55.1", features = ["rt-multi-thread", "macros", "sync", "time"] }
+ron.workspace = true

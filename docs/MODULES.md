@@ -6,6 +6,8 @@
 | Window size and title | game_app | config/window.ron |
 | Shared ECS contracts and content helpers | game_core | src/lib.rs and src/content.rs |
 | Desktop main menu, session entry and exit | game_app | src/menu.rs and src/cursor.rs |
+| Iroh transport, private invitations, lobby, authorization and wire snapshots | game_network | src/transport.rs, src/lib.rs, src/gameplay.rs |
+| Network lifecycle and ECS replication | game_app | src/menu.rs, src/multiplayer.rs |
 | Area loading and spawn data | game_world | Area, WorldPlugin and content/areas |
 | Keyboard or mouse mappings | game_input | DesktopInputPlugin |
 | Movement speed and edge margin | game_player | PlayerPlugin and config/movement.ron |

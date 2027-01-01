@@ -41,7 +41,7 @@ Before each implementation batch, display:
 
 **Current phase - MP. Private multiplayer**
 
-**Next checkpoint - MP.03. Prototype Iroh transport.** Graphics resumes at 5.28. Revisit 1.12 after 6.04.
+**Next checkpoint - MP.04. Verify the invitation and public-relay path across two networks.** MP.05-08 are verified locally. Resume implementation with MP.09-10 after MP.04 verification. Graphics resumes at 5.28. Revisit 1.12 after 6.04.
 
 ## How we work
 
@@ -91,18 +91,20 @@ Owner-prioritized track. Keep singleplayer offline. Guests send input to a local
 
 - [x] **MP.01** Reuse 13.01 for the desktop main menu. Verify pointer and keyboard navigation, visible focus and exit.
 - [x] **MP.02** Route Singleplayer into winter and back. Verify clean re-entry, cursor ownership and separate Host Game and Join Game notices while networking is unavailable.
-- [ ] **MP.03** Prototype Iroh outside the frame loop. Test a host and guest in two processes, shutdown, version mismatch and connection failure.
+- [x] **MP.03** Prototype Iroh outside the frame loop. Test a host and guest in two processes, shutdown, version mismatch and connection failure.
 - [ ] **MP.04** Copy and paste a self-contained invitation with a temporary token. Test direct and relayed connections across networks without router changes. Reject malformed, expired or revoked invitations. Never export private keys or log tokens.
-- [ ] **MP.05** Show a private lobby with host, capacity and connected players. Verify full lobby rejection and departure.
-- [ ] **MP.06** Assign session player IDs and authorize actions by connection. Test duplicate names and spoofed inputs.
-- [ ] **MP.07** Simulate guest movement on the host. Verify two independent players, inputs and cameras.
-- [ ] **MP.08** Replicate authoritative snapshots and interpolate remote poses. Test late join and stale updates.
+- [x] **MP.05** Show a private lobby with host, capacity and connected players. Verify full lobby rejection and departure.
+- [x] **MP.06** Assign session player IDs and authorize actions by connection. Test duplicate names and spoofed inputs.
+- [x] **MP.07** Simulate guest movement on the host. Verify two independent players, inputs and cameras.
+- [x] **MP.08** Replicate authoritative snapshots and interpolate remote poses. Test late join and stale updates.
 - [ ] **MP.09** Replicate physics objects and collisions. Compare both clients after impacts.
 - [ ] **MP.10** Synchronize snowmobile steering, parking and ownership. Test simultaneous mount requests.
 - [ ] **MP.11** Add input prediction and reconciliation. Measure correction and traffic under latency, jitter and packet loss.
 - [ ] **MP.12** Handle disconnect, timeout and authenticated reconnect without duplicate actors. End the session when the host quits.
 - [ ] **MP.13** Integrate phase 14 versioned host saves. Verify reload with stable IDs and guests unable to overwrite the world.
 - [ ] **MP.14** Run extended direct and relay sessions with 2, 4 and 8 players. Record frame time, bandwidth, relay policy and supported capacity.
+
+**Verification (2027-01-01):** MP.03 and MP.05-08 passed separate-process direct QUIC transport, protocol/version and authorization rejection, eight-participant lobby capacity, unique IDs and action validation, two independent Bevy player controllers/cameras, departure and late-join snapshots, and stale-update rejection. Host and guest desktop captures and the singleplayer winter regression passed on RTX 3060/Vulkan. MP.04 remains open: invitation expiry/revocation and the direct loopback path passed, but the explicit forced public-relay diagnostic returned `Failed(NoAddress)` and the configured public relay hostnames did not resolve in the execution environment. Verify actual clipboard sharing, direct internet and relay connectivity on two separate networks before closing MP.04. No router mapping was enabled.
 
 ## Phase 0
 

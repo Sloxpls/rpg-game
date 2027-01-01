@@ -280,6 +280,30 @@ The window component test checks three display modes and invalid requests. For a
 
 ## Winter drive smoke test
 
-The test opens the desktop menu, clicks Host Game and Join Game, then clicks Singleplayer. Check `target/menu-8.png`, `target/menu-15.png` and `target/menu-25.png` for focus and availability text. The headless menu test covers keyboard navigation, returning to the menu, re-entry and Quit.
+The test opens the desktop menu, clicks Host Game and Join Game (returning with Esc), then clicks Singleplayer. Check `target/menu-8.png`, `target/menu-15.png` and `target/menu-25.png` for focus, copy/paste actions and status. The headless menu tests cover keyboard navigation, returning to the menu, re-entry, Quit and connection lifecycle. The GPU test uses direct-only connectivity and does not change the desktop clipboard.
 
 Run `cargo test -p game_app --bin game_app winter_drive -- --ignored --nocapture` with a graphics adapter and desktop session. Inspect `target/winter-*.png` for the hill climb, wall stop, dismount, remount, camera views and collision overlay. The original debug window test still uses the meadow.
+
+## Network verification
+
+Run `cargo test -p game_network` to validate invitation bounds, expiry, rotation, revocation, actual QUIC version and authorization failures, unreachable host handling and direct connectivity between two processes. The processes exchange an ephemeral test invitation through a temporary file, removed by the parent test, and do not print it.
+
+For an explicit public-relay check, on an internet-connected machine run:
+
+```sh
+cargo test -p game_network --test two_process forced_relay -- --ignored --nocapture
+```
+
+The forced-relay diagnostic disables all direct IP transports and checks that both processes report the relay path. It requires the public relay service and is ignored by default. For MP.04 acceptance, additionally test on two separate networks (for example home broadband and mobile hotspot) using the actual host and join menus. Copy the invitation over a private channel, paste it on the guest, confirm both sides show the same authenticated session and record direct or relay path. Stop the host and confirm the guest disconnects. Repeat on a network that cannot establish a direct connection and observe relay. Never include the invitation in logs or screenshots. No router changes or VPN installation should be required. Do not mark MP.04 complete until the cross-network checks pass.
+
+For walking co-op, the default transport tests also exercise the seven-guest capacity, full rejection, unique session labels, departure, late join and movement/pose datagrams exchanged by separate processes. The game app test runs two independent headless Bevy worlds using the real menu, transport, movement controller, physics and cameras:
+
+```sh
+cargo test -p game_app --bin game_app multiplayer_walkers_share_authoritative_world_and_keep_independent_cameras
+cargo test -p game_app --bin game_app multiplayer_window -- --ignored --nocapture
+cargo test -p game_app --bin game_app multiplayer_guest_window -- --ignored --nocapture
+```
+
+The desktop smoke starts a direct private lobby and walks a connected guest on the host. Inspect `target/multiplayer-lobby.png` and `target/multiplayer-world.png` for the connected roster and two avatar rigs. The guest desktop probe joins a running session and receives changing poses from a headless host; inspect `target/multiplayer-guest.png` for the local camera and remote avatar. Use the actual host and join menus across two devices for public internet verification. While hosting, copy the invite before starting if you want to send it to a late joiner. Stop hosting to revoke the invite. Snowmobiles remain singleplayer-only until MP.10.
+
+Verification on 2027-01-01: workspace fmt/check/Clippy (warnings denied), Nextest (73 passed, 11 skipped), Cargo test, architecture boundaries and no-default-feature app check passed. The host, guest and winter desktop smoke tests passed on Windows/RTX 3060/Vulkan (621.47). Inspected the lobby and both player viewpoints at 1280 x 720. The explicit public-relay diagnostic failed with `Failed(NoAddress)`; the four default public relay DNS lookups failed from the execution environment. The two-device direct/relay and OS clipboard checks remain pending. See MP.04 in ROADMAP.md.

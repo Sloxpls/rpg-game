@@ -25,7 +25,13 @@ struct Motor {
     platform: Option<(Entity, Vec3)>,
 }
 
-fn attach(mut commands: Commands, players: Query<Entity, (With<Player>, Without<RigidBody>)>) {
+type NewWalker = (
+    With<Player>,
+    Without<RigidBody>,
+    Without<game_core::Replica>,
+);
+
+fn attach(mut commands: Commands, players: Query<Entity, NewWalker>) {
     for entity in &players {
         commands.entity(entity).insert((
             RigidBody::Kinematic,

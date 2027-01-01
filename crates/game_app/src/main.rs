@@ -3,6 +3,7 @@ mod cursor;
 mod debug;
 mod display;
 mod menu;
+mod multiplayer;
 #[cfg(feature = "profile-systems")]
 mod profiler;
 

@@ -141,12 +141,14 @@ struct Sample {
     previous: Option<(Entity, Vec3)>,
 }
 
+type LocalPlayerStats<'a> = (Entity, &'a Transform, Option<&'a game_core::GroundContact>);
+
 fn stats(
     time: Res<Time<Real>>,
     controls: Res<DebugControls>,
     mut sample: Local<Sample>,
     mut metrics: memory::Metrics,
-    players: Query<(Entity, &Transform, Option<&game_core::GroundContact>), With<Player>>,
+    players: Query<LocalPlayerStats, (With<Player>, Without<game_core::RemotePlayer>)>,
     entities: Query<Entity>,
     mut panel: Single<(&mut Text, &mut Visibility), With<Panel>>,
 ) {

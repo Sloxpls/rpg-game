@@ -8,7 +8,19 @@ cargo run --release --locked -p game_app
 
 The first release build can take several minutes. Cargo reuses the build on later launches. Press **F1** to check FPS and GPU time. For quick development builds, use `cargo run -p game_app`. Compare FPS in release builds with the same scene, resolution and VSync setting.
 
-In **Winter Valley**, click **Singleplayer** or use the arrow keys and Enter. **Esc** leaves the course and returns to the menu, discarding the current run. If the debug console is open, Esc closes it first. **Quit** exits the game. **Host Game** and **Join Game** currently show availability notices only. No network session is created.
+In **Winter Valley**, click **Singleplayer** or use the arrow keys and Enter. **Esc** leaves the course and returns to the menu, discarding the current run. If the debug console is open, Esc closes it first. **Quit** exits the game.
+
+### Private multiplayer (walking co-op)
+
+1. Select **Host Game** and wait for the private session to start.
+2. Select **Copy Invite** and send the code privately to your friend. The bearer invitation contains the host's public endpoint address and a temporary token, valid for 15 minutes.
+3. Your friend copies the code, opens **Join Game** and selects **Paste & Connect** (or Ctrl+V).
+4. Both sides show the private lobby and connected players. The host selects **Start Game** and everyone enters Winter Valley. Up to eight players (including the host) can join, including after the game starts.
+5. Walk using the usual movement controls. Every player has their own camera. Esc disconnects a guest or ends the game if pressed by the host.
+
+Iroh tries direct encrypted connectivity or uses its default public relays. No VPN installation or manual router configuration is needed by the protocol. If the relay is unavailable, the host displays a direct-only warning; remote reachability then depends on the network. Stop and restart hosting to renew an expired invitation. Walking, jumping, crouching and avatar poses are simulated by the host. Guests receive authoritative snapshots at 20 Hz. Snowmobiles are available in Singleplayer only until ownership is synchronized. Physics props, save synchronization, reconnect and prediction are future checkpoints. Direct local connections are verified; public-relay and cross-network availability still require verification. See [network verification](docs/DEVELOPMENT.md#network-verification).
+
+### Winter course
 
 The default [winter course](content/areas/winter.ron) starts you on a snowmobile. Drive between the orange posts to climb the central hill. Brake before the stone wall and turn through the side openings. Hold **W** to accelerate, **S** to reverse, **A/D** to steer and **Space** to brake. Release the throttle to coast. The left stick controls steering and throttle while riding. Press **E** on the ground to park and step off, then press **E** within two metres to ride again. The parked sled is visual only.
 
@@ -24,7 +36,7 @@ Start with the [module map](docs/MODULES.md) for a change. The [application](cra
 
 [Architecture](docs/ARCHITECTURE.md) · [Modules](docs/MODULES.md) · [Content](docs/CONTENT_SYSTEM.md) · [Assets](docs/ASSET_PIPELINE.md) · [Stack](docs/TECH_STACK.md) · [Roadmap](docs/ROADMAP.md)
 
-Cargo.lock pins the dependency graph. Multiplayer is the intended direction. The sandbox currently runs locally with one player. The game concept is undecided.
+Cargo.lock pins the dependency graph. The sandbox supports offline singleplayer and experimental locally hosted walking co-op. The game concept is undecided.
 
 ## Debug controls
 

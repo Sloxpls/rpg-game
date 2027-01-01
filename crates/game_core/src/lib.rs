@@ -32,6 +32,32 @@ pub struct Walkable;
 #[derive(Component)]
 pub struct Player;
 
+/// Other participants have avatars but never own this desktop's camera.
+#[derive(Component)]
+pub struct RemotePlayer;
+
+/// Pose-only participant. The host, not local physics, controls its transform.
+#[derive(Component)]
+pub struct Replica;
+
+#[derive(Component, Clone, Copy, PartialEq, Eq)]
+pub struct SessionPlayer(pub u64);
+
+/// Present only during a network game. Singleplayer retains its original lifecycle.
+#[derive(Resource)]
+pub struct NetworkPlay {
+    pub local_id: u64,
+    pub authoritative: bool,
+}
+
+/// Authenticated input for one simulated guest. The app supplies it before steering.
+#[derive(Component, Default)]
+pub struct RemoteControl {
+    pub actions: Actions,
+    pub yaw: f32,
+    pub manual_yaw: f32,
+}
+
 /// A parked machine keeps its world pose while the rider walks away.
 #[derive(Component, Default)]
 pub struct Snowmobile {
@@ -50,7 +76,7 @@ pub struct VerticalFov(pub f32);
 
 /// One local control sample, replaced every frame. Positive axes mean right and back.
 /// Orbit is a relative look impulse (right, down), never an absolute camera angle.
-#[derive(Resource, Default)]
+#[derive(Resource, Default, Clone, Copy)]
 pub struct Actions {
     /// Camera-relative movement, e.g. a gamepad stick.
     pub movement: Vec2,

@@ -1,6 +1,9 @@
 //! Sandbox locomotion. Does not read hardware, own a camera or create meshes.
 use bevy::prelude::*;
-use game_core::{Actions, BoxSize, Phase, Player, ViewYaw, Walkable, read_ron};
+use game_core::{
+    Actions, BoxSize, NetworkPlay, Phase, Player, RemoteControl, RemotePlayer, Replica,
+    SessionPlayer, ViewYaw, Walkable, read_ron,
+};
 use serde::Deserialize;
 
 #[derive(Resource, Clone, Copy, Deserialize)]
@@ -73,7 +76,7 @@ struct Bounds {
 /// Relocate on the current slab without carrying momentum across the jump.
 pub fn teleport(world: &mut World, destination: Vec2) -> Result<(), &'static str> {
     let mut query =
-        world.query_filtered::<(&mut Transform, &Bounds, &mut Steering), With<Player>>();
+        world.query_filtered::<(&mut Transform, &Bounds, &mut Steering), (With<Player>, Without<RemotePlayer>, Without<Replica>)>();
     let (mut pose, bounds, mut steering) =
         query.single_mut(world).map_err(|_| "Expected one player")?;
     if !destination.is_finite()
@@ -111,6 +114,7 @@ fn spawn(
     mut commands: Commands,
     surfaces: Query<(&Transform, &BoxSize, Has<game_core::SnowmobileStart>), Added<Walkable>>,
     settings: Res<Movement>,
+    network: Option<Res<NetworkPlay>>,
 ) {
     for (surface, size, ride) in &surfaces {
         let center = surface.translation.xz();
@@ -125,10 +129,47 @@ fn spawn(
             },
             Transform::from_translation(surface.translation + Vec3::Y * size.0.y * 0.5),
         ));
-        if ride {
+        if let Some(network) = &network {
+            player.insert(SessionPlayer(network.local_id));
+            if !network.authoritative {
+                player.insert(Replica);
+            }
+        } else if ride {
             player.insert(game_core::Snowmobile::default());
         }
     }
+}
+
+/// Spawn an authenticated guest on the host using the same controller and walkable bounds.
+/// Slot is a compact lobby position, not a network-selected coordinate.
+pub fn spawn_guest(world: &mut World, id: u64, slot: usize) -> Option<Entity> {
+    let settings = *world.get_resource::<Movement>()?;
+    let (surface, size) = {
+        let mut surfaces = world.query_filtered::<(&Transform, &BoxSize), With<Walkable>>();
+        let (surface, size) = surfaces.single(world).ok()?;
+        (*surface, size.0)
+    };
+    let center = surface.translation.xz();
+    let half = (size.xz() * 0.5 - Vec2::splat(settings.edge_margin)).max(Vec2::ZERO);
+    let offset = Vec2::new((slot % 4) as f32 * 2., (slot / 4) as f32 * 2.);
+    let at = (center + offset).clamp(center - half, center + half);
+    Some(
+        world
+            .spawn((
+                DespawnOnExit(Phase::Sandbox),
+                Player,
+                RemotePlayer,
+                SessionPlayer(id),
+                RemoteControl::default(),
+                Steering::default(),
+                Bounds {
+                    min: center - half,
+                    max: center + half,
+                },
+                Transform::from_xyz(at.x, surface.translation.y + size.y * 0.5, at.y),
+            ))
+            .id(),
+    )
 }
 
 type Walker<'a> = (
@@ -138,6 +179,7 @@ type Walker<'a> = (
     Option<&'a mut game_core::MotionRequest>,
     Option<&'a game_core::GroundContact>,
     Option<&'a mut game_core::Snowmobile>,
+    Option<&'a mut RemoteControl>,
 );
 
 fn walk(
@@ -146,17 +188,29 @@ fn walk(
     yaw: Res<ViewYaw>,
     manual: Res<game_core::ManualYawDelta>,
     settings: Res<Movement>,
-    mut players: Query<Walker, With<Player>>,
+    mut players: Query<Walker, (With<Player>, Without<Replica>)>,
 ) {
-    let input = actions.movement.clamp_length_max(1.0);
-    let stick_dir = Quat::from_rotation_y(yaw.0) * Vec3::new(input.x, 0., input.y);
-    let speed = if actions.sprint {
-        settings.sprint_speed
-    } else {
-        settings.walk_speed
-    };
     let dt = time.delta_secs();
-    for (mut transform, bounds, mut steering, request, contact, machine) in &mut players {
+    for (mut transform, bounds, mut steering, request, contact, machine, remote) in &mut players {
+        let (actions, yaw, manual) = match remote {
+            Some(mut remote) => {
+                let sample = (
+                    remote.actions,
+                    remote.yaw,
+                    std::mem::take(&mut remote.manual_yaw),
+                );
+                remote.actions.jump = false;
+                sample
+            }
+            None => (*actions, yaw.0, manual.0),
+        };
+        let input = actions.movement.clamp_length_max(1.0);
+        let stick_dir = Quat::from_rotation_y(yaw) * Vec3::new(input.x, 0., input.y);
+        let speed = if actions.sprint {
+            settings.sprint_speed
+        } else {
+            settings.walk_speed
+        };
         let mut step_off = Vec2::ZERO;
         let riding = machine.is_some_and(|mut sled| {
             if actions.toggle_ride
@@ -189,14 +243,14 @@ fn walk(
         let dir = if riding {
             let throttle = (actions.drive - input.y).clamp(-1., 1.);
             let turn = (actions.turn + input.x).clamp(-1., 1.);
-            let mouse = if aiming { manual.0 } else { 0. };
+            let mouse = if aiming { manual } else { 0. };
             transform.rotation =
                 (Quat::from_rotation_y(mouse - turn * 1.85 * dt) * transform.rotation).normalize();
             steering.facing = transform.rotation;
             transform.rotation * Vec3::NEG_Z * throttle
         } else if actions.drive != 0. || actions.turn != 0. || aiming {
             let keyboard = -actions.turn * settings.turn_degrees_per_second.to_radians() * dt;
-            let mouse = if aiming { manual.0 } else { 0. };
+            let mouse = if aiming { manual } else { 0. };
             // Integrate heading directly so releasing a key stops angular motion immediately.
             let rotation = Quat::from_rotation_y(keyboard + mouse) * transform.rotation;
             transform.rotation = rotation.normalize();
