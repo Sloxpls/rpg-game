@@ -1,5 +1,6 @@
 //! Cosmetic rig driven by the resolved vehicle pose. No input or collision ownership.
 use super::*;
+use game_core::ExternalMotion;
 mod model;
 pub use model::SledVisual;
 pub(super) use model::{Imported, drive};
@@ -26,6 +27,28 @@ pub(super) enum Part {
     Lug(usize),
     Warning,
 }
+
+#[derive(Component, Clone, Copy)]
+pub(super) struct Headlight {
+    low_power: f32,
+    high_power: f32,
+    low_range: f32,
+    high_range: f32,
+}
+
+const WIDE_BEAM: Headlight = Headlight {
+    low_power: 90_000.,
+    high_power: 800_000.,
+    low_range: 24.,
+    high_range: 72.,
+};
+const DISTANCE_BEAM: Headlight = Headlight {
+    low_power: 350_000.,
+    high_power: 2_400_000.,
+    low_range: 50.,
+    high_range: 115.,
+};
+const FULL_BEAM_SPEED: f32 = 24.;
 
 #[derive(Component)]
 pub(super) struct Snow {
@@ -82,6 +105,33 @@ pub(super) fn build_sled(
         commands
             .entity(body)
             .insert((Rig::default(), Visibility::default()));
+        // The narrow cone illuminates the trail without adding glare near the skis.
+        for (beam, name, inner_angle, outer_angle, pitch) in [
+            (WIDE_BEAM, "Snowmobile wide beam", 0.15, 0.35, -0.025),
+            (
+                DISTANCE_BEAM,
+                "Snowmobile distance beam",
+                0.06,
+                0.12,
+                -0.015,
+            ),
+        ] {
+            commands.spawn((
+                Name::new(name),
+                ChildOf(body),
+                beam,
+                SpotLight {
+                    color: Color::srgb(1., 0.94, 0.83),
+                    intensity: 0.,
+                    range: beam.low_range,
+                    inner_angle,
+                    outer_angle,
+                    ..default()
+                },
+                Transform::from_xyz(0., 0.75, -1.32).with_rotation(Quat::from_rotation_x(pitch)),
+                Visibility::Hidden,
+            ));
+        }
         if let (Some(server), Some(visual)) = (&server, &visual) {
             model::request(&mut commands, body, server, visual);
         }
@@ -261,6 +311,34 @@ pub(super) fn advance_rig(
     }
 }
 
+pub(super) fn update_headlights(
+    time: Res<Time>,
+    machines: Query<(&Snowmobile, &Rig, Has<ExternalMotion>)>,
+    mut lamps: Query<(&ChildOf, &Headlight, &mut SpotLight, &mut Visibility)>,
+) {
+    let blend = -(-time.delta_secs() / 0.16).exp_m1();
+    for (parent, beam, mut lamp, mut visible) in &mut lamps {
+        let Ok((sled, rig, replica)) = machines.get(parent.parent()) else {
+            continue;
+        };
+        if sled.rider.is_none() {
+            lamp.intensity = 0.;
+            visible.set_if_neq(Visibility::Hidden);
+            continue;
+        }
+        let forward = if replica { rig.speed } else { sled.speed };
+        let speed = if sled.reverse { 0. } else { forward };
+        let fraction = (speed / FULL_BEAM_SPEED).clamp(0., 1.);
+        let power_span = beam.high_power - beam.low_power;
+        let target = beam.low_power + power_span * fraction * fraction;
+        let previous = lamp.intensity.max(beam.low_power);
+        lamp.intensity = previous + (target - previous) * blend;
+        lamp.range = beam.low_range
+            + (beam.high_range - beam.low_range) * (lamp.intensity - beam.low_power) / power_span;
+        visible.set_if_neq(Visibility::Inherited);
+    }
+}
+
 pub(super) fn animate_parts(
     rigs: Query<(&Rig, Has<Imported>)>,
     mut parts: Query<(&ChildOf, &Part, &mut Transform, &mut Visibility)>,
@@ -359,6 +437,82 @@ pub(super) fn spray(
         }
         pose.scale = Vec3::splat(snow.size * (snow.life / MELT).min(1.));
     }
+}
+
+#[test]
+fn headlight_uses_forward_speed_and_switches_off_when_parked() {
+    let (low, high) = (WIDE_BEAM.low_power, WIDE_BEAM.high_power);
+    let mut app = App::new();
+    let mut time = Time::<()>::default();
+    time.advance_by(std::time::Duration::from_secs(1));
+    app.insert_resource(time)
+        .add_systems(Update, update_headlights);
+    let sled = app
+        .world_mut()
+        .spawn((Snowmobile::default(), Rig::default()))
+        .id();
+    let lamp = app
+        .world_mut()
+        .spawn((
+            ChildOf(sled),
+            WIDE_BEAM,
+            SpotLight {
+                intensity: 0.,
+                ..default()
+            },
+        ))
+        .id();
+    let intensity = |app: &App| app.world().get::<SpotLight>(lamp).unwrap().intensity;
+    let distance = app
+        .world_mut()
+        .spawn((
+            ChildOf(sled),
+            DISTANCE_BEAM,
+            SpotLight {
+                intensity: 0.,
+                ..default()
+            },
+        ))
+        .id();
+    let reach = |app: &App| app.world().get::<SpotLight>(distance).unwrap().range;
+    app.update();
+    assert_eq!(intensity(&app), 0.);
+    app.world_mut().get_mut::<Snowmobile>(sled).unwrap().rider = Some(Entity::PLACEHOLDER);
+    app.update();
+    assert_eq!(intensity(&app), low);
+    assert_eq!(reach(&app), DISTANCE_BEAM.low_range);
+
+    app.world_mut().get_mut::<Snowmobile>(sled).unwrap().speed = 4.;
+    app.update();
+    let crawl = intensity(&app);
+    assert!(crawl > low && crawl < high / 4.);
+    app.world_mut().get_mut::<Snowmobile>(sled).unwrap().speed = FULL_BEAM_SPEED;
+    app.update();
+    assert!(intensity(&app) > crawl * 6.);
+    assert!(reach(&app) > 110.);
+
+    app.world_mut().get_mut::<Snowmobile>(sled).unwrap().reverse = true;
+    app.update();
+    assert!(intensity(&app) < low * 1.02);
+
+    let mut replica = app.world_mut().entity_mut(sled);
+    replica.insert(ExternalMotion);
+    replica.get_mut::<Snowmobile>().unwrap().reverse = false;
+    replica.get_mut::<Rig>().unwrap().speed = FULL_BEAM_SPEED / 2.;
+    app.update();
+    assert!((high / 4. ..high / 2.).contains(&intensity(&app)));
+
+    app.world_mut().get_mut::<Snowmobile>(sled).unwrap().rider = None;
+    app.update();
+    assert_eq!(intensity(&app), 0.);
+    assert_eq!(
+        app.world().get::<SpotLight>(distance).unwrap().intensity,
+        0.
+    );
+    assert_eq!(
+        app.world().get::<Visibility>(lamp),
+        Some(&Visibility::Hidden)
+    );
 }
 
 #[test]

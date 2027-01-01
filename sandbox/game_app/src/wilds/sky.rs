@@ -26,7 +26,7 @@ const CYCLE: Duration = DAY.saturating_add(NIGHT);
 // Both bodies stay within the highest view the chase camera can reach.
 const MAX_ELEVATION: f32 = 22. * PI / 180.;
 const DAY_HAZE: Vec3 = Vec3::new(0.66, 0.74, 0.86);
-const NIGHT_HAZE: Vec3 = Vec3::new(0.018, 0.035, 0.075);
+const NIGHT_HAZE: Vec3 = Vec3::new(0.014, 0.028, 0.061);
 const DUSK_HAZE: Vec3 = Vec3::new(0.55, 0.28, 0.22);
 
 #[derive(Resource)]
@@ -173,7 +173,7 @@ impl SkyFrame {
             (
                 self.moon,
                 Color::srgb(0.52, 0.68, 1.),
-                380. * smooth(0., 0.35, self.moon.y),
+                230. * smooth(0., 0.35, self.moon.y),
             )
         };
         Environment {
@@ -185,7 +185,7 @@ impl SkyFrame {
             sun_lux: lux,
             ambient_color: Color::srgb(0.46, 0.60, 1.)
                 .mix(&Color::srgb(0.72, 0.84, 1.), self.daylight),
-            ambient_brightness: 75. + 825. * self.daylight,
+            ambient_brightness: 50. + 850. * self.daylight,
             ..default()
         }
     }

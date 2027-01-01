@@ -134,6 +134,8 @@ cargo test --locked --release -p game_app --bin game_app wilds::sky::tests::cycl
 
 Inspect `target/sky-{default,overview,close}.png` for the three camera presets at dawn. The probe submits `time set 8`, `time set 17` and `time set 20` through the debug console. In `target/sky-{sun,dusk,moon}.png`, check the sun in two positions, the warm dusk haze, and the moon and stars over dark snow and ice. The probe also checks that the dome stays centered on the scene camera and that the moon appears in the rendered image.
 
+Run the winter drive with `RPG_NIGHT_DRIVE` set to `imported` or `procedural` to capture the headlight at midnight. Compare frames 50, 75, 170, 345 and 455 in `target/headlight-<model>-<frame>.png` for the stop, crawl, faster drive, parked sled and reverse. The probe asserts brighter light during the drive, a low beam in reverse and no beam when parked. Clear the variable for the daytime drive.
+
 ### Rendering settings
 
 Run `cargo test --locked -p game_app --bin game_app scaled_window -- --ignored --nocapture` separately from the native `debug_window` test. They share capture names and each needs its own desktop event loop. The scaled test checks 75% resolution before and after ultrawide resizing, MSAA off and 1024 shadows. Inspect target/debug-smoke-{45,75,105,815}.png for the three camera presets, diagnostic overlays and ultrawide HUD.

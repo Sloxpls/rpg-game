@@ -10,7 +10,7 @@
 
 [Architecture](ARCHITECTURE.md) · [Module map](MODULES.md) · [Development checks](DEVELOPMENT.md#full-verification) · [Decision 013](decisions/013-engine-boundaries.md) · [Existing checkpoints](#existing-checkpoints)
 
-**Winter Valley sky verified locally.** [10.10 and 10.15–10.17a](#phase-10) cover the 30-minute day, 15-minute night, and shared multiplayer time.
+**Winter Valley lighting verified locally.** [Phase 10](#phase-10) covers the shared day and night cycle, darker nights, and the speed-sensitive snowmobile headlight.
 
 ## How we work
 
@@ -77,7 +77,7 @@ The goal is a complete loop for two players over the internet. Each drives to th
 | M3 | Reusable mechanics | Compare with current winter driving. Requires M2 evidence. |
 | M4 | Object definitions and characters | Build from 4, 6, 7 and 11. |
 | M5 | Terrain and traction | 6.02–6.04 unlock 1.12. See 9 and 16 for test scenes. |
-| M6 | [Presentation and shared gameplay](#m6-through-m9-products-and-tools) | V0.1.4e verified Blender sled presentation. 10.10 and 10.15–10.17a verified the Winter Valley sky and multiplayer clock locally. Select from 5, 7–13 as real game slices need them. |
+| M6 | [Presentation and shared gameplay](#m6-through-m9-products-and-tools) | V0.1.4e verified Blender sled presentation. Phase 10 verified the shared sky and snowmobile headlight locally. Select from 5, 7–13 as real game slices need them. |
 | M7 | Saves and networked simulation | 14 and [MP](#phase-mp). MP.13 verified locally for seed, equipment and woodpile. MP.04 remains open before MP.09–10. |
 | M8 | [Independent game slices](#game-directions) | Winter Valley V0.1.5 verified locally through ice fishing. Trade and upgrades remain open. Design approval required for each slice. |
 | M9 | Optimization and tooling | 2, 5.28, 15 and 16. Measure throughout development. |
@@ -436,12 +436,12 @@ Part of M7. Keep singleplayer offline and simulation on the local host. The prot
 
 - [x] **10.01** Render directional sunlight
 - [x] **10.02** Render dynamic shadows
-- [ ] **10.03** Tune ambient lighting
+- [x] **10.03** Tune ambient lighting
 - [ ] **10.04** Add sky lighting
 - [ ] **10.05** Test environment maps
 - [ ] **10.06** Balance indoor lighting
 - [ ] **10.07** Add point lights
-- [ ] **10.08** Add spotlights
+- [x] **10.08** Add spotlights
 - [ ] **10.09** Expose lighting quality settings
 - [x] **10.10** Replace the flat sky color with a sky renderer
 - [ ] **10.11** Add clouds
@@ -463,6 +463,8 @@ Part of M7. Keep singleplayer offline and simulation on the local host. The prot
 **10.10 and 10.15–10.17 verification.** The Winter Valley sky follows the camera. The sun and moon cross it in 30-minute and 15-minute arcs, respectively. The existing simulation pause and speed controls also apply to the sky. Tests cover the phase boundaries, lighting continuity, pause and world re-entry. On Windows with an RTX 3060 and Vulkan at 1280 × 720, the [desktop probe](DEVELOPMENT.md#winter-valley-sky) captured the three camera presets at dawn, the sun in two positions, and the moon and stars over the lake. Each player’s clock starts at sunrise on entry. The probe samples the cycle by advancing the clock.
 
 **10.17a verification.** On a local connection, the host set 15:00, a guest set midnight, and a late guest received the current time. Tests also cover invalid hours, malformed messages and a guest’s local pause. The desktop probe set 08:00, 17:00 and 20:00 through the console and captured the sky at each hour. See [decision 021](decisions/021-shared-sky-clock.md).
+
+**10.03 and 10.08 verification.** Winter Valley has dimmer ambient light and moonlight at night. The mounted snowmobile uses a wide beam close to the skis and a narrower beam farther ahead. Both brighten with forward speed. The 1280 × 720 Vulkan night drive on an RTX 3060 checked the imported and procedural sleds at a stop, at 5 and 40 km/h, while parked, and in reverse. The headless test covers full beam output and replicated sled motion.
 
 ## Phase 11
 

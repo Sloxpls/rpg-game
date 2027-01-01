@@ -828,14 +828,34 @@ fn winter_drive() {
     std::env::set_current_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/../..")).unwrap();
     let mut app = build_app(false).unwrap();
     menu::add_pointer_test(&mut app);
+    let night_model = std::env::var("RPG_NIGHT_DRIVE").ok();
+    if night_model.as_deref() == Some("procedural") {
+        app.insert_resource(
+            ron::from_str::<game_app::avatar::SledVisual>("(model:None,scale:1.,forward:0.)")
+                .unwrap(),
+        );
+    }
+    let night = night_model.is_some();
+    let capture_prefix = match night_model.as_deref() {
+        Some("procedural") => "headlight-procedural",
+        Some(_) => "headlight-imported",
+        None => "winter",
+    };
     app.insert_resource(bevy::time::TimeUpdateStrategy::ManualDuration(
         std::time::Duration::from_secs_f64(1. / 60.),
     ));
     app.add_systems(
         PreUpdate,
-        (|mut frame: Local<u32>, mut keys: ResMut<ButtonInput<KeyCode>>| {
+        (move |mut frame: Local<u32>,
+               mut keys: ResMut<ButtonInput<KeyCode>>,
+               mut commands: Commands| {
             *frame += 1;
             match *frame {
+                42 if night => {
+                    commands.queue(|world: &mut World| {
+                        assert!(crate::wilds::sky::request_hour(world, 0).unwrap());
+                    });
+                }
                 60 => {
                     keys.press(KeyCode::KeyW);
                 }
@@ -893,16 +913,22 @@ fn winter_drive() {
     );
     app.add_systems(
         Last,
-        |mut frame: Local<u32>,
-         riders: Query<&Transform, With<game_core::Player>>,
-         machines: Query<(&game_player::Snowmobile, &Transform), Without<game_core::Player>>,
-         mut commands: Commands,
-         mut exit: MessageWriter<AppExit>| {
+        move |mut frame: Local<u32>,
+              riders: Query<&Transform, With<game_core::Player>>,
+              machines: Query<
+            (&game_player::Snowmobile, &Transform),
+            Without<game_core::Player>,
+        >,
+              lamps: Query<&SpotLight>,
+              mut low_beam: Local<f32>,
+              mut commands: Commands,
+              mut exit: MessageWriter<AppExit>| {
             *frame += 1;
             if matches!(
                 *frame,
                 50 | 130 | 170 | 280 | 345 | 390 | 418 | 455 | 469 | 509 | 544 | 574
-            ) {
+            ) || night && *frame == 75
+            {
                 let (pose, (sled, machine)) =
                     (riders.single().unwrap(), machines.single().unwrap());
                 println!(
@@ -915,7 +941,24 @@ fn winter_drive() {
                 );
                 commands
                     .spawn(Screenshot::primary_window())
-                    .observe(save_to_disk(format!("target/winter-{}.png", *frame)));
+                    .observe(save_to_disk(format!(
+                        "target/{capture_prefix}-{}.png",
+                        *frame
+                    )));
+                if night {
+                    let beam: f32 = lamps.iter().map(|lamp| lamp.intensity).sum();
+                    assert_eq!(lamps.iter().count(), 2);
+                    match *frame {
+                        50 => {
+                            assert!(beam > 0.);
+                            *low_beam = beam;
+                        }
+                        170 => assert!(beam > *low_beam * 1.4),
+                        345 => assert_eq!(beam, 0.),
+                        455 => assert!(beam < *low_beam * 1.07),
+                        _ => (),
+                    }
+                }
                 match *frame {
                     170 => assert!(pose.translation.z < -7. && pose.translation.y.is_finite()),
                     280 => assert!(pose.translation.z < -18.),

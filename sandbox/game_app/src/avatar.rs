@@ -16,6 +16,7 @@ impl Plugin for AvatarPlugin {
                 avatar,
                 sled::build_sled,
                 sled::advance_rig,
+                sled::update_headlights,
                 sled::animate_parts,
                 sled::drive,
                 sled::spray,
