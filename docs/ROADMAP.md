@@ -33,6 +33,7 @@ The goal is a complete loop for two players over the internet. Each drives to th
 - [x] **V0.1.4d** Share changed snow between players and store it in the world save.
 - [x] **V0.1.4f** Keep track spin and skids realistic, lean and carve in deep snow, and steer machines without the mouse.
 - [x] **V0.1.4e** Export a Blender snowmobile and load it in Winter Valley. Animate skis, handlebars and wheels, retain procedural fallback and verify the existing simulation and multiplayer views.
+- [ ] **V0.1.4g** Owner-requested Spitfire audio repair: wait for actual startup completion before spawning loops, clean up on dismount, process stable seamless loops locally, and expose persistent gains. Preserve physics and the current feature branch; no commit, push or recording publication. See [audio verification](SPITFIRE_AUDIO.md).
 - [x] **V0.1.5** Give lakes an identity and depth, drill holes and catch one species. Make the bite and hook setting feel immediate.
 - [ ] **V0.1.6** Add two more species, a village and a shop with fixed prices.
 

@@ -9,7 +9,7 @@ game_app
   ├─ game_core
   ├─ game_world, game_player, game_physics ──→ game_core
   ├─ game_camera, game_rendering ──────────→ game_core
-  └─ game_input, game_network                 (no local dependencies)
+  └─ game_input, game_audio, game_network     (no local dependencies)
 
 game_app, game_rpg, game_snowmobile ──→ game_sessions
                                            └─ game_core, game_network

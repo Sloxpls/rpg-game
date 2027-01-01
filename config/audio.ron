@@ -1,0 +1,7 @@
+(
+    master: 0.44642857,
+    startup: 0.55,
+    idle: 0.25,
+    medium: 0.8,
+    full_throttle: 0.9,
+)

@@ -13,7 +13,7 @@ profile-systems = ["debug-tools", "bevy/debug", "bevy_ecs/trace"]
 [dependencies]
 # Enable just ECS spans without instrumenting the entire renderer.
 bevy_ecs = { version = "=0.20.1", default-features = false }
-bevy = { workspace = true, features = ["3d", "ui_bevy_render", "system_clipboard", "keyboard", "mouse", "gamepad"] }
+bevy = { workspace = true, features = ["3d", "ui_bevy_render", "system_clipboard", "keyboard", "mouse", "gamepad", "audio", "wav"] }
 # Deserialize physical keys without enabling serialization for the entire renderer.
 bevy_input = { version = "=0.20.1", default-features = false, features = ["serialize"] }
 game_core.workspace = true
@@ -29,3 +29,4 @@ game_rendering = { path = "../../engine/game_rendering" }
 game_world = { path = "../game_world" }
 game_network.workspace = true
 game_sessions.workspace = true
+game_audio = { path = "../../engine/game_audio" }

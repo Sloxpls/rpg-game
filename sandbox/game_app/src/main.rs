@@ -1,3 +1,4 @@
+mod audio_controls;
 mod cursor;
 #[cfg(feature = "debug-tools")]
 mod debug;
@@ -11,11 +12,12 @@ mod wilds;
 
 use bevy::prelude::*;
 use game_app::{
-    RidingPlugin,
+    RidingPlugin, SnowmobileAudioPlugin,
     actors::SandboxPlayerPlugin,
     avatar::AvatarPlugin,
     controls::{Bindings, DesktopInputPlugin},
 };
+use game_audio::AudioEnginePlugin;
 use game_camera::OrbitPlugin;
 use game_physics::SimulationPlugin;
 use game_player::PlayerPlugin;
@@ -83,24 +85,28 @@ fn build_area(
         Area::load(id).map_err(|e| context("game_world", id, e))?
     };
     let window = settings.window(visible);
+
     // All sandbox content is resolved from the workspace working directory.
-    // Bevy otherwise bases its asset root on CARGO_MANIFEST_DIR or the executable.
     let file_path = std::path::absolute(asset_root)
         .map_err(|e| context("game_app", asset_root, e.to_string()))?
         .into_os_string()
         .into_string()
         .map_err(|_| context("game_app", asset_root, "Asset root must be UTF-8".into()))?;
+
     let mut app = App::new();
     app.insert_resource(game_app::avatar::SledVisual::load("config/sled_visual.ron"));
+
     let presentation = PresentationPlugin::with_asset_root(&file_path);
     let plugins = DefaultPlugins.set(quality.image_plugin()).set(AssetPlugin {
         file_path,
         ..default()
     });
+
     #[cfg(test)]
     let plugins = plugins.set(bevy::winit::WinitPlugin {
         run_on_any_thread: true,
     });
+
     #[cfg(feature = "debug-tools")]
     let plugins = {
         let debug_flags = bevy::render::RenderDebugFlags::ALLOW_COPIES_FROM_INDIRECT_PARAMETERS;
@@ -115,11 +121,13 @@ fn build_area(
                 ..default()
             })
     };
+
     #[cfg(feature = "profile-systems")]
     let plugins = plugins.set(bevy::log::LogPlugin {
         custom_layer: profiler::install,
         ..default()
     });
+
     app.insert_resource(
         Bindings::load("config/controls.ron")
             .map_err(|e| context("game_input", "config/controls.ron", e))?,
@@ -139,6 +147,7 @@ fn build_area(
         ..default()
     }))
     .add_plugins((
+        AudioEnginePlugin,
         WorldPlugin,
         SandboxPlayerPlugin,
         DesktopInputPlugin,
@@ -154,22 +163,32 @@ fn build_area(
         GrassPlugin,
         AvatarPlugin,
     ));
+
     app.add_systems(
         PostUpdate,
         camera_clearance.in_set(game_camera::CheckSightLine),
     );
+
     app.add_plugins(
         RidingPlugin::load("config/snowmobile.ron")
             .map_err(|e| context("game_app", "config/snowmobile.ron", e))?,
     );
+
+    // Spitfire snowmobile engine audio.
+    app.insert_resource(game_app::AudioSettings::load("config/audio.ron")?)
+        .add_plugins(SnowmobileAudioPlugin);
+
     if id == "wilderness" {
         app.add_plugins(wilds::WildsPlugin);
     }
+
     if shader_preview {
         app.add_plugins(game_rendering::ShaderPreviewPlugin(Phase::Sandbox));
     }
+
     #[cfg(feature = "debug-tools")]
     app.add_plugins(debug::DebugPlugin);
+
     Ok(app)
 }
 

@@ -1,0 +1,275 @@
+use bevy::{
+    prelude::*,
+    text::FontSize,
+    ui::{FocusPolicy, RelativeCursorPosition},
+};
+use game_app::AudioSettings;
+use game_world::Phase;
+use std::path::PathBuf;
+
+pub(super) struct AudioControlsPlugin;
+impl Plugin for AudioControlsPlugin {
+    fn build(&self, app: &mut App) {
+        app.init_resource::<AudioSettings>()
+            .init_resource::<VolumeControl>()
+            .add_systems(OnEnter(Phase::Menu), open)
+            .add_systems(Update, adjust.run_if(in_state(Phase::Menu)))
+            .add_systems(OnExit(Phase::Menu), save);
+    }
+}
+#[derive(Resource)]
+struct VolumeControl {
+    dragging: bool,
+    dirty: bool,
+    error: bool,
+    path: PathBuf,
+}
+impl Default for VolumeControl {
+    fn default() -> Self {
+        Self {
+            dragging: false,
+            dirty: false,
+            error: false,
+            path: "config/audio.ron".into(),
+        }
+    }
+}
+#[derive(Component)]
+struct VolumeTrack;
+#[derive(Component)]
+struct VolumeFill;
+#[derive(Component)]
+struct VolumeLabel;
+fn open(mut commands: Commands) {
+    commands
+        .spawn((
+            DespawnOnExit(Phase::Menu),
+            GlobalZIndex(10),
+            Node {
+                position_type: PositionType::Absolute,
+                right: px(24),
+                bottom: px(24),
+                width: px(280),
+                max_width: percent(90),
+                flex_direction: FlexDirection::Column,
+                row_gap: px(8),
+                ..default()
+            },
+        ))
+        .with_children(|root| {
+            root.spawn((
+                VolumeLabel,
+                Text::new("Master volume"),
+                TextFont {
+                    font_size: FontSize::Px(18.),
+                    ..default()
+                },
+                TextColor(Color::WHITE),
+            ));
+            root.spawn((
+                VolumeTrack,
+                RelativeCursorPosition::default(),
+                Node {
+                    width: percent(100),
+                    height: px(32),
+                    padding: UiRect::all(px(4)),
+                    ..default()
+                },
+                BackgroundColor(Color::srgb(0.10, 0.19, 0.29)),
+            ))
+            .with_children(|track| {
+                track.spawn((
+                    VolumeFill,
+                    FocusPolicy::Pass,
+                    Node {
+                        width: percent(80),
+                        height: percent(100),
+                        ..default()
+                    },
+                    BackgroundColor(Color::srgb(0.55, 0.87, 1.)),
+                ));
+            });
+            root.spawn((
+                Text::new("Drag to adjust · hover + Left / Right"),
+                TextFont {
+                    font_size: FontSize::Px(12.),
+                    ..default()
+                },
+                TextColor(Color::srgb(0.55, 0.87, 1.)),
+            ));
+        });
+}
+fn persist(control: &mut VolumeControl, settings: &AudioSettings) {
+    if control.dirty {
+        match settings.save(&control.path) {
+            Ok(()) => {
+                control.dirty = false;
+                control.error = false;
+            }
+            Err(error) => {
+                control.error = true;
+                warn!("Could not save audio settings: {error}");
+            }
+        }
+    }
+}
+fn save(mut control: ResMut<VolumeControl>, settings: Res<AudioSettings>) {
+    persist(&mut control, &settings);
+    control.dragging = false;
+}
+#[allow(clippy::too_many_arguments)]
+fn adjust(
+    mouse: Res<ButtonInput<MouseButton>>,
+    keys: Res<ButtonInput<KeyCode>>,
+    mut settings: ResMut<AudioSettings>,
+    mut control: ResMut<VolumeControl>,
+    tracks: Query<&RelativeCursorPosition, With<VolumeTrack>>,
+    mut fills: Query<&mut Node, With<VolumeFill>>,
+    mut labels: Query<&mut Text, With<VolumeLabel>>,
+) {
+    for cursor in &tracks {
+        if cursor.cursor_over() && mouse.just_pressed(MouseButton::Left) {
+            control.dragging = true;
+        }
+        let mut value = settings.master;
+        if control.dragging && mouse.pressed(MouseButton::Left) {
+            if let Some(position) = cursor.normalized {
+                value = (position.x + 0.5).clamp(0.0, 1.0);
+            }
+        }
+        let keyboard = cursor.cursor_over()
+            && (keys.just_pressed(KeyCode::ArrowLeft) || keys.just_pressed(KeyCode::ArrowRight));
+        if keyboard {
+            value = (value
+                + if keys.just_pressed(KeyCode::ArrowRight) {
+                    0.05
+                } else {
+                    -0.05
+                })
+            .clamp(0.0, 1.0);
+        }
+        if value.is_finite() && value != settings.master {
+            settings.master = value;
+            control.dirty = true;
+        }
+        if (control.dragging && !mouse.pressed(MouseButton::Left)) || keyboard {
+            control.dragging = false;
+            persist(&mut control, &settings);
+        }
+    }
+    for mut fill in &mut fills {
+        fill.width = percent(settings.master * 100.);
+    }
+    for mut label in &mut labels {
+        label.0 = format!(
+            "Master volume  {:.0}%{}",
+            settings.master * 100.,
+            if control.error { " · Save failed" } else { "" }
+        );
+    }
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn slider_drags_clamps_and_persists_all_gains() {
+        let path =
+            std::env::temp_dir().join(format!("rpg-audio-slider-{}.ron", std::process::id()));
+        let mut app = App::new();
+        app.add_plugins(MinimalPlugins)
+            .init_resource::<AudioSettings>()
+            .init_resource::<ButtonInput<MouseButton>>()
+            .init_resource::<ButtonInput<KeyCode>>()
+            .insert_resource(VolumeControl {
+                path: path.clone(),
+                ..default()
+            })
+            .add_systems(Update, adjust);
+        let track = app
+            .world_mut()
+            .spawn((
+                VolumeTrack,
+                RelativeCursorPosition {
+                    cursor_over: true,
+                    normalized: Some(Vec2::new(-0.25, 0.)),
+                },
+            ))
+            .id();
+        app.world_mut()
+            .resource_mut::<ButtonInput<MouseButton>>()
+            .press(MouseButton::Left);
+        app.update();
+        assert_eq!(app.world().resource::<AudioSettings>().master, 0.25);
+        app.world_mut()
+            .get_mut::<RelativeCursorPosition>(track)
+            .unwrap()
+            .normalized = Some(Vec2::new(0.8, 0.));
+        app.update();
+        assert_eq!(app.world().resource::<AudioSettings>().master, 1.);
+        app.world_mut()
+            .resource_mut::<ButtonInput<MouseButton>>()
+            .release(MouseButton::Left);
+        app.update();
+        let saved = AudioSettings::load(path.to_str().unwrap()).unwrap();
+        assert_eq!(saved.master, 1.);
+        assert_eq!(saved.idle, AudioSettings::default().idle);
+        std::fs::remove_file(path).unwrap();
+    }
+}
+
+#[cfg(test)]
+#[test]
+#[ignore = "requires desktop GPU"]
+fn volume_slider_window() {
+    use bevy::render::view::screenshot::{Screenshot, save_to_disk};
+    std::env::set_current_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/../..")).unwrap();
+    let mut app = crate::build_app(false).unwrap();
+    let path = PathBuf::from("target/volume-slider-test.ron");
+    app.world_mut().resource_mut::<VolumeControl>().path = path.clone();
+    app.add_systems(
+        PreUpdate,
+        (|mut frame: Local<u32>,
+          mut window: Single<&mut Window>,
+          track: Query<&UiGlobalTransform, With<VolumeTrack>>,
+          mut mouse: ResMut<ButtonInput<MouseButton>>,
+          settings: Res<AudioSettings>,
+          mut commands: Commands,
+          mut exit: MessageWriter<AppExit>| {
+            *frame += 1;
+            match *frame {
+                30 => {
+                    let transform = track.single().unwrap();
+                    window
+                        .bypass_change_detection()
+                        .set_physical_cursor_position(Some(transform.translation.as_dvec2()));
+                    mouse.press(MouseButton::Left);
+                }
+                32 => {
+                    mouse.release(MouseButton::Left);
+                }
+                45 => {
+                    assert!((settings.master - 0.5).abs() < 0.01);
+                    assert!(
+                        (AudioSettings::load("target/volume-slider-test.ron")
+                            .unwrap()
+                            .master
+                            - 0.5)
+                            .abs()
+                            < 0.01
+                    );
+                    commands
+                        .spawn(Screenshot::primary_window())
+                        .observe(save_to_disk("target/volume-slider.png"));
+                }
+                65 => {
+                    exit.write(AppExit::Success);
+                }
+                _ => {}
+            }
+        })
+        .after(bevy::input::InputSystems)
+        .before(bevy::ui::UiSystems::Focus),
+    );
+    app.run();
+    std::fs::remove_file(path).unwrap();
+}

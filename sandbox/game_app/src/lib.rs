@@ -6,3 +6,5 @@ pub mod controls;
 pub mod debug_input;
 mod riding;
 pub use riding::RidingPlugin;
+mod snowmobile_audio;
+pub use snowmobile_audio::{AudioSettings, SnowmobileAudioPlugin};

@@ -1,0 +1,231 @@
+{
+  "sample_rate": 48000,
+  "format": "stereo PCM16",
+  "files": {
+    "start": {
+      "gain_db": -10,
+      "selection": null,
+      "original": {
+        "duration_seconds": 3.0,
+        "rms_dbfs": -12.162105609596264,
+        "peak_dbfs": -0.00026507636037961915,
+        "dc_offset": [
+          -6.198247273763021e-06,
+          -0.0002292851342095269
+        ],
+        "stability_score": 3.1349236772895983,
+        "centroid_mean_hz": 369.2152308034086,
+        "centroid_std_hz": 294.9572888950789,
+        "envelope_db_std": 20.066673520315657,
+        "seam_step_peak": 0.57452392578125,
+        "seam_step_dbfs": -4.813837612154186,
+        "seam_to_internal_p99": 4.07665656128194,
+        "integrated_lufs": -7.5
+      },
+      "processed": {
+        "duration_seconds": 3.0,
+        "rms_dbfs": -22.16760679661239,
+        "peak_dbfs": -10.000126940172311,
+        "dc_offset": [
+          4.716110229492187e-05,
+          5.026584201388889e-05
+        ],
+        "stability_score": 3.1342167288604585,
+        "centroid_mean_hz": 369.2152715656483,
+        "centroid_std_hz": 294.9919096834159,
+        "envelope_db_std": 20.060349346106296,
+        "seam_step_peak": 0.0,
+        "seam_step_dbfs": -240.0,
+        "seam_to_internal_p99": 0.0,
+        "integrated_lufs": -17.5
+      },
+      "source_sha256": "84b391fa3280a4c3863ef6b665afb7617c5cf10a4117c55abee44b88dae0b292",
+      "output_sha256": "a73dd9a901b661a598ce948e9f9e6403c9667f11e0c36d6018ec909d8f7e455a"
+    },
+    "idle": {
+      "gain_db": -8,
+      "selection": {
+        "start_seconds": 1.5,
+        "end_seconds": 2.9895,
+        "stability_score": 0.39368701858961563,
+        "overlap_seconds": 0.12,
+        "overlap_correlation": 0.3158514610380034
+      },
+      "original": {
+        "duration_seconds": 3.0,
+        "rms_dbfs": -10.800721417894666,
+        "peak_dbfs": -0.00026507636037961915,
+        "dc_offset": [
+          0.0006844009823269314,
+          0.00021762063768174914
+        ],
+        "stability_score": 0.6418850265944744,
+        "centroid_mean_hz": 179.17762883224054,
+        "centroid_std_hz": 40.44181915597961,
+        "envelope_db_std": 2.860697789090228,
+        "seam_step_peak": 0.146697998046875,
+        "seam_step_dbfs": -16.671516256621423,
+        "seam_to_internal_p99": 0.835124208873134,
+        "integrated_lufs": -9.1
+      },
+      "processed": {
+        "duration_seconds": 1.3695,
+        "rms_dbfs": -22.18256770702204,
+        "peak_dbfs": -8.006777989107404,
+        "dc_offset": [
+          -0.00013548605079646237,
+          -1.3688714077427133e-05
+        ],
+        "stability_score": 0.36586903006592186,
+        "centroid_mean_hz": 204.00264894190818,
+        "centroid_std_hz": 31.458235674824323,
+        "envelope_db_std": 1.146708850636941,
+        "seam_step_peak": 0.0189208984375,
+        "seam_step_dbfs": -34.46116490922928,
+        "seam_to_internal_p99": 0.28837209302325584,
+        "integrated_lufs": -20.0
+      },
+      "source_sha256": "8942a0a20d4565fea7e631414e796d9f6ec09935d767a6fb202705af87a08b3e",
+      "output_sha256": "03a787b6de401d2bc53a0007f67047e48cd727fb553d254f3854698df91f855a"
+    },
+    "mid": {
+      "gain_db": -3,
+      "selection": {
+        "start_seconds": 0.0,
+        "end_seconds": 1.4771666666666667,
+        "stability_score": 0.2751530393702764,
+        "overlap_seconds": 0.12,
+        "overlap_correlation": 0.25924453455152263
+      },
+      "original": {
+        "duration_seconds": 3.0,
+        "rms_dbfs": -11.103104793484173,
+        "peak_dbfs": 0.0,
+        "dc_offset": [
+          -0.00036662525600857207,
+          3.626208835177951e-05
+        ],
+        "stability_score": 0.33062021528302,
+        "centroid_mean_hz": 318.3325004536855,
+        "centroid_std_hz": 47.21924113881352,
+        "envelope_db_std": 0.8390778643473378,
+        "seam_step_peak": 0.37371826171875,
+        "seam_step_dbfs": -8.549113597200076,
+        "seam_to_internal_p99": 2.4991836734693877,
+        "integrated_lufs": -8.3
+      },
+      "processed": {
+        "duration_seconds": 1.3571666666666666,
+        "rms_dbfs": -14.344186492689182,
+        "peak_dbfs": -3.5346907119238042,
+        "dc_offset": [
+          -1.2929589160168242e-06,
+          -6.825605071792874e-05
+        ],
+        "stability_score": 0.2865297294648654,
+        "centroid_mean_hz": 335.48632991408465,
+        "centroid_std_hz": 42.751784486026544,
+        "envelope_db_std": 0.5731754716644606,
+        "seam_step_peak": 0.02203369140625,
+        "seam_step_dbfs": -33.138254747801575,
+        "seam_to_internal_p99": 0.20903300521134915,
+        "integrated_lufs": -11.5
+      },
+      "source_sha256": "ab74e011c0668d4a483fed4dd8e14e4d33ec7c43ad37bd10f18115c8352c9787",
+      "output_sha256": "fe464a3f62cadf49a1f1d726a9375d61883e7e61519170eab934e2b23ed9c34a"
+    },
+    "full_1": {
+      "gain_db": -1,
+      "selection": {
+        "start_seconds": 1.45,
+        "end_seconds": 2.9131666666666667,
+        "stability_score": 0.20670544032409413,
+        "overlap_seconds": 0.12,
+        "overlap_correlation": 0.3026781010759312
+      },
+      "original": {
+        "duration_seconds": 3.0,
+        "rms_dbfs": -10.709637903741784,
+        "peak_dbfs": -0.00026507636037961915,
+        "dc_offset": [
+          0.00038237020704481335,
+          0.0004799639383951823
+        ],
+        "stability_score": 0.24379195932187098,
+        "centroid_mean_hz": 303.99466936162764,
+        "centroid_std_hz": 37.84693618744543,
+        "envelope_db_std": 0.6555684995949829,
+        "seam_step_peak": 0.85504150390625,
+        "seam_step_dbfs": -1.360256080173671,
+        "seam_to_internal_p99": 4.71049092131809,
+        "integrated_lufs": -7.7
+      },
+      "processed": {
+        "duration_seconds": 1.3431666666666666,
+        "rms_dbfs": -11.9026664389261,
+        "peak_dbfs": -0.9757975383910613,
+        "dc_offset": [
+          -0.0003371479523390483,
+          -1.0765313303401088e-05
+        ],
+        "stability_score": 0.2184618341218048,
+        "centroid_mean_hz": 302.5620604009459,
+        "centroid_std_hz": 38.039092866787044,
+        "envelope_db_std": 0.4894429806061703,
+        "seam_step_peak": 0.07275390625,
+        "seam_step_dbfs": -22.76287367783038,
+        "seam_to_internal_p99": 0.4348777818314484,
+        "integrated_lufs": -8.8
+      },
+      "source_sha256": "66df5220594aeb47aa3cb91fe16625fab3771f8c03deff8432b85fba46c5074c",
+      "output_sha256": "0d4eefbe73f56e3082f4111d152da619d06e83e2f0e7a2f008adec773416d2a1"
+    },
+    "full_2": {
+      "gain_db": -1,
+      "selection": {
+        "start_seconds": 2.6,
+        "end_seconds": 4.033,
+        "stability_score": 0.17392370829241538,
+        "overlap_seconds": 0.12,
+        "overlap_correlation": 0.40230020163891034
+      },
+      "original": {
+        "duration_seconds": 6.0,
+        "rms_dbfs": -10.81169477690205,
+        "peak_dbfs": 0.0,
+        "dc_offset": [
+          -6.11419677734375e-05,
+          0.0001861846711900499
+        ],
+        "stability_score": 0.278963425079885,
+        "centroid_mean_hz": 315.3143173286191,
+        "centroid_std_hz": 45.29448807743045,
+        "envelope_db_std": 0.7423885581592863,
+        "seam_step_peak": 0.32421875,
+        "seam_step_dbfs": -9.783237458715513,
+        "seam_to_internal_p99": 1.732833143043549,
+        "integrated_lufs": -7.7
+      },
+      "processed": {
+        "duration_seconds": 1.313,
+        "rms_dbfs": -12.004818629680031,
+        "peak_dbfs": -1.0664316568962315,
+        "dc_offset": [
+          -0.0008485333572701471,
+          -8.626551941646238e-05
+        ],
+        "stability_score": 0.18847758406031195,
+        "centroid_mean_hz": 308.7398750035892,
+        "centroid_std_hz": 34.86699971165964,
+        "envelope_db_std": 0.217091936366339,
+        "seam_step_peak": 0.034515380859375,
+        "seam_step_dbfs": -29.239746600685255,
+        "seam_to_internal_p99": 0.2040779501984843,
+        "integrated_lufs": -8.8
+      },
+      "source_sha256": "384758253bf650b3a16b5e7d818c68de69c66cabe3766063b31369ebbca16bd9",
+      "output_sha256": "99755ec744c81d9ee4954a7ba764d1b93bb7bb06a2f990afd6f77f10b6262813"
+    }
+  },
+  "startup_idle_overlap_correlation": 0.9999999999999999
+}

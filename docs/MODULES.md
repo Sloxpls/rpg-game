@@ -71,6 +71,11 @@ The controller section of physics.ron limits slopes to 45 degrees, steps to 0.25
 
 ## Snowmobile
 
+Engine audio uses the generic playback and mixer adapter in `engine/game_audio`.
+The sandbox's `snowmobile_audio.rs` owns mount/startup/loop sequencing and reads
+vehicle telemetry without changing physics. See [Spitfire audio](SPITFIRE_AUDIO.md)
+for local processing, completion semantics, regression tests and `config/audio.ron`.
+
 The area supplies the mounted start. The app spawns a ridden `Snowmobile` entity for each player and maps controls to actions. `game_player` handles mounting, riding, braking and parking for any number of machines. Use the `Snowmobiles` parameter to ask whether a player rides or can mount. The app's [riding bridge](../sandbox/game_app/src/riding.rs) passes the controls to the engine's [vehicle simulation](../engine/game_physics/src/vehicle.rs) and reports speed, ground contact, track slip and ski height back. See [decision 017](decisions/017-vehicle-physics.md). The sandbox avatar plugin poses the rider and draws the sled. A rider carries `Carried`, which pauses the walking controller. On a guest, the host's snapshots create the machines.
 
 - Edit [snowmobile.ron](../config/snowmobile.ron) and restart to change mass, springs, dampers, grip, engine, brake, rider balance and how the machine copes with ice and deep snow. Units are kg, N, W, metres and seconds. The `snowmobile` block in `config/movement.ron` holds only the ski angle, the steering response and how fast the rider shifts weight.

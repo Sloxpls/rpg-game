@@ -19,6 +19,7 @@ pub(super) struct MenuPlugin;
 impl Plugin for MenuPlugin {
     fn build(&self, app: &mut App) {
         app.insert_state(Phase::Menu)
+            .add_plugins(crate::audio_controls::AudioControlsPlugin)
             .init_resource::<Selection>()
             .insert_resource(StartMode::Menu)
             .init_resource::<Clipboard>()
