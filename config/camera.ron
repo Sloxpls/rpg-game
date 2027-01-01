@@ -1,0 +1,20 @@
+(
+    distance: 8.0,
+    min_distance: 5.0,
+    max_distance: 14.0,
+    zoom_step: 0.8,
+    zoom_time: 0.12,
+    vertical_fov_degrees: 60.0,
+    follow_time: 0.22,
+    position_time: 0.085,
+    target_height: 1.8,
+    sensitivity: 0.004,
+    initial_pitch: 0.349066,
+    min_pitch: 0.06,
+    max_pitch: 1.21,
+    // C cycles through these views and back to the startup distance and pitch.
+    presets: [
+        (distance: 12.0, pitch: 0.610865), // Overview, 35 degrees
+        (distance: 5.5, pitch: 0.209440),  // Close, 12 degrees
+    ],
+)

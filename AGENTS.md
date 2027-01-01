@@ -7,3 +7,9 @@ Work in small steps scoped to the request. Confirm new gameplay requirements wit
 Use Cargo.lock and cargo tree to establish resolved versions. Consult matching crate documentation and examples before using an API. Do not guess signatures. Keep feature dependencies pointed toward game_core. Keep Avian inside game_physics and visual paths in game_rendering. Future input code should translate devices into actions. Future saves need versioned formats and stable IDs.
 
 Add regression coverage for behavior changes. Prefer headless App tests for ECS behavior and test malformed content. Update related docs and record significant tradeoffs under docs/decisions. Run all four checks in docs/DEVELOPMENT.md and smoke-test visible changes. Report exact failures and skipped checks. Never claim verification without executing it.
+
+## Checkpoint workflow
+
+Use docs/ROADMAP.md as the single checklist. Work on one approved checkpoint at a time. Follow its “How we work” section for blockers, verification, local commits and approval to continue. Keep setup and review tasks separate from checkpoint progress.
+
+Read the matching tools/codex/skills/rpg-<topic>/SKILL.md for checkpoint, ecs, controls, physics, content, rendering or diagnostics work. On Windows check docs/DEVELOPMENT.md for the local Cargo cache. Nextest can speed up focused tests. Keep the full Cargo test run for verification.

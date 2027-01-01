@@ -1,0 +1,8 @@
+(
+    forward: KeyW, back: KeyS, left: KeyA, right: KeyD,
+    sprint: [ShiftLeft, ShiftRight],
+    slow: AltLeft, jump: Space,
+    crouch: [ControlLeft, ControlRight],
+    preset: KeyC,
+    dead_zone: 0.18,
+)

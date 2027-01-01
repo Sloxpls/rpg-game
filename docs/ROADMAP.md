@@ -1,9 +1,497 @@
-# Roadmap
+# RPG development roadmap
+## Model selection and token efficiency
 
-## Confirmed foundation
+Before implementing any ROADMAP.md checkpoint or batch of checkpoints:
 
-Keep Cargo.lock tracked, run workspace checks on Windows and confirm collision, material reload and clean exit with each relevant change.
+1. Identify the next incomplete checkpoints.
+2. Prefer batching related checkpoints when they share dependencies, implementation work or verification. Keep each batch small enough to review and verify reliably.
+3. Evaluate the complexity, dependencies, implementation risks and expected scope.
+4. Recommend the least resource-intensive available model capable of completing the task reliably.
+5. Recommend the appropriate reasoning effort.
+6. Present the recommendation and wait for user approval before implementation.
 
-## Proposed follow-up
+### Model selection guidelines
 
-Consider a second test area to exercise transitions. Gameplay scope awaits approval.
+- **Low complexity:** Use a lightweight model with Low reasoning. Suitable for documentation, configuration, simple UI changes and basic tests.
+- **Medium complexity:** Use GPT-6.2 Sol with Low or Medium reasoning. Suitable for most gameplay mechanics, ECS systems and feature implementations.
+- **High complexity:** Use GPT-6.2 Sol with High reasoning. Suitable for physics, rendering, procedural generation and complex integrations.
+- **Critical complexity:** Use GPT-6.3 Astra only when necessary for major architectural decisions, difficult debugging or advanced performance optimization.
+
+### Requirements
+
+- Do not recommend a stronger model than necessary.
+- Prefer efficient batches of related checkpoints where practical, and request approval for the entire proposed batch before implementation.
+- Minimize unnecessary repository scans and tool calls.
+- Reuse existing architecture and implementation patterns.
+- Prioritize correctness over token savings.
+- Recommend only models available in the user's Codex environment.
+
+### Recommendation output
+
+Before each implementation batch, display:
+
+- Checkpoints
+- Implementation scope
+- Complexity
+- Recommended model
+- Recommended reasoning effort
+- Expected relative token consumption
+- Reason for model selection
+- Whether switching models is recommended
+
+**Current phase — 5. Graphics foundation**
+
+**Next checkpoint - 5.26. Support emissive materials.** Revisit 1.12 after 6.04.
+
+## How we work
+
+1. Select the first unblocked open checkpoint in phase order. Group it with related checkpoints when they can be implemented and verified efficiently together. Keep every checkpoint ID stable and split oversized work where necessary.
+2. Work on one approved implementation batch at a time. A batch may contain one or more related checkpoints. If blocked, record the prerequisite ID and revisit it as soon as the prerequisite passes.
+3. Define and verify a pass condition for each checkpoint in the batch. Add regression coverage, run the [development checks](DEVELOPMENT.md) and smoke-test visible changes. Record any failure and keep the affected checkpoint open until verified.
+4. Mark each verified checkpoint `[x]`, update the phase index, current phase and next checkpoint together, and include the roadmap with the local commit.
+5. Report the batch results and local commit ID. Request approval for the next implementation batch. Do not push without approval.
+6. Log newly discovered issues under the relevant phase with a new stable ID, reproduction steps and a verification goal. Add sub-checkpoints for related work or append a new phase for a distinct workstream. Preserve existing IDs.
+
+The numbered phases below are the source of truth. Earlier M1 and M2 commits covered parts of phases 1 and 2. A checked box covers only the behavior described. Optional experiments can be closed with a documented decision after evaluation.
+
+[Architecture](ARCHITECTURE.md) · [Module map](MODULES.md) · [Game design](GAME_DESIGN.md)
+
+## Decisions still open
+
+- Multiplayer is approved. Choose the network authority model and persistence ownership before building gameplay saves.
+- Confirm the game concept before committing to combat, weapons, skills, classes, progression, crafting, inventory, economy, quests, NPC behavior, enemies, storyline or permanent art direction.
+- Walking speed selection, jumping, crouching and air control are approved for the sandbox. Weather and advanced rendering effects still require design approval. Add crates when they provide a meaningful isolation benefit.
+
+## Phase index
+
+| Phase | System | Status |
+| --- | --- | --- |
+| 0 | [Modular architecture](#phase-0) | Complete |
+| 1 | [Camera system](#phase-1) | Blocked by 6.04 |
+| 2 | [Development and debugging tools](#phase-2) | Waiting for writable Git metadata |
+| 3 | [Physics foundation](#phase-3) | Complete |
+| 4 | [Character movement](#phase-4) | Complete |
+| 5 | [Graphics foundation](#phase-5) | Current |
+| 6 | [Terrain and world architecture](#phase-6) | Started |
+| 7 | [Asset management](#phase-7) | Started |
+| 8 | [Character models and animation](#phase-8) | Started |
+| 9 | [Environment and vegetation](#phase-9) | Started |
+| 10 | [Lighting and atmosphere](#phase-10) | Started |
+| 11 | [Interaction system](#phase-11) | Planned |
+| 12 | [Audio foundation](#phase-12) | Planned |
+| 13 | [User interface](#phase-13) | Planned |
+| 14 | [Save and loading](#phase-14) | Planned |
+| 15 | [Performance and scalability](#phase-15) | Continuous |
+| 16 | [Technical demonstration world](#phase-16) | Started |
+
+## Phase 0
+
+### Modular architecture
+
+- [x] **0.01** Build the Rust workspace with pinned Bevy and Avian versions and a tracked lockfile
+- [x] **0.02** Compose independent plugins in game_app
+- [x] **0.03** Share ECS data through game_core and keep Avian in game_physics
+- [x] **0.04** Separate device input, player movement and camera behavior
+- [x] **0.05** Keep visual assets separate from area data
+- [x] **0.06** Load validated RON configuration
+- [x] **0.07** Run headless tests and enforce dependency boundaries in CI
+- [x] **0.08** Document module ownership and the development workflow
+
+## Phase 1
+
+### Camera system
+
+- [x] **1.01** Pull the camera back to an 8 m default orbit
+- [x] **1.02** Show the horizon during normal exploration
+- [x] **1.03** Frame the character near the lower third
+- [x] **1.04** Set vertical FOV through configuration
+- [x] **1.05** Zoom smoothly with the wheel or touchpad
+- [x] **1.06** Clamp zoom to configurable limits
+- [x] **1.07** Smooth camera rotation and position
+- [x] **1.08** Follow the player automatically and preserve a held direction
+- [x] **1.09** Allow right-drag orbit and configurable sensitivity
+- [x] **1.10** Improve reversing. Fixed a camera jump at 30 FPS and unintended steering on S to W. Verified W to S to W and rapid alternation at 30, 60 and 144 FPS. A scripted game run confirmed straight travel and camera recovery.
+- [x] **1.11** Keep the camera out of walls and restore its distance smoothly after clearing a corner.
+- [ ] **1.12** Prevent clipping on slopes and ridges. **Blocked by 6.04**
+- [x] **1.13** Handle obstructions between the avatar and camera, including narrow doorways.
+- [x] **1.14** Press C to cycle smoothly through default, overview and close views. Verified invalid settings, held-key behavior and heading preservation in tests. Checked the full cycle in the rendered meadow at 1280 × 720.
+- [x] **1.15** Compared 3440 x 1440 with 2560 x 1440 using the [GPU framing check](DEVELOPMENT.md#camera-framing). All three presets matched within 0.1 pixel at startup, both zoom limits, during right-drag and after release.
+
+## Phase 2
+
+### Development and debugging tools
+
+- [x] **2.01** Display FPS
+- [x] **2.02** Display average frame time
+- [x] **2.03** Count entities
+- [x] **2.04** Display player coordinates
+- [x] **2.05** Display player velocity
+- [x] **2.06** Draw Avian colliders and the ground reference grid
+- [x] **2.07** Detach and restore the camera without moving the player
+- [x] **2.08** Toggle the overlay and allow builds without debug tools
+- [x] **2.09** Profile CPU time by system. Verified [CPU-side timings](DEVELOPMENT.md#cpu-profiling) in two consecutive meadow windows and tested aggregation and reset with Bevy systems.
+- [x] **2.10** Show [GPU frame time](DEVELOPMENT.md#gpu-frame-time) in F1. Verified RTX 3060 timestamps, the unsupported path and CPU fallback for grass culling. All six camera preset screenshots matched the baseline.
+- [x] **2.11** Display [game RAM, GPU allocations and adapter VRAM](DEVELOPMENT.md#memory-readings) in F1. Verified the RTX 3060 readout, invalid driver output and unavailable counters.
+- [x] **2.12** Report [opaque multi-draw calls and draw commands](DEVELOPMENT.md#opaque-draws) in F1. Verified 2 calls and 10 commands on the RTX 3060 and unavailable counters without indirect drawing.
+- [x] **2.13** Report opaque triangle counts after culling. Verified 78,108 triangles at spawn and 58,608 after walking in the 1280 x 720 meadow.
+- [x] **2.14** Display grounded state.
+- [x] **2.15** Toggle mesh wireframes independently of colliders
+- [x] **2.16** Inspect a selected entity and its components
+- [x] **2.17** Add an in-game debug console
+- [x] **2.18** Add a validated teleport command
+- [x] **2.19** Spawn test objects by stable ID
+- [x] **2.20** Adjust simulation time scale
+- [x] **2.21** Pause and resume simulation while keeping debug controls responsive
+- [x] **2.22** Automate reproducible screenshots and visual comparisons
+- [x] **2.23** Record structured errors with module and content context
+- [x] **2.24** Handle Windows executable locks. During 1.10, Cargo could not replace target/m1/debug/game_app.exe (OS error 5). Verified a rebuild and app tests with a running session copy. See [desktop checks](DEVELOPMENT.md#desktop-regression-checks).
+- [ ] **2.25** Reconcile the local commit history with the primary checkout. The sandbox cannot create .git/index.lock. Primary HEAD 6e5e093 is an ancestor of 4338eca. Preserved existing diagnostics as 1383623 in target/roadmap-history. Import into the primary checkout still requires writable Git metadata and preservation of local edits.
+
+## Phase 3
+
+### Physics foundation
+
+- [x] **3.01** Register Avian3D behind the physics adapter
+- [x] **3.02** Support static rigid bodies
+- [x] **3.03** Support dynamic rigid bodies
+- [x] **3.04** Verify falling cube contact and stable rest
+- [x] **3.05** Load and validate dedicated physics settings
+- [x] **3.06** Verify fixed-step behavior at different rendering frame rates
+- [x] **3.07** Define collision layers
+- [x] **3.08** Test collision masks and ignored pairs
+- [x] **3.09** Expose shape casts through the physics adapter and test camera clearance
+- [x] **3.10** Expose raycasts with hit distance and entity IDs
+- [x] **3.11** Detect trigger entry and exit
+- [x] **3.12** Test friction and sliding
+- [x] **3.13** Test restitution and bounce
+- [x] **3.14** Define reusable physical surface properties
+- [x] **3.15** Evaluate continuous collision detection for fast objects. [Keep default sweeps](decisions/004-physics-queries.md).
+- [x] **3.16** Add a kinematic capsule controller to the test player
+- [x] **3.17** Detect stable ground contact and loss of support
+- [x] **3.18** Apply gravity to the controller
+- [x] **3.19** Resolve wall collisions without penetration
+- [x] **3.20** Slide along walls and inside corners
+- [x] **3.21** Detect slope normals
+- [x] **3.22** Enforce a configurable maximum slope angle
+- [x] **3.23** Traverse steps below a configurable height
+- [x] **3.24** Snap to descending ground without hovering
+- [x] **3.25** Detect low ceilings and block upward movement
+- [x] **3.26** Detect falling and landing transitions
+- [x] **3.27** Support moving platforms and carry the player with them
+- [x] **3.28** Regression-test tunneling through thin walls at sprint speed
+
+## Phase 4
+
+### Character movement
+
+- [x] **4.01** Move with WASD relative to the view (original mapping, superseded by 4.16)
+- [x] **4.02** Sprint with Shift
+- [x] **4.03** Smooth acceleration
+- [x] **4.04** Smooth braking
+- [x] **4.05** Turn gradually through direction changes
+- [x] **4.06** Route movement through the physics controller.
+- [x] **4.07** Add a walk-speed selector
+- [x] **4.08** Jump from supported ground
+- [x] **4.09** Crouch and prevent standing under low ceilings
+- [x] **4.10** Tune air control
+- [x] **4.11** Blend landing into idle or locomotion
+- [x] **4.12** Test movement on uneven terrain
+- [x] **4.13** Support analog input with dead zones
+- [x] **4.14** Load configurable keybindings
+- [x] **4.15** Expose idle, walking, running, jumping, falling, landing and crouching states independently of animation
+- [x] **4.16** Hold A/D to turn continuously and W/S to drive along the character heading. Right-drag steers during travel.
+- [x] **4.17** Right-drag turns the character in place for aiming. Verified 180-degree turns and release at 30, 60 and 144 FPS and stationary steering in the rendered meadow.
+- [x] **4.18** Lock the cursor for mouse aiming by default. Hold the right mouse button for a free pointer and release to resume. Release capture when unfocused. GPU projection checks passed. Five of six PNGs differed from baseline215 after the first turn. The baseline is unchanged.
+
+## Phase 5
+
+### Graphics foundation
+
+- [x] **5.01** Load validated graphics settings
+- [x] **5.02** Select resolution
+- [x] **5.03** Switch between windowed, borderless and [desktop fullscreen](decisions/005-desktop-fullscreen.md) modes
+- [ ] **5.03a** Revisit exclusive fullscreen after a recoverable Windows mode switch is available. The winit 0.30.13 exclusive mode test returned DISP_CHANGE_FAILED and aborted on cleanup. Verify that an unsupported mode leaves the application running.
+- [x] **5.04** Verify ultrawide rendering and resizing
+- [x] **5.05** Toggle VSync
+- [x] **5.06** Limit FPS
+- [x] **5.07** Scale internal rendering resolution. Verified direct native output and 75% rendering at 960 x 540 and 2580 x 1080 with a native-resolution HUD, resize recovery, three camera presets and odd/DPI-scaled extents in ECS tests.
+- [x] **5.08** Configure anti-aliasing. Verified off and 4x MSAA with isolated GPU captures of grass and pillar edges.
+- [x] **5.09** Configure anisotropic filtering. Verified every accepted sampler clamp and compared 1x and 16x on a mipmapped grazing-angle test strip, with the render-world descriptor checked at startup.
+- [x] **5.10** Configure shadow quality. Verified disabled, 512, 1024, 2048 and 4096 directional shadow maps and inspected the changed cast shadows. See [graphics probes](DEVELOPMENT.md#checking-module-boundaries).
+- [x] **5.11** Evaluate ambient occlusion. Verified off, low and high contact shading, medium in the combined scaled probe, actual SSAO compute textures, and the no-device fallback. Keep off by default; require MSAA off and supported GPU limits.
+- [x] **5.12** Configure tone mapping. Compared TonyMcMapface, linear, Reinhard luminance, ACES fitted and AgX with HDR scene captures and preserved the default appearance.
+- [x] **5.13** Tune bloom. Verified optional intensity 0.15 on an emissive sphere with MSAA off and 4x, and no bloom at zero.
+- [x] **5.14** Test color grading. Verified neutral, grayscale and partially desaturated scene output with the HUD unaffected, including the 75% scaled composition.
+- [x] **5.15** Configure exposure. Verified validated physical EV100 configuration and brighter/darker lit surfaces at one stop around the default. See [post-processing probes](DEVELOPMENT.md#scene-post-processing-probes) and [decision 007](decisions/007-scene-post-processing.md).
+- [x] **5.16** Evaluate optional depth of field. Verified Gaussian and bokeh focus at different scene depths, including 4x MSAA; keep off by default because fixed focus can blur the avatar as the camera distance changes. See [lens-effect probes](DEVELOPMENT.md#optional-lens-effect-probes) and [decision 007](decisions/007-scene-post-processing.md).
+- [x] **5.17** Evaluate optional motion blur. Verified object and camera motion, sharp stationary and settled frames, 4x MSAA and combined scaled post-processing with a sharp HUD. Keep off by default. See [lens-effect probes](DEVELOPMENT.md#optional-lens-effect-probes) and [decision 007](decisions/007-scene-post-processing.md).
+- [x] **5.18** Load a custom WGSL shader with diagnostics. Verified an opt-in file-backed material, real GPU pipeline creation, all three camera presets, 4x MSAA and scaled rendering, missing-file and compiler-error diagnostics with the rest of the scene intact. See [shader probes](DEVELOPMENT.md#custom-wgsl-shader-probes) and [decision 008](decisions/008-custom-shader-preview.md).
+- [x] **5.19** Load base colors from material definitions
+- [x] **5.20** Support base color textures. Verified actual sRGB GPU uploads, UV checkerboard/tint, shared handles and missing/corrupt PNG fallback and recovery.
+- [x] **5.21** Support normal maps. Verified tangent-space shading, generated UVs/tangents and linear GPU images in all three camera presets.
+- [x] **5.22** Support roughness maps. Verified packed green-channel roughness and scalar factors, with localized specular highlights on smooth stripes.
+- [x] **5.23** Support metallic maps. Verified packed blue-channel metallic and scalar factors, with visible reflectivity variation.
+- [x] **5.24** Support ambient occlusion maps. Verified red-channel indirect-light attenuation, shared ORM texture and combined PBR at native and 75% resolution. See [material probes](DEVELOPMENT.md#pbr-texture-material-probes) and [decision 009](decisions/009-pbr-texture-materials.md).
+- [x] **5.25** Evaluate height maps and displacement. Verified optional linear depth maps and bounded GPU parallax occlusion against normal-only shading, relief mapping and a displaced mesh in all three presets and 75% rendering. Verified unchanged collision and material reload. Keep parallax opt-in; defer geometry-changing terrain displacement to matching mesh and collision work in 6.02–6.04. See [surface depth probes](DEVELOPMENT.md#surface-depth-and-displacement-evaluation) and [decision 010](decisions/010-surface-depth.md).
+- [ ] **5.26** Support emissive materials
+- [ ] **5.27** Support opacity and cutouts
+- [ ] **5.28** Profile low, medium, high and ultra presets on the same scene
+
+## Phase 6
+
+### Terrain and world architecture
+
+- [x] **6.01** Load a flat meadow from an independent area definition
+- [ ] **6.02** Load a heightmap
+- [ ] **6.03** Generate a terrain mesh from height samples
+- [ ] **6.04** Generate matching terrain collision and test alignment
+- [ ] **6.05** Blend terrain materials using masks
+- [ ] **6.06** Place textures using slope and elevation
+- [ ] **6.07** Paint terrain layers
+- [ ] **6.08** Place rocks and cliffs
+- [ ] **6.09** Build roads and paths
+- [ ] **6.10** Define water levels and shorelines
+- [ ] **6.11** Add terrain level of detail without visible cracks
+- [ ] **6.12** Build terrain editing tools
+- [x] **6.13** Unload and re-enter the same area without duplicate players
+- [ ] **6.14** Switch between two distinct areas at runtime
+- [ ] **6.15** Load and unload chunks by distance
+- [ ] **6.16** Stream assets asynchronously during travel
+- [ ] **6.17** Preserve world changes across chunk unloads
+- [ ] **6.18** Define named spawn locations
+- [x] **6.19** Place basic boxes from RON
+- [ ] **6.20** Place authored objects by asset ID
+- [ ] **6.21** Apply area-specific environment overrides
+- [ ] **6.22** Test separate interiors and return points
+- [ ] **6.23** Evaluate coordinate precision at large distances
+- [ ] **6.24** Expand from one 64 m chunk to a 512 × 512 m test region if profiling supports it
+
+## Phase 7
+
+### Asset management
+
+- [x] **7.01** Resolve material IDs centrally with missing-material diagnostics
+- [ ] **7.02** Create an asset registry with stable IDs across asset types
+- [ ] **7.03** Load models and textures asynchronously
+- [ ] **7.04** Cache and reuse loaded assets
+- [ ] **7.05** Provide fallback models and textures
+- [ ] **7.06** Validate references and report missing files before launch
+- [x] **7.07** Reload material colors in debug builds
+- [ ] **7.08** Extend hot reload to models and textures
+- [ ] **7.09** Import GLB and glTF models with consistent scale and axes
+- [ ] **7.10** Convert PNG textures to optimized KTX2 assets
+- [ ] **7.11** Generate simple colliders where appropriate and allow authored overrides
+- [ ] **7.12** Track asset source, license and attribution
+- [ ] **7.13** Configure Git LFS and verify a large binary round trip
+- [ ] **7.14** Detect unused assets
+- [ ] **7.15** Replace a model without changing its collider or gameplay data
+
+## Phase 8
+
+### Character models and animation
+
+- [x] **8.01** Animate placeholder limbs and torso from movement speed
+- [ ] **8.02** Load a rigged GLB character
+- [ ] **8.03** Verify skeleton import and joint transforms
+- [ ] **8.04** Standardize humanoid bone names and rest pose
+- [ ] **8.05** Swap character models without changing the controller
+- [ ] **8.06** Support modular clothing
+- [ ] **8.07** Attach equipment to sockets
+- [ ] **8.08** Customize character materials
+- [ ] **8.09** Build an animation graph
+- [ ] **8.10** Blend between clips without popping
+- [ ] **8.11** Add idle breathing
+- [ ] **8.12** Add a walking clip
+- [ ] **8.13** Add a running clip
+- [ ] **8.14** Add a sprinting clip
+- [ ] **8.15** Animate turns
+- [ ] **8.16** Blend directional locomotion
+- [ ] **8.17** Animate jumping
+- [ ] **8.18** Animate falling
+- [ ] **8.19** Animate landing
+- [ ] **8.20** Animate crouching
+- [ ] **8.21** Align feet to uneven ground
+- [ ] **8.22** Test inverse kinematics
+- [ ] **8.23** Layer upper and lower body animations
+- [ ] **8.24** Emit timed animation events without making clips authoritative for movement
+
+## Phase 9
+
+### Environment and vegetation
+
+- [x] **9.01** Render repeatable procedural grass patches
+- [ ] **9.02** Support multiple grass types
+- [ ] **9.03** Apply vegetation density maps
+- [ ] **9.04** Animate wind
+- [ ] **9.05** Displace grass around moving characters
+- [ ] **9.06** Place trees
+- [ ] **9.07** Place bushes
+- [ ] **9.08** Place flowers
+- [ ] **9.09** Place rocks
+- [ ] **9.10** Place fallen branches
+- [ ] **9.11** Scatter ground debris
+- [ ] **9.12** Distribute objects using terrain rules
+- [ ] **9.13** Verify GPU instancing
+- [ ] **9.14** Scale vegetation detail with distance
+- [ ] **9.15** Configure vegetation collisions independently of meshes
+- [ ] **9.16** Reproduce placement from a seed
+- [ ] **9.17** Switch biome visuals without rebuilding terrain
+
+## Phase 10
+
+### Lighting and atmosphere
+
+- [x] **10.01** Render directional sunlight
+- [x] **10.02** Render dynamic shadows
+- [ ] **10.03** Tune ambient lighting
+- [ ] **10.04** Add sky lighting
+- [ ] **10.05** Test environment maps
+- [ ] **10.06** Balance indoor lighting
+- [ ] **10.07** Add point lights
+- [ ] **10.08** Add spotlights
+- [ ] **10.09** Expose lighting quality settings
+- [ ] **10.10** Replace the flat sky color with a sky renderer
+- [ ] **10.11** Add clouds
+- [ ] **10.12** Evaluate atmospheric scattering
+- [x] **10.13** Apply distance fog
+- [ ] **10.14** Evaluate volumetric fog
+- [ ] **10.15** Position sun and moon
+- [ ] **10.16** Prototype a day and night cycle
+- [ ] **10.17** Configure time progression
+- [ ] **10.18** Evaluate rain
+- [ ] **10.19** Evaluate snow
+- [ ] **10.20** Evaluate thunder and lightning
+- [ ] **10.21** Test wind across vegetation and particles
+- [ ] **10.22** Test wet surfaces
+- [ ] **10.23** Blend weather transitions
+- [ ] **10.24** Measure weather particle cost
+
+## Phase 11
+
+### Interaction system
+
+- [ ] **11.01** Map an interact action
+- [ ] **11.02** Detect nearby targets
+- [ ] **11.03** Enforce interaction distance
+- [ ] **11.04** Validate line of sight
+- [ ] **11.05** Highlight the selected object
+- [ ] **11.06** Display the interaction prompt
+- [ ] **11.07** Choose between multiple actions
+- [ ] **11.08** Support hold-to-interact and cancellation
+- [ ] **11.09** Dispatch interaction events to independent plugins
+- [ ] **11.10** Test a door
+- [ ] **11.11** Test a switch
+- [ ] **11.12** Test a pickup without implementing permanent inventory rules
+
+## Phase 12
+
+### Audio foundation
+
+- [ ] **12.01** Create an audio plugin and mixer
+- [ ] **12.02** Play positional 3D sounds
+- [ ] **12.03** Control master volume
+- [ ] **12.04** Control music volume
+- [ ] **12.05** Control environmental volume
+- [ ] **12.06** Control effects volume
+- [ ] **12.07** Choose footsteps by surface
+- [ ] **12.08** Play area ambience
+- [ ] **12.09** Apply distance attenuation
+- [ ] **12.10** Crossfade audio between areas
+- [ ] **12.11** Test indoor and outdoor sound environments
+- [ ] **12.12** Define audio assets by ID and validate missing files
+
+## Phase 13
+
+### User interface
+
+- [ ] **13.01** Build a main menu
+- [ ] **13.02** Build a pause menu
+- [ ] **13.03** Expose graphics settings
+- [ ] **13.04** Expose audio settings
+- [ ] **13.05** Expose control settings
+- [ ] **13.06** Edit and persist keybindings
+- [ ] **13.07** Expose camera settings
+- [ ] **13.08** Display loading progress
+- [ ] **13.09** Connect interaction prompts to the HUD
+- [ ] **13.10** Test resolution-independent layouts
+- [ ] **13.11** Verify ultrawide menus and HUD
+- [ ] **13.12** Expose UI scaling
+- [ ] **13.13** Add accessibility settings
+- [ ] **13.14** Test palettes for deuteranopia
+- [ ] **13.15** Pair important colors with icons or text
+- [ ] **13.16** Allow customizable highlight colors
+- [ ] **13.17** Verify critical information without red-green distinctions
+
+## Phase 14
+
+### Save and loading
+
+- [ ] **14.01** Define a versioned save format
+- [ ] **14.02** Assign stable persistent entity IDs
+- [ ] **14.03** Restore player position
+- [ ] **14.04** Restore the active area
+- [ ] **14.05** Persist world modifications
+- [ ] **14.06** Allow modules to own their save data
+- [ ] **14.07** Support multiple save slots
+- [ ] **14.08** Test autosaving
+- [ ] **14.09** Keep recoverable backup saves
+- [ ] **14.10** Detect corrupted saves without overwriting them
+- [ ] **14.11** Test migration from an older format
+- [ ] **14.12** Store user preferences separately from gameplay saves
+
+## Phase 15
+
+### Performance and scalability
+
+- [ ] **15.01** Record an optimized-build baseline on a repeatable route
+- [ ] **15.02** Measure frustum culling
+- [ ] **15.03** Evaluate occlusion culling
+- [ ] **15.04** Measure mesh instancing
+- [ ] **15.05** Measure texture compression
+- [ ] **15.06** Tune mesh and terrain detail distances
+- [ ] **15.07** Measure asynchronous loading stalls
+- [ ] **15.08** Release unused assets and verify memory recovery
+- [ ] **15.09** Verify physics sleeping
+- [ ] **15.10** Profile spatial partitioning
+- [ ] **15.11** Profile expensive ECS systems
+- [ ] **15.12** Automate performance comparisons
+- [ ] **15.13** Run a repeated-load memory leak test
+- [ ] **15.14** Record FPS and frame-time percentiles at 3440 × 1440
+- [ ] **15.15** Record peak VRAM and RAM
+- [ ] **15.16** Measure initial loading time
+- [ ] **15.17** Verify simulation frequency under load
+
+## Phase 16
+
+### Technical demonstration world
+
+- [x] **16.01** Open meadow for camera and movement testing
+- [ ] **16.02** Forest for vegetation and performance
+- [ ] **16.03** Mountain for terrain and slope limits
+- [ ] **16.04** Cliff for falling and camera behavior
+- [ ] **16.05** Lake for water rendering
+- [ ] **16.06** River for shoreline blending
+- [ ] **16.07** House with working interior transitions
+- [ ] **16.08** Staircase for step handling
+- [ ] **16.09** Bridge for collision and traversal
+- [ ] **16.10** Cave for lighting and camera clearance
+- [ ] **16.11** Training area for interactions
+- [ ] **16.12** Physics playground with movable objects
+- [ ] **16.13** Run the full exploration route and document reproducible regressions
+- [ ] **16.14** Add a marked straight lane to the meadow for camera regression testing. Verify the player retraces the lane through successive W/S reversals and that landmarks stay legible during the turn.
+- [ ] **16.15** Blend the meadow into the horizon. At spawn, press C once at 3440 x 1440 to see both outer corners of the square ground plane. Verify the corners disappear at both reference widths without changing the walkable area.
+
+## Performance targets to validate
+
+Use an optimized build on the Ryzen 9 7900X, RTX 3060 12 GB and 32 GB RAM at 3440 × 1440. Record the scene, settings and build for every comparison.
+
+| Metric | Proposed target |
+| --- | --- |
+| Frame rate | At least 60 FPS |
+| Frame time | 16.67 ms or less |
+| VRAM | Under 10 GB |
+| RAM | Under 16 GB |
+| Initial map load | Under 5 seconds |
+| Physics | 60 Hz |
+
+These are goals. The debug overlay alone cannot verify them.

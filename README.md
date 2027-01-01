@@ -6,8 +6,83 @@ Run from the workspace root with stable Rust and the native build tools describe
 cargo run -p game_app
 ```
 
-Expected scene: a gold cube drops onto a blue slab beside a stationary pillar. The camera is fixed. Edit assets/materials/sample.ron while running a debug build to test live updates. Close the window to exit.
+The default meadow is a flat 100 x 100 metre grass field. Hold W to move forward or S to back up. Hold A or D to turn left or right, in place or while moving. Release the key to stop turning. The left stick uses camera-relative movement. Hold Left Alt to walk slowly, Shift to sprint or Ctrl to crouch. Press Space to jump from supported ground. Release Ctrl to stand when there is room. Edit [controls](config/controls.ron) and restart to rebind keys. The camera follows from above and swings behind you as you turn. The game locks and hides the cursor while focused. Move the mouse horizontally to turn, even when standing still, or vertically to adjust camera pitch. Hold the right mouse button to use the pointer. Release it to resume aiming. Press W to move in the direction you aimed. Close the window to exit. The original cube demo remains in content/areas/test.ron.
+
+Adjust keyboard turning with `turn_degrees_per_second` in config/movement.ron and mouse steering with `sensitivity` in config/camera.ron.
+
+Press **C** to cycle from the default view (8 m, 20°) to overview (12 m, 35°), close (5.5 m, 12°) and back. Each switch restores the selected distance and angle while preserving your heading. You can still scroll and move the mouse to fine-tune the view.
+
+Scroll up to move closer and down to see more of the landscape. The camera starts 8 metres from its pivot and zooms smoothly between 5 and 14 metres. Adjust [movement speeds](config/movement.ron) and [camera settings](config/camera.ron) and restart the game to test them. The capsule stays within the meadow boundary, falls under gravity and slides against walls. F1 reports ground contact.
+
+Start with the [module map](docs/MODULES.md) for a change. The [application](crates/game_app/src/main.rs) registers the plugins. Run `cargo test -p game_player` to test movement without graphics or physics.
 
 [Architecture](docs/ARCHITECTURE.md) · [Modules](docs/MODULES.md) · [Content](docs/CONTENT_SYSTEM.md) · [Assets](docs/ASSET_PIPELINE.md) · [Stack](docs/TECH_STACK.md) · [Roadmap](docs/ROADMAP.md)
 
-Cargo.lock pins the dependency graph. Game design is undecided.
+Cargo.lock pins the dependency graph. Multiplayer is the intended direction. The sandbox currently runs locally with one player. The game concept is undecided.
+
+## Debug controls
+
+The default desktop build starts with all tools hidden. Press each key again to turn its tool off.
+
+| Key | Tool |
+| --- | --- |
+| F1 | FPS, frame time, [GPU time](docs/DEVELOPMENT.md#gpu-frame-time), [opaque draws and triangles](docs/DEVELOPMENT.md#opaque-draws), [RAM and GPU memory](docs/DEVELOPMENT.md#memory-readings), entity count, player position, velocity and grounded state |
+| F2 | Avian collider outlines and a two-metre reference grid |
+| F3 | Mesh wireframes on supported desktop GPUs |
+| F4 | Detach the camera or return to player follow |
+| F5 | Command console. Enter submits, Backspace edits and Escape cancels. |
+
+In free flight, use WASD, E to rise, Q to descend, Shift to boost and move the mouse to look. Build without these tools with `cargo build -p game_app --release --no-default-features`.
+
+For a terminal report of CPU-side time by game system, run `cargo run -p game_app --features profile-systems`. See [CPU profiling](docs/DEVELOPMENT.md#cpu-profiling) for units and limitations.
+
+Type `help` in the console for a command list. While typing, movement and orbit input are captured. Close the console to use free flight while paused.
+
+| Command | Effect |
+| --- | --- |
+| `inspect player`, `inspect camera`, `inspect floor`, `inspect last` | Snapshot the entity ID, position and component names. Last selects the latest debug spawn. |
+| `teleport 2 -4` | Move to X and Z in metres on the current slab, respecting the edge margin and clearing momentum. |
+| `spawn cube`, `spawn pillar` | Drop a dynamic cube or place a static pillar three metres ahead. Both leave with the area. |
+| `speed 0.5` | Set simulation speed from 0.1 to 4. Use 1 for normal speed. |
+| `pause`, `resume` | Freeze or resume virtual time at the selected speed. The HUD and free camera use real time. |
+| `resolution 3440 1440` | Select a physical pixel size and switch to windowed mode. |
+| `mode windowed`, `mode borderless`, `mode fullscreen` | Choose a decorated window, a window without borders or fullscreen at the desktop resolution. |
+| `vsync on`, `vsync off` | Request synchronized or low-latency presentation, with driver fallback. |
+| `fps 60`, `fps 0` | Cap the desktop loop at 15 through 500 FPS, or use 0 to remove the cap. |
+
+Console changes last for this session. Edit [window settings](config/window.ron) to change startup defaults.
+
+### Graphics quality
+
+Edit the graphics block in the same file and restart the game. Missing values use the defaults below.
+
+| Setting | Default | Options |
+|---|---:|---|
+| render_percent | 100 | 50 to 100 percent of each dimension. The HUD stays at window resolution. |
+| msaa | 4 | 1 disables anti-aliasing. 4 smooths geometry edges. |
+| anisotropy | 1 | 1, 2, 4, 8 or 16 for textures using the default sampler. The current meadow uses solid colors. |
+| shadow_size | 2048 | 0 disables directional shadows. Choose 512, 1024, 2048 or 4096 pixels per side. |
+| ambient_occlusion | off | off, low, medium or high. Requires msaa: 1. |
+| hdr | false | Enable the scene's HDR intermediate target; the display and HUD remain SDR. |
+| tonemapping | tony_mc_mapface | tony_mc_mapface, linear, reinhard_luminance, aces_fitted or agx. |
+| bloom_intensity | 0.0 | 0 (off) to 1; requires HDR when enabled. Start at 0.15. |
+| color_saturation | 1.0 | 0 (grayscale) to 2; 1 is neutral. Non-neutral values require HDR. |
+| exposure_ev100 | 9.7 | 0 to 20 EV100; one step lower doubles physical light exposure. |
+| depth_of_field | off | off, gaussian or bokeh; fixed focus, not autofocus. |
+| dof_focus_distance | 8.0 | 0.5 to 100 metres from the camera along its view axis. |
+| dof_aperture_f_stops | 0.5 | 0.05 to 32; lower means more defocus. Blur diameter is capped at 16 scene pixels. |
+| motion_blur_shutter | 0.0 | 0 (off) to 1 (one full frame of exposure); try 0.25 or 0.5. |
+| motion_blur_samples | 3 | 1 to 8 samples per direction; higher costs more GPU time. |
+| shader_preview | false | Show a visual-only cube using the custom WGSL shader, useful for shader development. |
+
+For a lighter GPU workload, try 75 percent, MSAA 1 and 1024 shadows. At 3440 x 1440 this renders the scene at 2580 x 1080.
+
+For optional contact shading, choose `ambient_occlusion: medium` and `msaa: 1`. The game falls back to no SSAO if the adapter cannot run Bevy's compute passes. For a subtle glow on bright surfaces, set `hdr: true` and `bloom_intensity: 0.15`. The sandbox defaults retain the previous appearance; these are experiments, not permanent art direction.
+
+Depth of field and motion blur are opt-in experiments. Fixed focus may blur the avatar when switching camera presets or zooming. Motion blur consumes per-pixel motion vectors and may reduce clarity during camera rotation; leave it off for a sharp gameplay view. Neither effect changes camera controls or the HUD.
+
+For shader development, set `shader_preview: true` and restart. A cyan/purple checkerboard cube appears beside the spawn point, using [preview.wgsl](assets/shaders/preview.wgsl). The cube has no collider. The terminal reports the shader asset path and pipeline readiness, or the asset/compilation error. Edit the shader and restart to test changes; see [shader probes](docs/DEVELOPMENT.md#custom-wgsl-shader-probes).
+
+Material definitions now support base-color, tangent-space normal, roughness, metallic and ambient-occlusion PNG maps using Bevy's GPU PBR pipeline. Legacy color tuples still work. See the [material format and texture channel conventions](docs/ASSET_PIPELINE.md#textured-materials) to author a textured surface. The default meadow remains color-only.
+
+For shallow surface relief, an optional [depth map](docs/ASSET_PIPELINE.md#experimental-surface-depth) enables parallax occlusion mapping. This is a visual approximation, not physical displacement; keep the texture omitted for ordinary materials and terrain.

@@ -1,0 +1,15 @@
+[package]
+name = "game_input"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[features]
+debug-tools = []
+
+[dependencies]
+bevy = { workspace = true, features = ["keyboard", "mouse", "gamepad"] }
+game_core.workspace = true
+serde.workspace = true
+# Deserialize physical keys without enabling serialization for the entire renderer.
+bevy_input = { version = "=0.20.1", default-features = false, features = ["serialize"] }

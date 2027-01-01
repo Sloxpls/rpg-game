@@ -1,0 +1,11 @@
+(
+    slow_speed: 2.0,
+    jump_speed: 5.0,
+    air_control: 0.22,
+    walk_speed: 4.0,
+    sprint_speed: 8.0,
+    edge_margin: 0.6,
+    steering_time: 0.065,
+    turn_time: 0.085,
+    turn_degrees_per_second: 150.0,
+)

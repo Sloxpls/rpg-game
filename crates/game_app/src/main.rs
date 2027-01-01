@@ -1,35 +1,145 @@
+mod cursor;
+#[cfg(feature = "debug-tools")]
+mod debug;
+mod display;
+#[cfg(feature = "profile-systems")]
+mod profiler;
+
 use bevy::prelude::*;
-use game_core::read_ron;
+use game_camera::OrbitPlugin;
+use game_input::DesktopInputPlugin;
 use game_physics::SimulationPlugin;
-use game_rendering::PresentationPlugin;
+use game_player::PlayerPlugin;
+use game_rendering::{AvatarPlugin, GrassPlugin, PresentationPlugin};
 use game_world::{Area, WorldPlugin};
-use serde::Deserialize;
 
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct Settings {
-    title: String,
-    width: u32,
-    height: u32,
-}
-
-fn main() -> Result<AppExit, String> {
-    let settings: Settings = read_ron("config/window.ron")?;
-    if settings.width == 0 || settings.height == 0 {
-        return Err("config/window.ron requires positive dimensions".into());
+fn main() -> AppExit {
+    match build_app(true) {
+        Ok(mut app) => app.run(),
+        Err(error) => {
+            eprintln!("level=ERROR {error}");
+            AppExit::error()
+        }
     }
-    let area = Area::load("test")?;
-    let window = Window {
-        title: settings.title,
-        resolution: (settings.width, settings.height).into(),
-        ..default()
-    };
-    Ok(App::new()
-        .insert_resource(area)
-        .add_plugins(DefaultPlugins.set(WindowPlugin {
-            primary_window: Some(window),
-            ..default()
-        }))
-        .add_plugins((WorldPlugin, SimulationPlugin, PresentationPlugin))
-        .run())
 }
+
+fn context(module: &str, content: &str, error: String) -> String {
+    format!("module={module:?} content={content:?} error={error:?}")
+}
+
+fn build_app(visible: bool) -> Result<App, String> {
+    let settings = display::Settings::load("config/window.ron")
+        .map_err(|e| context("game_app", "config/window.ron", e))?;
+    build_configured(visible, settings)
+}
+
+fn build_configured(visible: bool, settings: display::Settings) -> Result<App, String> {
+    build_with_assets(visible, settings, "assets")
+}
+
+fn build_with_assets(
+    visible: bool,
+    settings: display::Settings,
+    asset_root: &str,
+) -> Result<App, String> {
+    let quality = settings.graphics.quality()?;
+    let shader_preview = settings.graphics.shader_preview;
+    let area = Area::load("meadow").map_err(|e| context("game_world", "meadow", e))?;
+    let window = settings.window(visible);
+    // All sandbox content is resolved from the workspace working directory.
+    // Bevy otherwise bases its asset root on CARGO_MANIFEST_DIR or the executable.
+    let file_path = std::path::absolute(asset_root)
+        .map_err(|e| context("game_app", asset_root, e.to_string()))?
+        .into_os_string()
+        .into_string()
+        .map_err(|_| context("game_app", asset_root, "Asset root must be UTF-8".into()))?;
+    let mut app = App::new();
+    let presentation = PresentationPlugin::with_asset_root(&file_path);
+    let plugins = DefaultPlugins.set(quality.image_plugin()).set(AssetPlugin {
+        file_path,
+        ..default()
+    });
+    #[cfg(test)]
+    let plugins = plugins.set(bevy::winit::WinitPlugin {
+        run_on_any_thread: true,
+    });
+    #[cfg(feature = "debug-tools")]
+    let plugins = {
+        let debug_flags = bevy::render::RenderDebugFlags::ALLOW_COPIES_FROM_INDIRECT_PARAMETERS;
+        plugins
+            .set(bevy::render::RenderPlugin {
+                synchronous_pipeline_compilation: cfg!(test),
+                debug_flags,
+                ..default()
+            })
+            .set(bevy::pbr::PbrPlugin {
+                debug_flags,
+                ..default()
+            })
+    };
+    #[cfg(feature = "profile-systems")]
+    let plugins = plugins.set(bevy::log::LogPlugin {
+        custom_layer: profiler::install,
+        ..default()
+    });
+    app.insert_resource(
+        game_input::Bindings::load("config/controls.ron")
+            .map_err(|e| context("game_input", "config/controls.ron", e))?,
+    )
+    .insert_resource(quality)
+    .insert_resource(settings)
+    .add_systems(
+        PreUpdate,
+        cursor::sync
+            .after(bevy::input::InputSystems)
+            .before(game_core::ReadActions),
+    )
+    .add_systems(Last, display::pace)
+    .insert_resource(area)
+    .add_plugins(plugins.set(WindowPlugin {
+        primary_window: Some(window),
+        ..default()
+    }))
+    .add_plugins((
+        WorldPlugin,
+        DesktopInputPlugin,
+        PlayerPlugin::load("config/movement.ron")
+            .map_err(|e| context("game_player", "config/movement.ron", e))?,
+        OrbitPlugin::load("config/camera.ron")
+            .map_err(|e| context("game_camera", "config/camera.ron", e))?,
+        game_physics::PhysicsSettings::load("config/physics.ron")
+            .map_err(|e| context("game_physics", "config/physics.ron", e))?,
+        SimulationPlugin,
+        game_physics::ControllerPlugin,
+        presentation,
+        GrassPlugin,
+        AvatarPlugin,
+    ));
+    app.add_systems(
+        PostUpdate,
+        camera_clearance.in_set(game_camera::CheckSightLine),
+    );
+    if shader_preview {
+        app.add_plugins(game_rendering::ShaderPreviewPlugin);
+    }
+    #[cfg(feature = "debug-tools")]
+    app.add_plugins(debug::DebugPlugin);
+    Ok(app)
+}
+
+fn camera_clearance(scene: game_physics::SceneQuery, mut line: ResMut<game_camera::SightLine>) {
+    if let Ok(direction) = Dir3::new(line.offset) {
+        line.obstruction = scene
+            .sphere(line.pivot, direction, line.offset.length(), 0.35)
+            .map(|hit| hit.distance);
+    }
+}
+
+#[cfg(all(test, feature = "debug-tools"))]
+mod smoke;
+
+#[cfg(all(test, feature = "debug-tools"))]
+mod material_probe;
+
+#[cfg(test)]
+mod tests;

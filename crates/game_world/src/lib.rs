@@ -1,5 +1,5 @@
 use bevy::prelude::*;
-use game_core::{Block, Phase, read_ron, valid_id};
+use game_core::{BodyKind, BoxSize, Phase, SurfaceMaterial, Walkable, read_ron, valid_id};
 use serde::Deserialize;
 
 #[derive(Resource, Deserialize)]
@@ -16,6 +16,8 @@ struct Object {
     size: [f32; 3],
     material: String,
     dynamic: bool,
+    #[serde(default)]
+    walkable: bool,
 }
 
 impl Area {
@@ -32,8 +34,12 @@ impl Area {
         if self.id != id || self.objects.is_empty() {
             return Err(format!("Area {id}: ID mismatch or empty object list"));
         }
+        if self.objects.iter().filter(|o| o.walkable).count() > 1 {
+            return Err(format!("Area {id}: only one walking surface supported"));
+        }
         for (i, obj) in self.objects.iter().enumerate() {
-            if !valid_id(&obj.material)
+            if (obj.walkable && (obj.dynamic || obj.size[0] < 2. || obj.size[2] < 2.))
+                || !valid_id(&obj.material)
                 || !obj.center.iter().all(|v| v.is_finite())
                 || !obj.size.iter().all(|v| v.is_finite() && *v > 0.0)
             {
@@ -51,33 +57,32 @@ pub struct WorldPlugin;
 impl Plugin for WorldPlugin {
     fn build(&self, app: &mut App) {
         app.init_state::<Phase>()
-            .add_systems(Startup, spawn_area)
-            .add_systems(OnExit(Phase::Sandbox), unload);
+            .add_systems(Startup, start)
+            .add_systems(OnEnter(Phase::Sandbox), spawn_area);
     }
 }
 
-#[derive(Component)]
-struct AreaMember;
+fn start(mut phase: ResMut<NextState<Phase>>) {
+    phase.set(Phase::Sandbox);
+}
 
-fn spawn_area(mut commands: Commands, area: Res<Area>, mut next: ResMut<NextState<Phase>>) {
+fn spawn_area(mut commands: Commands, area: Res<Area>) {
     info!("Loading area {}", area.id);
     for obj in &area.objects {
-        commands.spawn((
-            AreaMember,
+        let mut entity = commands.spawn((
+            DespawnOnExit(Phase::Sandbox),
             Transform::from_translation(obj.center.into()),
-            Block {
-                size: obj.size.into(),
-                material: obj.material.clone(),
-                dynamic: obj.dynamic,
+            BoxSize(obj.size.into()),
+            SurfaceMaterial(obj.material.clone()),
+            if obj.dynamic {
+                BodyKind::Dynamic
+            } else {
+                BodyKind::Static
             },
         ));
-    }
-    next.set(Phase::Sandbox);
-}
-
-fn unload(mut commands: Commands, members: Query<Entity, With<AreaMember>>) {
-    for entity in &members {
-        commands.entity(entity).despawn();
+        if obj.walkable {
+            entity.insert(Walkable);
+        }
     }
 }
 
@@ -90,6 +95,18 @@ mod tests {
         let mut area: Area = read_ron("../../content/areas/test.ron").unwrap();
         assert!(area.validate("test").is_ok());
         area.objects[0].size[0] = 0.0;
+        assert!(area.validate("test").is_err());
+    }
+
+    #[test]
+    fn rejects_dynamic_or_ambiguous_walkable_surfaces() {
+        let mut area: Area = read_ron("../../content/areas/test.ron").unwrap();
+        area.objects[0].walkable = true;
+        area.objects[0].dynamic = true;
+        assert!(area.validate("test").is_err());
+        area.objects[0].dynamic = false;
+        area.objects[2].size = [4.0, 1.0, 4.0];
+        area.objects[2].walkable = true;
         assert!(area.validate("test").is_err());
     }
 }

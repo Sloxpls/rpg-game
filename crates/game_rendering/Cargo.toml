@@ -4,6 +4,11 @@ version = "0.1.0"
 edition = "2024"
 publish = false
 
+[features]
+gpu-timing = ["dep:wgpu"]
+
 [dependencies]
-bevy.workspace = true
+wgpu = { workspace = true, optional = true }
+bevy = { workspace = true, features = ["3d", "bevy_sprite_render"] }
 game_core.workspace = true
+serde.workspace = true

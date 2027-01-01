@@ -1,1 +1,16 @@
-(title: "RPG | Technical Sandbox", width: 1280, height: 720)
+(
+    title: "RPG | Technical Sandbox",
+    width: 1280, height: 720,
+    mode: windowed,
+    vsync: true,
+    fps_limit: 0,
+    graphics: (
+        render_percent: 100, msaa: 4, anisotropy: 1, shadow_size: 2048,
+        ambient_occlusion: off,
+        hdr: false, tonemapping: tony_mc_mapface,
+        bloom_intensity: 0.0, color_saturation: 1.0, exposure_ev100: 9.7,
+        depth_of_field: off, dof_focus_distance: 8.0, dof_aperture_f_stops: 0.5,
+        motion_blur_shutter: 0.0, motion_blur_samples: 3,
+        shader_preview: false,
+    ),
+)

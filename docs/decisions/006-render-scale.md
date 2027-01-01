@@ -1,0 +1,7 @@
+# Internal resolution and presentation
+
+At 100% the main camera draws directly to the window. Below 100% it draws to a linear-filtered sRGB image. A separate 2D camera presents the result under the native-resolution debug UI. The image follows physical pixels and the sprite follows logical window dimensions for display scaling.
+
+This costs a full-window pass and an extra color texture. It scales scene post-processing along with geometry and avoids a custom render graph or shader. A smaller viewport alone would leave parts of the window uncovered. Limit MSAA to off and 4x for portability. The default texture sampler uses linear minification, magnification and mip filtering for anisotropy. The presentation image explicitly uses plain linear filtering.
+
+Resolution and DPI changes update the same image handle and sprite independently. An offscreen app without a primary window owns its own camera target and skips the desktop presentation layer. At 75% scale the scene has about 56.25% of the native pixel count before MSAA and shadow work. Mesh submission and physics do not scale with the image dimensions. Directional shadow map size is a separate setting; zero disables shadow rendering, while a doubled map dimension quadruples its texel count. Anisotropy applies only to images that use the default sampler, with the backend retaining its normal capability fallback. No custom GPU compute, vendor-specific dependency or live graphics menu is required for these startup settings.

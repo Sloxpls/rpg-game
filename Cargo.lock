@@ -871,10 +871,12 @@ dependencies = [
  "indexmap",
  "log",
  "nonmax",
+ "rand",
  "serde",
  "slotmap",
  "smallvec",
  "thiserror 2.0.27",
+ "tracing",
  "variadics_please",
 ]
 
@@ -1149,6 +1151,7 @@ dependencies = [
  "bevy_reflect",
  "derive_more",
  "log",
+ "serde",
  "smol_str",
  "thiserror 2.0.27",
 ]
@@ -1183,7 +1186,6 @@ dependencies = [
  "bevy_anti_alias",
  "bevy_app",
  "bevy_asset",
- "bevy_audio",
  "bevy_camera",
  "bevy_clipboard",
  "bevy_color",
@@ -1226,7 +1228,6 @@ dependencies = [
  "bevy_transform",
  "bevy_ui",
  "bevy_ui_render",
- "bevy_ui_widgets",
  "bevy_utils",
  "bevy_window",
  "bevy_winit",
@@ -3019,10 +3020,23 @@ name = "game_app"
 version = "0.1.0"
 dependencies = [
  "bevy",
+ "bevy_ecs",
+ "game_camera",
  "game_core",
+ "game_input",
  "game_physics",
+ "game_player",
  "game_rendering",
  "game_world",
+ "serde",
+]
+
+[[package]]
+name = "game_camera"
+version = "0.1.0"
+dependencies = [
+ "bevy",
+ "game_core",
  "serde",
 ]
 
@@ -3036,12 +3050,32 @@ dependencies = [
 ]
 
 [[package]]
+name = "game_input"
+version = "0.1.0"
+dependencies = [
+ "bevy",
+ "bevy_input",
+ "game_core",
+ "serde",
+]
+
+[[package]]
 name = "game_physics"
 version = "0.1.0"
 dependencies = [
  "avian3d",
  "bevy",
  "game_core",
+ "serde",
+]
+
+[[package]]
+name = "game_player"
+version = "0.1.0"
+dependencies = [
+ "bevy",
+ "game_core",
+ "serde",
 ]
 
 [[package]]
@@ -3050,6 +3084,8 @@ version = "0.1.0"
 dependencies = [
  "bevy",
  "game_core",
+ "serde",
+ "wgpu",
 ]
 
 [[package]]
@@ -3738,17 +3774,6 @@ name = "lazy_static"
 version = "1.5.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "20870f649af7073d53e38067b2a84312175d56ea15217e1b15bc83506ec50afb"
-
-[[package]]
-name = "lewton"
-version = "0.10.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "777b48df9aaab155475a83a7df3070395ea1ac6902f5cd062b8f2b028075c030"
-dependencies = [
- "byteorder",
- "ogg",
- "tinyvec",
-]
 
 [[package]]
 name = "lexical"
@@ -4615,15 +4640,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "ogg"
-version = "0.8.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6951b4e8bf21c8193da321bcce9c9dd2e13c858fe078bf9054a288b419ae5d6e"
-dependencies = [
- "byteorder",
-]
-
-[[package]]
 name = "once_cell"
 version = "1.21.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5238,7 +5254,6 @@ checksum = "d0a536bb79db59098ef71a4dd4246c02eb87b316deceb1b68e0cde7167ec01eb"
 dependencies = [
  "cpal",
  "dasp_sample",
- "lewton",
  "num-rational",
  "thiserror 2.0.27",
  "tracing",
