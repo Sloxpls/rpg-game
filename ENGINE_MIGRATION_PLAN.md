@@ -6,7 +6,7 @@ The design target is a shared Rust and Bevy foundation for two independent games
 
 ## Step 1 audit
 
-The audit at `28cfc59` found nine packages in one workspace, one desktop binary (`game_app`) and a `camera_framing` example. These links follow the packages to their current locations. There are no independent game entry points, dedicated server or shared gameplay framework. See the [module map](docs/MODULES.md), [runtime order](docs/ARCHITECTURE.md) and [resolved stack](docs/TECH_STACK.md).
+The audit at `28cfc59` found nine packages in one workspace, one desktop binary (`game_app`) and a `camera_framing` example. These links follow the packages to their current locations. At that revision there were no independent game entry points, dedicated server or shared gameplay framework. See the [module map](docs/MODULES.md), [runtime order](docs/ARCHITECTURE.md) and [resolved stack](docs/TECH_STACK.md).
 
 | Existing evidence | Consequence for the migration |
 | --- | --- |
@@ -36,7 +36,7 @@ The audit at `28cfc59` found nine packages in one workspace, one desktop binary 
 
 ### Mechanical changes
 
-The [root manifest](Cargo.toml) discovers `engine/*` and `sandbox/*` and defines the shared path to `engine/game_core`. The [app manifest](sandbox/game_app/Cargo.toml) reaches camera, input, physics and rendering through `../../engine/<package>`. The three sandbox siblings retain their `../<package>` paths. Every consumer of core still inherits it from the workspace.
+The [root manifest](Cargo.toml) discovers `engine/*`, `sandbox/*` and `games/*` and defines the shared path to `engine/game_core`. The [app manifest](sandbox/game_app/Cargo.toml) reaches camera, input, physics and rendering through `../../engine/<package>`. The three sandbox siblings retain their `../<package>` paths. Every consumer of core still inherits it from the workspace.
 
 Run from the root. All packages are still two levels deep, so tests using `../../` and desktop probes using `CARGO_MANIFEST_DIR/../..` reach the same fixtures. Keeping package names preserves the [Windows launcher](Start-RPG.bat), [debug launcher](tools/run-game.ps1), [framing script](tools/check-framing.ps1), CI package selection and the [profiler](sandbox/game_app/src/profiler.rs) filter for `game_` system names.
 
@@ -48,9 +48,9 @@ Compare the winter drive, dismount, remount, debug overlays, camera framing and 
 
 ## After the move
 
-M1.02 finished the sandbox contract separation. M1.03 requires separate approval. Test one consumer at a time. A walking-only app should be able to omit ride state, the menu, networking, visual assets and physical devices. A vehicle scenario should use the same physics adapter without importing the RPG. Keep simulation inputs injectable and render smoothing separate from host state.
+M1.02 finished the sandbox contract separation. M1.03 added the [RPG courtyard](games/rpg/) and [snowmobile course](games/snowmobile/) as independent engine consumers. Each can test its own simulation without the desktop feature. Winter Valley remains the third consumer.
 
-When adding independent applications under `games/rpg` and `games/snowmobile`, give each its own startup, plugin set and content roots. Keep the sandbox as a third consumer. Extend the dependency checker to recognize the actual composition roots, forbid reverse and cross-game edges and test a forbidden edge. Update CI's headless selection in the same batch so new desktop packages cannot enter it silently. Do not create empty packages, a catch-all SDK or a framework ahead of use.
+The [dependency checker](tools/check-architecture.ps1) recognizes game packages under `games/`. It rejects cross-game, reverse and sandbox dependencies from those packages. CI tests both games with desktop features disabled and also builds and tests the full workspace. Full game design remains subject to approval.
 
 ## Design constraints for later experiments
 

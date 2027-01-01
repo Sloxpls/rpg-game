@@ -10,11 +10,20 @@ game_app
   ├─ game_world, game_player, game_physics ──→ game_core
   ├─ game_camera, game_rendering ──────────→ game_core
   └─ game_input, game_network                 (no local dependencies)
+
+game_rpg         ──→ game_core, game_physics, game_camera, game_rendering
+game_snowmobile  ──→ game_core, game_physics, game_camera, game_rendering
 ```
 
 Arrows represent Cargo dependencies. [game_app](../sandbox/game_app/src/main.rs) composes plugins and connects features that cannot import each other. For example, the app reads the desired camera sight line from `game_camera`, queries `game_physics` and returns an obstruction distance. Camera tests can omit both Avian and rendering.
 
 [game_core](../engine/game_core/src/lib.rs) holds the shared action and motion contracts, actor markers, scheduling sets and RON helpers. The sandbox phase is defined by `game_world`, session identity by `game_app`, and ride actions by `game_player`. The [dependency check](../tools/check-architecture.ps1) enforces package edges and headless dependency limits. It cannot tell whether a shared type belongs to a game.
+
+## Standalone composition
+
+The [RPG courtyard](../games/rpg/src/lib.rs) and [snowmobile course](../games/snowmobile/src/lib.rs) each spawn their own scene and publish a `MotionRequest` before the engine resolves capsule movement. The RPG consumes `Actions` for walking and jumping. The snowmobile owns a throttle, steering and brake sample and an acceleration model. Each desktop entry point samples its own keys, selects the chase target and loads its own presentation settings. Their headless builds use the same gameplay plugins with synthetic input and exclude the camera and rendering dependencies.
+
+The sections below describe Winter Valley.
 
 ## Who owns each update
 

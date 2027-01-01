@@ -1,6 +1,6 @@
 # Working in rpg-game
 
-Read [README.md](README.md), [Architecture](docs/ARCHITECTURE.md), [Modules](docs/MODULES.md) and the relevant Cargo manifests before editing. Check the source, tests and config for current behavior. Use [ENGINE_MIGRATION_PLAN.md](ENGINE_MIGRATION_PLAN.md) as design guidance. The workspace groups engine candidates under `engine/` and sandbox packages under `sandbox/`. The desktop entry point is [sandbox/game_app/src/main.rs](sandbox/game_app/src/main.rs).
+Read [README.md](README.md), [Architecture](docs/ARCHITECTURE.md), [Modules](docs/MODULES.md) and the relevant Cargo manifests before editing. Check the source, tests and config for current behavior. Use [ENGINE_MIGRATION_PLAN.md](ENGINE_MIGRATION_PLAN.md) as design guidance. The workspace groups engine candidates under `engine/` and sandbox packages under `sandbox/`. The sandbox entry point is [sandbox/game_app/src/main.rs](sandbox/game_app/src/main.rs). Independent game entry points live under [games/](games/).
 
 ## Scope and approvals
 
@@ -16,7 +16,7 @@ After verification, review and stage only the intended changes. Review the stage
 
 ## Engineering boundaries
 
-- Keep one Cargo workspace and compose independent Bevy plugins in `game_app`. Currently only the app may join feature packages. Other local dependencies may target only `game_core`. `game_network` has no Bevy dependency. Update the architecture check and headless CI selection together when additional composition roots are approved.
+- Keep one Cargo workspace. `game_app` composes engine and sandbox packages. Each app under `games/` depends locally only on engine packages. Other local dependencies may target only `game_core`. `game_network` has no Bevy dependency. Update the architecture check and headless CI selection together when additional composition roots are approved.
 - Keep shared contracts small. Start in the owning module. Extract a crate for a concrete isolation benefit. Share gameplay only after two use cases demonstrate the same requirement. Future games and the sandbox may consume the engine. The engine must remain independent of games, the sandbox and optional gameplay.
 - Keep Avian in `game_physics` and visual asset resolution in `game_rendering`. Keep simulation testable without a window, renderer, audio device, physical input or live session. Translate devices into actions. Keep authoritative motion separate from visual interpolation.
 - Preserve offline singleplayer and the existing local host model. Keep network I/O off the frame loop. Never log invitations or tokens. Use stable IDs and versioned formats for future saves. Keep session IDs and Bevy entities transient.

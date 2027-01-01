@@ -4,7 +4,7 @@ Run from the workspace root. [game_app](../sandbox/game_app/src/main.rs) resolve
 
 The winter course uses [snow](../assets/materials/snow.ron) and [slate](../assets/materials/slate.ron) color textures plus a solid marker material. The meadow uses a solid grass material and procedural grass geometry. The avatar and sled are built in [avatar.rs](../sandbox/game_app/src/avatar.rs). No imported character or vehicle model is required.
 
-Both package groups use the same [workspace asset directory](../assets/). Give each future game its own content root and share assets when real consumers need the same files. Keep physical surface properties separate from appearance.
+Winter Valley uses the [workspace asset directory](../assets/). The [RPG](../games/rpg/assets/) and [snowmobile](../games/snowmobile/assets/) prototypes each use a local material palette with the same renderer. Keep physical surface properties separate from appearance.
 
 ## Material IDs
 

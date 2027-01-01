@@ -67,14 +67,26 @@ For visible changes, exercise the affected path using the [controls](../README.m
 From the project root in PowerShell, run the dependency check and the independent headless build. The check reads Cargo metadata and the active dependency tree. A workspace build alone can hide dependencies through Cargo feature unification.
 
 ```powershell
-./tools/check-architecture.ps1
-cargo test --locked --workspace --exclude game_app --exclude game_rendering
+./tools/check-architecture.ps1 -TestHeadless
 cargo check --locked -p game_app --no-default-features
 ```
 
-The [architecture script](../tools/check-architecture.ps1) checks local package edges, Avian ownership and the headless dependency tree. The independent test run covers seven packages, including the network worker. The final command verifies the desktop build without debug tools. It still enables rendering.
+The [architecture script](../tools/check-architecture.ps1) checks local package edges, Avian ownership and headless dependency trees. It also checks that the rule rejects forbidden sample edges. With `-TestHeadless` it runs the seven engine and sandbox packages that omit the desktop and renderer, then each game independently with desktop features disabled. CI uses the same selection. The final command verifies the sandbox desktop build without debug tools. It still enables rendering.
 
 For a focused edit, select one crate with `cargo test -p game_player` or `cargo test -p game_camera`. The app integration test uses synthetic mouse and keyboard state and exercises plugin ordering, camera-relative motion and player cleanup. It links the application dependencies but needs no display.
+
+## Standalone apps
+
+Launch each application separately and close its window before launching the next. In the RPG, walk through the courtyard gateway, jump and approach the end wall. On the snowmobile course, accelerate, steer and brake. Close either window to exit.
+
+```powershell
+cargo run --locked -p game_rpg
+cargo run --locked -p game_snowmobile
+cargo test --locked -p game_rpg --no-default-features
+cargo test --locked -p game_snowmobile --no-default-features
+```
+
+The headless tests supply input to the same gameplay systems as the desktop apps. They exercise RPG walking, jumping and wall collision plus snowmobile acceleration, braking and steering in reverse. The desktop builds resolve their bundled cameras and materials from their package paths, so launching from a different working directory also works within the checkout.
 
 ## Package move verification
 

@@ -1,6 +1,6 @@
 # 013 · Separate the sandbox from reusable engine code in stages
 
-**Accepted for M1.01 and M1.02.** The workspace uses `engine/*` and `sandbox/*`. M1.03 remains proposed. [Decision 002](002-feature-boundaries.md) and the existing dependency check continue to apply.
+**Accepted for M1.01 through M1.03.** The workspace uses `engine/*`, `sandbox/*` and `games/*`. [Decision 002](002-feature-boundaries.md) and the existing dependency check continue to apply.
 
 ## Why split in stages
 
@@ -34,6 +34,12 @@ RPG, snowmobile game, sandbox  ────────────────�
 ```
 
 These arrows describe the intended dependency direction. See the [current graph](../ARCHITECTURE.md#dependency-direction) for the existing packages.
+
+## Independent composition
+
+The RPG courtyard and snowmobile course each own their startup, scene, camera settings, material palette and keyboard bindings. They reuse the physics controller, camera and renderer. A desktop feature opts into graphics while leaving the same simulation available for headless tests. The snowmobile uses a kinematic capsule and independent controls as a composition test. Suspension and contact mechanics belong to later measured experiments.
+
+Both packages keep their small amounts of startup and scene code local. The shared engine API is the current boundary. The checker reads the package paths from Cargo metadata and CI runs the same headless selections that the checker verifies.
 
 ## Costs and alternatives
 

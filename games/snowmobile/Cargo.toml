@@ -1,0 +1,21 @@
+[package]
+name = "game_snowmobile"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[features]
+default = ["desktop"]
+desktop = ["bevy/3d", "bevy/keyboard", "dep:game_camera", "dep:game_rendering"]
+
+[dependencies]
+bevy.workspace = true
+game_core.workspace = true
+game_physics = { path = "../../engine/game_physics" }
+game_camera = { path = "../../engine/game_camera", optional = true }
+game_rendering = { path = "../../engine/game_rendering", optional = true }
+
+[[bin]]
+name = "game_snowmobile"
+path = "src/main.rs"
+required-features = ["desktop"]

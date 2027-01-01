@@ -3521,6 +3521,28 @@ dependencies = [
 ]
 
 [[package]]
+name = "game_rpg"
+version = "0.1.0"
+dependencies = [
+ "bevy",
+ "game_camera",
+ "game_core",
+ "game_physics",
+ "game_rendering",
+]
+
+[[package]]
+name = "game_snowmobile"
+version = "0.1.0"
+dependencies = [
+ "bevy",
+ "game_camera",
+ "game_core",
+ "game_physics",
+ "game_rendering",
+]
+
+[[package]]
 name = "game_world"
 version = "0.1.0"
 dependencies = [

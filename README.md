@@ -1,6 +1,6 @@
 # Winter Valley · Rust game sandbox
 
-Winter Valley is a playable test bed for character movement, snowmobile driving, rendering and private walking co-op. The project is working toward a modular Bevy engine for a fantasy RPG and a snowmobile game. Today, one desktop app runs the sandbox. The two game designs remain proposals.
+Winter Valley is a playable test bed for character movement, snowmobile driving, rendering and private walking co-op. Two standalone prototypes share its Bevy engine and have their own startup, controls and content.
 
 **For contributors** · [Current architecture](docs/ARCHITECTURE.md) · [Where to make changes](docs/MODULES.md) · [Engine migration](ENGINE_MIGRATION_PLAN.md) · [Roadmap](docs/ROADMAP.md)
 
@@ -15,6 +15,15 @@ cargo run --release --locked -p game_app
 The first release build can take several minutes. Cargo reuses the build on later launches. Press **F1** during play to check FPS and GPU time. For quick development builds, use `cargo run -p game_app`. Compare FPS in release builds with the same scene, resolution and VSync setting.
 
 In **Winter Valley**, click **Singleplayer** or use the arrow keys and Enter. **Esc** leaves the course and returns to the menu, discarding the current run. If the debug console is open, Esc closes it first. **Quit** exits the game.
+
+## Run the standalone prototypes
+
+| App | Launch from the workspace root | Controls |
+| --- | --- | --- |
+| RPG Courtyard | `cargo run --locked -p game_rpg` | W/S walk, A/D turn, Shift run, Space jump |
+| Snowmobile Test Course | `cargo run --locked -p game_snowmobile` | W/S accelerate or reverse, A/D steer, Space brake |
+
+Close the window to quit either prototype. The courtyard exercises walking and collision. The snowmobile course exercises throttle, braking and steering with the current kinematic capsule. See the [standalone verification commands](docs/DEVELOPMENT.md#standalone-apps).
 
 ## Private multiplayer (walking co-op)
 
@@ -44,6 +53,7 @@ Scroll up to move closer and down to see more of the landscape. The camera start
 | --- | --- |
 | [engine/](engine/) | Five packages for shared contracts, camera, input, physics and rendering. Some [sandbox-specific behavior](ENGINE_MIGRATION_PLAN.md#step-2-package-move) still lives here. |
 | [sandbox/](sandbox/) | [game_app](sandbox/game_app/src/main.rs) composes the desktop plugins. The other three packages implement player movement, world loading and private sessions. |
+| [games/](games/) | Independent RPG and snowmobile packages with their own scenes, camera settings and materials. |
 | [config/](config/) | Window, controls, movement, camera and physics settings read at startup. |
 | [content/areas/](content/areas/) | [Area definitions](docs/CONTENT_SYSTEM.md) for winter, meadow and test. |
 | [assets/](assets/) | [Materials, textures and shaders](docs/ASSET_PIPELINE.md) resolved by rendering. |
