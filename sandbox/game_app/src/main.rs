@@ -6,14 +6,18 @@ mod menu;
 mod multiplayer;
 #[cfg(feature = "profile-systems")]
 mod profiler;
-mod riding;
 
 use bevy::prelude::*;
+use game_app::{
+    MountedSpawnPlugin,
+    avatar::AvatarPlugin,
+    controls::{Bindings, DesktopInputPlugin},
+    sled_clearance,
+};
 use game_camera::OrbitPlugin;
-use game_input::DesktopInputPlugin;
 use game_physics::SimulationPlugin;
 use game_player::PlayerPlugin;
-use game_rendering::{AvatarPlugin, GrassPlugin, PresentationPlugin};
+use game_rendering::{GrassPlugin, PresentationPlugin};
 use game_world::{Area, WorldPlugin};
 
 fn main() -> AppExit {
@@ -99,7 +103,7 @@ fn build_area(
         ..default()
     });
     app.insert_resource(
-        game_input::Bindings::load("config/controls.ron")
+        Bindings::load("config/controls.ron")
             .map_err(|e| context("game_input", "config/controls.ron", e))?,
     )
     .insert_resource(quality)
@@ -118,6 +122,7 @@ fn build_area(
     }))
     .add_plugins((
         WorldPlugin,
+        MountedSpawnPlugin,
         DesktopInputPlugin,
         PlayerPlugin::load("config/movement.ron")
             .map_err(|e| context("game_player", "config/movement.ron", e))?,
@@ -137,7 +142,7 @@ fn build_area(
     );
     app.add_systems(
         Update,
-        riding::sled_clearance.in_set(game_physics::LimitPlayerMotion),
+        sled_clearance.in_set(game_physics::LimitPlayerMotion),
     );
     if shader_preview {
         app.add_plugins(game_rendering::ShaderPreviewPlugin);

@@ -1,5 +1,6 @@
 use bevy::prelude::*;
-use game_core::{GroundContact, Locomotion, Player, Snowmobile};
+use game_core::{GroundContact, Locomotion, Player};
+use game_player::Snowmobile;
 
 pub struct AvatarPlugin;
 

@@ -12,8 +12,9 @@ use bevy::{
     window::ExitCondition,
     winit::WinitPlugin,
 };
+use game_app::{avatar::AvatarPlugin, controls::DesktopInputPlugin};
 use game_core::{MainCamera, Player, ReadActions};
-use game_rendering::{AvatarPlugin, GrassPlugin, PresentationPlugin};
+use game_rendering::{GrassPlugin, PresentationPlugin};
 use game_world::{Area, WorldPlugin};
 use std::time::Duration;
 
@@ -48,7 +49,7 @@ fn main() -> Result<(), String> {
     .insert_resource(Area::load("meadow")?)
     .add_plugins((
         WorldPlugin,
-        game_input::DesktopInputPlugin,
+        DesktopInputPlugin,
         game_player::PlayerPlugin::load("config/movement.ron")?,
         game_camera::OrbitPlugin::load("config/camera.ron")?,
         PresentationPlugin::default(),

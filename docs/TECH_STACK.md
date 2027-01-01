@@ -15,7 +15,7 @@ The [toolchain file](../rust-toolchain.toml) selects stable Rust with rustfmt an
 
 ## Feature boundaries
 
-- [game_app](../sandbox/game_app/Cargo.toml) enables Bevy 3D, UI rendering and the system clipboard. [game_input](../engine/game_input/Cargo.toml) enables keyboard, mouse and gamepad support and pins `bevy_input` 0.20.1 for key serialization. The renderer enables 3D and sprite rendering. There is no game audio system.
+- [game_app](../sandbox/game_app/Cargo.toml) enables Bevy 3D, UI rendering, the system clipboard, keyboard, mouse and gamepad support. It pins `bevy_input` 0.20.1 for key serialization. The renderer enables 3D and sprite rendering. There is no game audio system.
 - The app enables `debug-tools` by default. This also enables input and physics debug features and rendering's `gpu-timing`. Optional `profile-systems` enables debug tools and tracing via `bevy_ecs` 0.20.1. The desktop app still needs graphics with default features disabled.
 - The independent headless selection excludes `game_app` and `game_rendering`. [The architecture check](../tools/check-architecture.ps1) rejects `bevy_render`, `bevy_pbr`, `bevy_winit`, `wgpu` and `winit` in the remaining normal and development dependency tree. An app test without a visible window can still link all desktop dependencies.
 

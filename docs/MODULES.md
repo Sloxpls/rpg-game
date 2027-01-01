@@ -9,11 +9,11 @@ See [runtime order](ARCHITECTURE.md#runtime-order) for scheduling and the [packa
 | [game_app](../sandbox/game_app/src/main.rs) | Plugin composition, app startup and the camera clearance bridge. [Display](../sandbox/game_app/src/display.rs) owns window settings and frame pacing. [Menu](../sandbox/game_app/src/menu.rs), [cursor](../sandbox/game_app/src/cursor.rs) and [multiplayer](../sandbox/game_app/src/multiplayer.rs) own desktop sessions and ECS replication. | `cargo test --locked -p game_app --bin game_app` for menu, networking and collision. [meadow.rs](../sandbox/game_app/tests/meadow.rs) also covers winter riding and re-entry. |
 | [game_core](../engine/game_core/src/lib.rs) | Shared states, action and motion contracts, actor markers, system sets, [RON and ID helpers](../engine/game_core/src/content.rs). | ID validation. Check all consumers of a changed type. |
 | [game_world](../sandbox/game_world/src/lib.rs) | `Area::load`, validation and `WorldPlugin`. See [area definitions](CONTENT_SYSTEM.md). | Invalid geometry, [headless load and unload](../sandbox/game_world/tests/sandbox.rs). |
-| [game_input](../engine/game_input/src/lib.rs) | `DesktopInputPlugin`, [bindings](../engine/game_input/src/bindings.rs), [debug routing](../engine/game_input/src/debug.rs). | Physical keys, stick dead zone, pointer release and optional debug handoff. |
+| [game_input](../engine/game_input/src/lib.rs) | Stick normalization and [debug routing](../engine/game_input/src/debug.rs). The app owns [desktop sampling](../sandbox/game_app/src/controls.rs) and [bindings](../sandbox/game_app/src/controls/bindings.rs). | Physical keys, stick dead zone, pointer release and optional debug handoff. |
 | [game_player](../sandbox/game_player/src/lib.rs) | `PlayerPlugin`, bounds, `spawn_guest`, walking, riding, parking and teleport. | Steering and movement without devices or physics. App tests cover the combined controller. |
 | [game_camera](../engine/game_camera/src/lib.rs) | `OrbitPlugin`, view yaw, presets, sight line and camera recovery. | Configuration and zoom. See [framing example](../sandbox/game_app/examples/camera_framing.rs). |
 | [game_physics](../engine/game_physics/src/lib.rs) | Avian body creation, [settings](../engine/game_physics/src/settings.rs), [capsule controller](../engine/game_physics/src/controller.rs), [queries](../engine/game_physics/src/queries.rs) and [collider overlay](../engine/game_physics/src/debug.rs). | [Contacts](../engine/game_physics/src/contacts.rs) and [fixed-step drop tests](../engine/game_physics/tests/drop.rs). |
-| [game_rendering](../engine/game_rendering/src/lib.rs) | Presentation, lighting, fog and main camera creation. See the visual modules below. | Material, quality and avatar tests plus [desktop probes](DEVELOPMENT.md#graphics-quality-probes). |
+| [game_rendering](../engine/game_rendering/src/lib.rs) | Presentation, lighting, fog and main camera creation. See the visual modules below. | Material and quality tests plus [desktop probes](DEVELOPMENT.md#graphics-quality-probes). |
 | [game_network](../sandbox/game_network/src/lib.rs) | Invitation format and authorization, [Iroh worker](../sandbox/game_network/src/transport.rs), [lobby, input and snapshot data](../sandbox/game_network/src/gameplay.rs). No ECS dependency. | [Two-process tests](../sandbox/game_network/tests/two_process.rs) and [network verification](DEVELOPMENT.md#network-verification). |
 
 ## Presentation and diagnostics
@@ -22,7 +22,7 @@ See [runtime order](ARCHITECTURE.md#runtime-order) for scheduling and the [packa
 | --- | --- |
 | Material definitions, image references, fallback and reload | [material.rs](../engine/game_rendering/src/material.rs) and [asset pipeline](ASSET_PIPELINE.md) |
 | Scene scale, MSAA, texture sampling, shadows and post-processing | [quality.rs](../engine/game_rendering/src/quality.rs) and [window.ron](../config/window.ron) |
-| Avatar gait, riding pose and sled geometry | [avatar.rs](../engine/game_rendering/src/avatar.rs) |
+| Avatar gait, riding pose and sled geometry | [avatar.rs](../sandbox/game_app/src/avatar.rs) |
 | Procedural grass geometry and culling | [grass.rs](../engine/game_rendering/src/grass.rs) |
 | Custom WGSL preview | [shader_preview.rs](../engine/game_rendering/src/shader_preview.rs) and [preview.wgsl](../assets/shaders/preview.wgsl) |
 | GPU timestamps, opaque commands and triangle counts | [gpu_time.rs](../engine/game_rendering/src/gpu_time.rs) and [draws.rs](../engine/game_rendering/src/gpu_time/draws.rs) under `gpu-timing` |
@@ -61,7 +61,7 @@ The controller section of physics.ron limits slopes to 45 degrees, steps to 0.25
 
 ## Snowmobile
 
-The area supplies the mounted start. game_input maps controls to actions and game_player handles riding, braking and parking. game_physics sweeps the existing controller and checks clearance in the direction of travel. game_rendering poses the rider and draws the sled. A parked sled has no separate physics body. `NetworkPlay` suppresses the mounted start for both host and guest.
+The area supplies the mounted start. The app assigns it in singleplayer and maps controls to actions. `game_player` handles riding, braking and parking. The app limits travel for sled clearance before `game_physics` sweeps the capsule. The sandbox avatar plugin poses the rider and draws the sled. A parked sled has no separate physics body. `NetworkPlay` suppresses the mounted start for both host and guest.
 
 ## Adding a feature
 

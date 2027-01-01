@@ -3,9 +3,9 @@ use bevy::{
     input::mouse::AccumulatedMouseMotion, prelude::*, state::app::StatesPlugin,
     time::TimeUpdateStrategy,
 };
+use game_app::controls::DesktopInputPlugin;
 use game_camera::OrbitPlugin;
 use game_core::{MainCamera, Phase, Player, ViewYaw, read_ron};
-use game_input::DesktopInputPlugin;
 use game_player::PlayerPlugin;
 use game_world::{Area, WorldPlugin};
 use std::time::Duration;
@@ -338,7 +338,9 @@ fn keyboard_heading_and_mouse_steering_survive_camera_follow() {
 
 #[test]
 fn winter_ride_brakes_parks_and_resets_on_reentry() {
-    use game_core::{Actions, Snowmobile};
+    use game_app::MountedSpawnPlugin;
+    use game_core::Actions;
+    use game_player::Snowmobile;
     let area: Area = read_ron("../../content/areas/winter.ron").unwrap();
     let mut app = App::new();
     app.add_plugins((MinimalPlugins, StatesPlugin))
@@ -348,11 +350,10 @@ fn winter_ride_brakes_parks_and_resets_on_reentry() {
         )))
         .add_plugins((
             WorldPlugin,
+            MountedSpawnPlugin,
             PlayerPlugin::load("../../config/movement.ron").unwrap(),
         ));
-    for _ in 0..4 {
-        app.update();
-    }
+    app.update();
     let pose = |app: &mut App| {
         let world = app.world_mut();
         let (transform, sled) = world

@@ -1,5 +1,6 @@
 //! Sandbox locomotion. Does not read hardware, own a camera or create meshes.
 mod riding;
+pub use riding::Snowmobile;
 
 use bevy::prelude::*;
 use game_core::{
@@ -114,11 +115,11 @@ impl Steering {
 
 fn spawn(
     mut commands: Commands,
-    surfaces: Query<(&Transform, &BoxSize, Has<game_core::SnowmobileStart>), Added<Walkable>>,
+    surfaces: Query<(&Transform, &BoxSize), Added<Walkable>>,
     settings: Res<Movement>,
     network: Option<Res<NetworkPlay>>,
 ) {
-    for (surface, size, ride) in &surfaces {
+    for (surface, size) in &surfaces {
         let center = surface.translation.xz();
         let half = (size.0.xz() * 0.5 - Vec2::splat(settings.edge_margin)).max(Vec2::ZERO);
         let mut player = commands.spawn((
@@ -136,8 +137,6 @@ fn spawn(
             if !network.authoritative {
                 player.insert(Replica);
             }
-        } else if ride {
-            player.insert(game_core::Snowmobile::default());
         }
     }
 }
@@ -180,7 +179,7 @@ type Walker<'a> = (
     &'a mut Steering,
     Option<&'a mut game_core::MotionRequest>,
     Option<&'a game_core::GroundContact>,
-    Option<&'a mut game_core::Snowmobile>,
+    Option<&'a mut Snowmobile>,
     Option<&'a mut RemoteControl>,
 );
 

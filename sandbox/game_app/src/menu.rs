@@ -619,8 +619,9 @@ fn drive_pointer(
 fn multiplayer_walkers_share_authoritative_world_and_keep_independent_cameras() {
     use bevy::{state::app::StatesPlugin, time::TimeUpdateStrategy};
     use game_core::{
-        MainCamera, NetworkPlay, Player, RemotePlayer, Replica, SessionPlayer, Snowmobile, read_ron,
+        MainCamera, NetworkPlay, Player, RemotePlayer, Replica, SessionPlayer, read_ron,
     };
+    use game_player::Snowmobile;
     use std::{
         thread,
         time::{Duration, Instant},
@@ -639,6 +640,7 @@ fn multiplayer_walkers_share_authoritative_world_and_keep_independent_cameras() 
             )
             .add_plugins((
                 game_world::WorldPlugin,
+                game_app::MountedSpawnPlugin,
                 game_player::PlayerPlugin::load("../../config/movement.ron").unwrap(),
                 game_camera::OrbitPlugin::load("../../config/camera.ron").unwrap(),
                 game_physics::SimulationPlugin,

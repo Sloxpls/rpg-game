@@ -1,5 +1,6 @@
 use super::*;
 use bevy::input::keyboard::KeyboardInput;
+use game_core::{Actions, ReadActions};
 
 pub struct DebugInputPlugin;
 
@@ -20,7 +21,10 @@ impl Plugin for DebugInputPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<DebugControls>()
             .add_message::<KeyboardInput>()
-            .add_systems(PreUpdate, route.in_set(ReadActions).after(read_controls));
+            .add_systems(
+                PreUpdate,
+                route.in_set(ReadActions).after(SampleDesktopActions),
+            );
     }
 }
 
@@ -79,50 +83,4 @@ fn route(
         debug.lift = u8::from(keys.pressed(KeyCode::KeyE)) as f32
             - u8::from(keys.pressed(KeyCode::KeyQ)) as f32;
     }
-}
-
-#[test]
-fn flight_consumes_player_actions_until_toggled_off() {
-    let mut app = App::new();
-    app.init_resource::<ButtonInput<KeyCode>>()
-        .init_resource::<ButtonInput<MouseButton>>()
-        .init_resource::<AccumulatedMouseMotion>()
-        .init_resource::<AccumulatedMouseScroll>()
-        .add_plugins((DesktopInputPlugin, DebugInputPlugin));
-    let mut keys = app.world_mut().resource_mut::<ButtonInput<KeyCode>>();
-    for key in [
-        KeyCode::F1,
-        KeyCode::F2,
-        KeyCode::F4,
-        KeyCode::KeyW,
-        KeyCode::KeyE,
-    ] {
-        keys.press(key);
-    }
-    app.update();
-    let controls = app.world().resource::<DebugControls>();
-    assert!(controls.flying && controls.overlay && controls.colliders);
-    assert_eq!(controls.flight.movement, Vec2::NEG_Y);
-    assert_eq!(controls.lift, 1.);
-    assert_eq!(app.world().resource::<Actions>().movement, Vec2::ZERO);
-    let mut keys = app.world_mut().resource_mut::<ButtonInput<KeyCode>>();
-    keys.clear();
-    keys.release(KeyCode::F4);
-    keys.press(KeyCode::F3);
-    keys.press(KeyCode::F4);
-    app.update();
-    assert!(!app.world().resource::<DebugControls>().flying);
-    assert_eq!(app.world().resource::<Actions>().drive, 1.);
-    let controls = app.world().resource::<DebugControls>();
-    assert!(controls.wireframe && controls.colliders);
-    let mut keys = app.world_mut().resource_mut::<ButtonInput<KeyCode>>();
-    keys.clear();
-    keys.release(KeyCode::F2);
-    keys.press(KeyCode::F2);
-    keys.press(KeyCode::F5);
-    app.update();
-    let controls = app.world().resource::<DebugControls>();
-    assert!(controls.console && controls.wireframe && !controls.colliders);
-    assert_eq!(app.world().resource::<Actions>().drive, 0.);
-    assert_eq!(app.world().resource::<Actions>().movement, Vec2::ZERO);
 }

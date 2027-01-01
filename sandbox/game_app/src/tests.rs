@@ -135,9 +135,8 @@ fn sprint_cannot_cross_a_thin_wall_even_during_long_frames() {
 
 #[test]
 fn action_driven_walker_crosses_uneven_ground_and_steers_less_in_air_without_a_sled() {
-    use game_core::{
-        Actions, BodyKind, BoxSize, GroundContact, Locomotion, Player, Snowmobile, Walkable,
-    };
+    use game_core::{Actions, BodyKind, BoxSize, GroundContact, Locomotion, Player, Walkable};
+    use game_player::Snowmobile;
     let mut app = App::new();
     app.add_plugins((
         MinimalPlugins,

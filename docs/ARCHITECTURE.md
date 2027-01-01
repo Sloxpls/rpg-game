@@ -14,7 +14,7 @@ game_app
 
 Arrows represent Cargo dependencies. [game_app](../sandbox/game_app/src/main.rs) composes plugins and connects features that cannot import each other. For example, the app reads the desired camera sight line from `game_camera`, queries `game_physics` and returns an obstruction distance. Camera tests can omit both Avian and rendering.
 
-[game_core](../engine/game_core/src/lib.rs) holds the shared components, resources, states and scheduling sets plus RON helpers. It also contains sandbox-specific contracts, including `Phase::Sandbox`, `Snowmobile`, `SnowmobileStart` and `NetworkPlay`. The [dependency check](../tools/check-architecture.ps1) enforces package edges and headless dependency limits. It cannot tell whether a shared type belongs to a game.
+[game_core](../engine/game_core/src/lib.rs) holds the shared components, resources, states and scheduling sets plus RON helpers. It also contains sandbox-specific contracts, including `Phase::Sandbox`, `NetworkPlay` and the ride fields in `Actions`. The [dependency check](../tools/check-architecture.ps1) enforces package edges and headless dependency limits. It cannot tell whether a shared type belongs to a game.
 
 ## Who owns each update
 
@@ -22,7 +22,7 @@ Arrows represent Cargo dependencies. [game_app](../sandbox/game_app/src/main.rs)
 | --- | --- | --- |
 | Desktop phase, selection and session lifetime | `game_app::menu` and the multiplayer adapter | World, input routing, cursor and scoped entities |
 | Box transform at spawn, `BoxSize`, `BodyKind`, `SurfaceMaterial`, walkable and mounted start | `game_world` | Physics, player spawner, material and grass systems |
-| Local `Actions` | Desktop input or an injected provider, then optional debug routing | Orbit, steering and guest input sampling |
+| Local `Actions` | Sandbox desktop bindings or an injected provider, then optional debug routing | Orbit, steering and guest input sampling |
 | `ViewYaw`, `ManualYawDelta`, `VerticalFov` | Orbit plugin | Steering and guest input sampling use yaw. Presentation uses FOV. |
 | Facing, requested movement and parked pose | `game_player` for simulated actors | Controller, chase camera and avatar |
 | Capsule position and `GroundContact` | `game_physics` for simulated actors | Steering, camera, animation, HUD and host snapshots |
@@ -30,7 +30,7 @@ Arrows represent Cargo dependencies. [game_app](../sandbox/game_app/src/main.rs)
 | Admitted participants, input and pose packets | `game_network` worker | Desktop menu and multiplayer adapter |
 | Actor mapping, `RemoteControl` and guest replica poses | Multiplayer adapter with player spawning helpers | Host steering, guest camera and avatars |
 | Main camera transform | Presentation at creation, then orbit or detached debug flight | Bevy renderer |
-| Avatar parts and visible sled | Avatar plugin | Bevy renderer |
+| Avatar parts and visible sled | Sandbox avatar plugin | Bevy renderer |
 
 Shape, body and material descriptors are independent. An invisible collider needs no material. A visual box can omit `BodyKind`. The current area loader supplies both. Respawn to change the box shape. Material reload changes renderer resources while preserving body geometry.
 
@@ -39,7 +39,7 @@ Shape, body and material descriptors are independent. An invisible collider need
 1. **Startup.** `build_app` loads window settings and calls `build_area` with `winter` and `assets`. The desktop menu sets `Phase::Menu` and gates the `ReadActions` set. Without that menu, `WorldPlugin` advances the initial `Loading` state to `Sandbox`. Entering the sandbox spawns the loaded area.
 2. **PreUpdate.** After Bevy device input, the app handles cursor capture and Escape before `ReadActions`. Desktop input samples controls, then optional debug routing can consume them. Orbit reads the result and publishes steering references. The physics adapter attaches bodies to eligible boxes.
 3. **Fixed simulation.** [PhysicsSettings](../engine/game_physics/src/settings.rs) configures the fixed clock and downward gravity. The shipped values are 60 Hz and 9.81 m/s². Avian advances rigid bodies and the adapter reports trigger changes in `FixedPostUpdate`. A frame can contain zero or several fixed steps.
-4. **Update.** In network play the app synchronizes participants, samples guest input and interpolates replicas before `SpawnPlayer`. Newly walkable geometry supplies the local spawn. The controller attaches non-replica capsules between `SpawnPlayer` and `SteerPlayer`. Steering computes displacement using virtual frame time. After capsule resize, the controller schedules `LimitPlayerMotion` for consumer adjustments before collision resolution. Winter Valley registers sled clearance there. Without the controller, steering applies bounded horizontal movement directly. The renderer builds visual geometry from descriptors.
+4. **Update.** In network play the app synchronizes participants, samples guest input and interpolates replicas before `SpawnPlayer`. Newly walkable geometry supplies the local spawn. The app applies the mounted start after `SpawnPlayer` and before `SteerPlayer` in singleplayer. The controller attaches non-replica capsules between `SpawnPlayer` and `SteerPlayer`. Steering computes displacement using virtual frame time. After capsule resize, the controller schedules `LimitPlayerMotion` for consumer adjustments before collision resolution. Winter Valley registers sled clearance there. Without the controller, steering applies bounded horizontal movement directly. The renderer builds visual geometry from descriptors.
 5. **PostUpdate.** The host publishes player poses to its worker. Chase computes the desired camera position, the app checks `CheckSightLine`, then orbit resolves the obstruction. The avatar and sled follow the resulting actor poses. Camera and avatar work finish before transform propagation.
 6. **Exit.** `DespawnOnExit` removes scoped area and player entities. Their visual children follow. The sled model has its own exit marker. The network adapter clears `NetworkPlay` and guest samples. Returning to the menu drops the session, clears actions and unpauses virtual time. Re-entry uses the loaded area again.
 
@@ -51,7 +51,7 @@ During F4 free flight the debug input adapter takes the action sample and leaves
 
 ### Riding and walking
 
-The [player plugin](../sandbox/game_player/src/lib.rs) interprets `SnowmobileStart` only in singleplayer. Its [riding module](../sandbox/game_player/src/riding.rs) owns parking, remounting and mounted steering. `Snowmobile` lives on the player. A missing parked transform means mounted. Dismounting records a pose, clears steering velocity and requests a step to the side. Remounting requires proximity. The [sandbox clearance system](../sandbox/game_app/src/riding.rs) casts a sphere through `SceneQuery` and shortens mounted travel for the sled's reach. The [controller](../engine/game_physics/src/controller.rs) sweeps the same capsule for riders and walking actors. Local co-op actors walk and guest replicas receive poses from the host. The [avatar plugin](../engine/game_rendering/src/avatar.rs) builds and positions the visible sled.
+The [world loader](../sandbox/game_world/src/lib.rs) marks the walkable surface with `SnowmobileStart`. The [app](../sandbox/game_app/src/riding.rs) adds `Snowmobile` to the new local player in singleplayer. In co-op the host and guest both start on foot. Its [riding module](../sandbox/game_player/src/riding.rs) owns parking, remounting and mounted steering. `Snowmobile` lives on the player. A missing parked transform means mounted. Dismounting records a pose, clears steering velocity and requests a step to the side. Remounting requires proximity. The [sandbox clearance system](../sandbox/game_app/src/riding.rs) casts a sphere through `SceneQuery` and shortens mounted travel for the sled's reach. The [controller](../engine/game_physics/src/controller.rs) sweeps the same capsule for riders and walking actors. Local co-op actors walk and guest replicas receive poses from the host. The [avatar plugin](../sandbox/game_app/src/avatar.rs) builds and positions the visible sled.
 
 ### Private sessions
 

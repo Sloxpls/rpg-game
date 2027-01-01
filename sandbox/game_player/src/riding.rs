@@ -1,7 +1,13 @@
 use bevy::prelude::*;
-use game_core::{Actions, GroundContact, Snowmobile};
+use game_core::{Actions, GroundContact};
 
 use super::Steering;
+
+/// A parked machine keeps its world pose while the rider walks away.
+#[derive(Component, Default)]
+pub struct Snowmobile {
+    pub parked: Option<Transform>,
+}
 
 pub(super) fn toggle_mount(
     sled: &mut Snowmobile,

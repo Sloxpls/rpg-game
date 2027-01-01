@@ -24,11 +24,11 @@ The audit at `28cfc59` found nine packages in one workspace, one desktop binary 
 
 | Package | Current directory | Boundary to address later |
 | --- | --- | --- |
-| `game_core` | [`engine/game_core`](engine/game_core/) | Keep shared contracts small. Move sandbox phases, ride state, session policy and game-specific actions to their owners. |
+| `game_core` | [`engine/game_core`](engine/game_core/) | Keep shared contracts small. The sandbox owns sled state and the mounted start marker. Sandbox phases, session contracts and ride actions still need review. |
 | `game_camera` | [`engine/game_camera`](engine/game_camera/) | Reuse orbit math. Let the consumer select the target instead of assuming a local `Player` without `RemotePlayer`. |
-| `game_input` | [`engine/game_input`](engine/game_input/) | Separate device sampling from the sandbox bindings that map jump to brake and E to ride. |
+| `game_input` | [`engine/game_input`](engine/game_input/) | The app owns desktop sampling and the bindings that map jump to brake and E to ride. Keep stick normalization and debug input routing here. |
 | `game_physics` | [`engine/game_physics`](engine/game_physics/) | Keep Avian, queries and capsule resolution. M1.02 moved sled clearance to the app. The choice of which actors simulate locally still needs separation. |
-| `game_rendering` | [`engine/game_rendering`](engine/game_rendering/) | Retain material loading, quality and GPU utilities. Isolate the avatar, sled model, grass selection and scene defaults. |
+| `game_rendering` | [`engine/game_rendering`](engine/game_rendering/) | Retain material loading, quality and GPU utilities. The app owns the avatar and sled model. Grass selection and scene defaults remain candidates for later work. |
 | `game_world` | [`sandbox/game_world`](sandbox/game_world/) | The box schema, area path, walkable start and mounted flag describe this sandbox. Extract shared loading only when another world needs it. |
 | `game_player` | [`sandbox/game_player`](sandbox/game_player/) | Walking, riding, bounds and guest spawning share code. Separate walking from vehicle and session decisions with parity tests. |
 | `game_network` | [`sandbox/game_network`](sandbox/game_network/) | Transport is independent of Bevy but coupled to the invitation format, roster and walker packets. Evaluate transport reuse separately from replication. |

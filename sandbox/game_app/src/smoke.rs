@@ -884,7 +884,7 @@ fn winter_drive() {
     app.add_systems(
         Last,
         |mut frame: Local<u32>,
-         riders: Query<(&Transform, &game_core::Snowmobile)>,
+         riders: Query<(&Transform, &game_player::Snowmobile)>,
          mut commands: Commands,
          mut exit: MessageWriter<AppExit>| {
             *frame += 1;

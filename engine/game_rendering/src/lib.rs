@@ -1,4 +1,3 @@
-mod avatar;
 #[cfg(feature = "gpu-timing")]
 pub mod gpu_time;
 mod grass;
@@ -8,7 +7,6 @@ mod shader_preview;
 pub use quality::Quality;
 pub use shader_preview::{SHADER_PREVIEW_PATH, ShaderPreviewPlugin};
 
-pub use avatar::AvatarPlugin;
 use bevy::prelude::*;
 use game_core::{MainCamera, VerticalFov};
 pub use grass::GrassPlugin;

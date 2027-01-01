@@ -58,15 +58,6 @@ pub struct RemoteControl {
     pub manual_yaw: f32,
 }
 
-/// A parked machine keeps its world pose while the rider walks away.
-#[derive(Component, Default)]
-pub struct Snowmobile {
-    pub parked: Option<Transform>,
-}
-
-#[derive(Component)]
-pub struct SnowmobileStart;
-
 #[derive(Component)]
 pub struct MainCamera;
 

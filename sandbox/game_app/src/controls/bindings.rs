@@ -82,11 +82,7 @@ impl Bindings {
         Ok(())
     }
     pub(super) fn stick(&self, stick: Vec2) -> Vec2 {
-        if !stick.is_finite() {
-            return Vec2::ZERO;
-        }
-        let amount = ((stick.length() - self.dead_zone) / (1. - self.dead_zone)).clamp(0., 1.);
-        Vec2::new(stick.x, -stick.y).normalize_or_zero() * amount
+        game_input::stick_movement(stick, self.dead_zone)
     }
 }
 

@@ -3442,6 +3442,7 @@ version = "0.1.0"
 dependencies = [
  "bevy",
  "bevy_ecs",
+ "bevy_input",
  "game_camera",
  "game_core",
  "game_input",
@@ -3476,9 +3477,7 @@ name = "game_input"
 version = "0.1.0"
 dependencies = [
  "bevy",
- "bevy_input",
  "game_core",
- "serde",
 ]
 
 [[package]]

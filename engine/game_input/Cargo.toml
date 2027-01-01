@@ -8,8 +8,5 @@ publish = false
 debug-tools = []
 
 [dependencies]
-bevy = { workspace = true, features = ["keyboard", "mouse", "gamepad"] }
+bevy = { workspace = true, features = ["keyboard"] }
 game_core.workspace = true
-serde.workspace = true
-# Deserialize physical keys without enabling serialization for the entire renderer.
-bevy_input = { version = "=0.20.1", default-features = false, features = ["serialize"] }

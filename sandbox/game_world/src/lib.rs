@@ -61,6 +61,10 @@ impl Area {
 
 pub struct WorldPlugin;
 
+/// Marks the walkable start that requests a mounted player.
+#[derive(Component)]
+pub struct SnowmobileStart;
+
 impl Plugin for WorldPlugin {
     fn build(&self, app: &mut App) {
         app.init_state::<Phase>()
@@ -94,7 +98,7 @@ fn spawn_area(mut commands: Commands, area: Res<Area>) {
             entity.insert(Walkable);
         }
         if obj.snowmobile {
-            entity.insert(game_core::SnowmobileStart);
+            entity.insert(SnowmobileStart);
         }
     }
 }

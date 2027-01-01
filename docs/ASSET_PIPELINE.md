@@ -2,7 +2,7 @@
 
 Run from the workspace root. [game_app](../sandbox/game_app/src/main.rs) resolves `assets/` to an absolute path for both Bevy's asset plugin and the [presentation plugin](../engine/game_rendering/src/lib.rs). Keep these roots aligned. [Area data](CONTENT_SYSTEM.md) carries material IDs. The [material loader](../engine/game_rendering/src/material.rs) turns them into visual resources.
 
-The winter course uses [snow](../assets/materials/snow.ron) and [slate](../assets/materials/slate.ron) color textures plus a solid marker material. The meadow uses a solid grass material and procedural grass geometry. The avatar and sled are built in [avatar.rs](../engine/game_rendering/src/avatar.rs). No imported character or vehicle model is required.
+The winter course uses [snow](../assets/materials/snow.ron) and [slate](../assets/materials/slate.ron) color textures plus a solid marker material. The meadow uses a solid grass material and procedural grass geometry. The avatar and sled are built in [avatar.rs](../sandbox/game_app/src/avatar.rs). No imported character or vehicle model is required.
 
 Both package groups use the same [workspace asset directory](../assets/). Give each future game its own content root and share assets when real consumers need the same files. Keep physical surface properties separate from appearance.
 

@@ -1,10 +1,10 @@
 # 013 · Separate the sandbox from reusable engine code in stages
 
-**Accepted for M1.01.** The workspace now uses `engine/*` and `sandbox/*`. Further separation in M1.02 and M1.03 remains proposed. [Decision 002](002-feature-boundaries.md) and the existing dependency check continue to apply.
+**Accepted for M1.01 and the mounted gameplay batches of M1.02.** The workspace uses `engine/*` and `sandbox/*`. M1.03 remains proposed. [Decision 002](002-feature-boundaries.md) and the existing dependency check continue to apply.
 
 ## Why split in stages
 
-The sandbox already proves that physics, world loading and movement can run without a renderer. Its nine packages have a simple dependency graph. The harder problem is deciding what the packages mean. For example, a ride key becomes an action in `game_input`, a parked pose lives on the player, and the capsule controller limits travel to keep the skis clear. Moving a crate cannot change who owns that behavior.
+The sandbox already proves that physics, world loading and movement can run without a renderer. Its nine packages have a simple dependency graph. The harder problem is deciding what the packages mean. At the start of M1.02, the input adapter owned the ride key, shared contracts held the parked pose, and the capsule controller limited travel to keep the skis clear. Moving a crate cannot change who owns that behavior.
 
 The two candidate games need different rules. A fantasy character should be able to walk on a slope without importing a snowmobile, and a vehicle test should run without the Winter Valley menu or a network session.
 
@@ -16,11 +16,11 @@ The two candidate games need different rules. A fantasy character should be able
 
 A candidate in `engine/` remains provisional while it contains the specific dependencies listed in the move map. Keep new product rules in the consumer. Share a gameplay abstraction only when two concrete uses agree on its behavior. Isolate an adapter sooner if it materially reduces dependencies or enables headless testing.
 
-## Example of a later split
+## Mounted spawn and presentation
 
-The first M1.02 change keeps sled clearance in the app. The physics controller provides `LimitPlayerMotion` between capsule resize and motion resolution, and the app uses the existing sphere query there. This keeps the sled dimensions with the consumer and allows a headless walker to compose the controller without the clearance system. The shared mounted state still serves player spawning and presentation.
+The first M1.02 change keeps sled clearance in the app. The physics controller provides `LimitPlayerMotion` between capsule resize and motion resolution, and the app uses the existing sphere query there. This keeps the sled dimensions with the consumer and allows a headless walker to compose the controller without the clearance system. Sled state lives in `game_player` and the start marker lives in `game_world`.
 
-Today `game_world` and `game_player` agree on `game_core::SnowmobileStart`. Simply moving that type to `game_player` would force the world loader to import a sibling, violating the current check. Instead, the world loader could expose a sandbox spawn descriptor and the app could pass the mounted start to the player plugin before `SpawnPlayer`. Test the first frame and re-entry so that this bridge cannot create a second actor or mount a guest.
+The world loader marks the authored start. The app applies it after the local player spawns and before steering, with `NetworkPlay` suppressing it in co-op. The app also owns the configurable controls and the procedural avatar and sled rig. This keeps the original control map and geometry while letting each sandbox crate retain its existing dependency direction.
 
 Apply the same test to a proposed shared capability. If both games need to interact with nearby objects, the engine can supply a distance or line-of-sight query. Each game chooses eligible targets, costs and outcomes. Only move selection rules into shared gameplay once the two uses agree. Keep the dependency direction explicit.
 
