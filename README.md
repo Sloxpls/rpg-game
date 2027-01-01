@@ -1,16 +1,22 @@
-# RPG technical sandbox
+# Winter Valley · Rust game sandbox
 
-Install stable Rust and the native build tools listed in [Development](docs/DEVELOPMENT.md). On Windows, double-click [Start-RPG.bat](Start-RPG.bat) to build and play the optimized version. From a terminal, run this command in the project root.
+Winter Valley is a playable test bed for character movement, snowmobile driving, rendering and private walking co-op. The project is working toward a modular Bevy engine for a fantasy RPG and a snowmobile game. Today, one desktop app runs the sandbox. The two game designs and the folder move are proposals.
+
+**For contributors** · [Current architecture](docs/ARCHITECTURE.md) · [Where to make changes](docs/MODULES.md) · [Migration proposal](ENGINE_MIGRATION_PLAN.md) · [Roadmap](docs/ROADMAP.md)
+
+## Run the sandbox
+
+Install stable Rust and the native build tools listed in [Development](docs/DEVELOPMENT.md#setup). On Windows, double-click [Start-RPG.bat](Start-RPG.bat) to build and play the optimized version. From a terminal, run this command in the project root.
 
 ```sh
 cargo run --release --locked -p game_app
 ```
 
-The first release build can take several minutes. Cargo reuses the build on later launches. Press **F1** to check FPS and GPU time. For quick development builds, use `cargo run -p game_app`. Compare FPS in release builds with the same scene, resolution and VSync setting.
+The first release build can take several minutes. Cargo reuses the build on later launches. Press **F1** during play to check FPS and GPU time. For quick development builds, use `cargo run -p game_app`. Compare FPS in release builds with the same scene, resolution and VSync setting.
 
 In **Winter Valley**, click **Singleplayer** or use the arrow keys and Enter. **Esc** leaves the course and returns to the menu, discarding the current run. If the debug console is open, Esc closes it first. **Quit** exits the game.
 
-### Private multiplayer (walking co-op)
+## Private multiplayer (walking co-op)
 
 1. Select **Host Game** and wait for the private session to start.
 2. Select **Copy Invite** and send the code privately to your friend. The bearer invitation contains the host's public endpoint address and a temporary token, valid for 15 minutes.
@@ -20,27 +26,33 @@ In **Winter Valley**, click **Singleplayer** or use the arrow keys and Enter. **
 
 Iroh tries direct encrypted connectivity or uses its default public relays. No VPN installation or manual router configuration is needed by the protocol. If the relay is unavailable, the host displays a direct-only warning; remote reachability then depends on the network. Stop and restart hosting to renew an expired invitation. Walking, jumping, crouching and avatar poses are simulated by the host. Guests receive authoritative snapshots at 20 Hz. Snowmobiles are available in Singleplayer only until ownership is synchronized. Physics props, save synchronization, reconnect and prediction are future checkpoints. Direct local connections are verified; public-relay and cross-network availability still require verification. See [network verification](docs/DEVELOPMENT.md#network-verification).
 
-### Winter course
+## Winter course
 
-The default [winter course](content/areas/winter.ron) starts you on a snowmobile. Drive between the orange posts to climb the central hill. Brake before the stone wall and turn through the side openings. Hold **W** to accelerate, **S** to reverse, **A/D** to steer and **Space** to brake. Release the throttle to coast. The left stick controls steering and throttle while riding. Press **E** on the ground to park and step off, then press **E** within two metres to ride again. The parked sled is visual only.
+In Singleplayer, the [winter course](content/areas/winter.ron) starts you on a snowmobile. Drive between the orange posts to climb the central hill. Brake before the stone wall and turn through the side openings. Hold **W** to accelerate, **S** to reverse, **A/D** to steer and **Space** to brake. Release the throttle to coast. The left stick controls steering and throttle while riding. Press **E** on the ground to park and step off, then press **E** within two metres to ride again. The parked sled is visual only. Riding uses the character capsule with additional clearance checks. The hills are built from boxes, and the snow texture has no effect on grip.
 
-On foot, hold W to move forward or S to back up. Hold A or D to turn left or right, in place or while moving. Release the key to stop turning. The left stick uses camera-relative movement. Hold Left Alt to walk slowly, Shift to sprint or Ctrl to crouch. Press Space to jump from supported ground. Release Ctrl to stand when there is room. Edit [controls](config/controls.ron) and restart to rebind keys. The camera follows from above and swings behind you as you turn. The game locks and hides the cursor while focused. Move the mouse horizontally to turn, even when standing still, or vertically to adjust camera pitch. Hold the right mouse button to use the pointer. Release it to resume aiming. Press W to move in the direction you aimed. Close the window to exit. The original cube demo remains in content/areas/test.ron.
+On foot, hold W to move forward or S to back up. Hold A or D to turn left or right, in place or while moving. Release the key to stop turning. The left stick uses camera-relative movement. Hold Left Alt to walk slowly, Shift to sprint or Ctrl to crouch. Press Space to jump from supported ground. Release Ctrl to stand when there is room. Edit [controls](config/controls.ron) and restart to rebind keys. The camera follows from above and swings behind you as you turn. During play the game locks and hides the cursor while focused. Move the mouse horizontally to turn, even when standing still, or vertically to adjust camera pitch. Hold the right mouse button to use the pointer. Release it to resume aiming. Press W to move in the direction you aimed. Close the window to exit. The [meadow](content/areas/meadow.ron) and [cube scene](content/areas/test.ron) are test fixtures.
 
 Adjust keyboard turning with `turn_degrees_per_second` in config/movement.ron and mouse steering with `sensitivity` in config/camera.ron.
 
 Press **C** to cycle from the default view (8 m, 20°) to overview (12 m, 35°), close (5.5 m, 12°) and back. Each switch restores the selected distance and angle while preserving your heading. You can still scroll and move the mouse to fine-tune the view.
 
-Scroll up to move closer and down to see more of the landscape. The camera starts 8 metres from its pivot and zooms smoothly between 5 and 14 metres. Adjust [movement speeds](config/movement.ron) and [camera settings](config/camera.ron) and restart the game to test them. The capsule stays within the meadow boundary, falls under gravity and slides against walls. F1 reports ground contact.
+Scroll up to move closer and down to see more of the landscape. The camera starts 8 metres from its pivot and zooms smoothly between 5 and 14 metres. Adjust [movement speeds](config/movement.ron) and [camera settings](config/camera.ron) and restart the game to test them. The capsule stays within the walkable slab, falls under gravity and slides against walls. F1 reports ground contact.
 
-Start with the [module map](docs/MODULES.md) for a change. The [application](crates/game_app/src/main.rs) registers the plugins. Run `cargo test -p game_player` to test movement without graphics or physics.
+## Workspace today
 
-[Architecture](docs/ARCHITECTURE.md) · [Modules](docs/MODULES.md) · [Content](docs/CONTENT_SYSTEM.md) · [Assets](docs/ASSET_PIPELINE.md) · [Stack](docs/TECH_STACK.md) · [Roadmap](docs/ROADMAP.md)
+| Location | Purpose |
+| --- | --- |
+| [crates/](crates/) | Nine Cargo packages. [game_app](crates/game_app/src/main.rs) composes the desktop plugins. |
+| [config/](config/) | Window, controls, movement, camera and physics settings read at startup. |
+| [content/areas/](content/areas/) | [Area definitions](docs/CONTENT_SYSTEM.md) for winter, meadow and test. |
+| [assets/](assets/) | [Materials, textures and shaders](docs/ASSET_PIPELINE.md) resolved by rendering. |
+| [tools/](tools/) | Architecture checks, framing comparisons, Windows launcher and project skills. |
 
-Cargo.lock pins the dependency graph. The sandbox supports offline singleplayer and experimental locally hosted walking co-op. The game concept is undecided.
+The [stack](docs/TECH_STACK.md) is pinned in Cargo manifests and [Cargo.lock](Cargo.lock). Run `cargo test --locked -p game_player` to exercise movement without a GPU or a physics backend. See [Development](docs/DEVELOPMENT.md#full-verification) for the full verification set.
 
 ## Debug controls
 
-The default desktop build starts with all tools hidden. Press each key again to turn its tool off.
+Enter a course to use the debug controls. The default desktop build starts with all tools hidden. Press each key again to turn its tool off.
 
 | Key | Tool |
 | --- | --- |
@@ -78,7 +90,7 @@ Edit the graphics block in the same file and restart the game. Missing values us
 |---|---:|---|
 | render_percent | 100 | 50 to 100 percent of each dimension. The HUD stays at window resolution. |
 | msaa | 4 | 1 disables anti-aliasing. 4 smooths geometry edges. |
-| anisotropy | 1 | 1, 2, 4, 8 or 16 for textures using the default sampler. The current meadow uses solid colors. |
+| anisotropy | 1 | 1, 2, 4, 8 or 16 for textures using the default sampler. Winter uses snow and slate PNGs. The meadow uses solid colors. |
 | shadow_size | 2048 | 0 disables directional shadows. Choose 512, 1024, 2048 or 4096 pixels per side. |
 | ambient_occlusion | off | off, low, medium or high. Requires msaa: 1. |
 | hdr | false | Enable the scene's HDR intermediate target; the display and HUD remain SDR. |
@@ -101,7 +113,7 @@ Depth of field and motion blur are opt-in experiments. Fixed focus may blur the 
 
 For shader development, set `shader_preview: true` and restart. A cyan/purple checkerboard cube appears beside the spawn point, using [preview.wgsl](assets/shaders/preview.wgsl). The cube has no collider. The terminal reports the shader asset path and pipeline readiness, or the asset/compilation error. Edit the shader and restart to test changes; see [shader probes](docs/DEVELOPMENT.md#custom-wgsl-shader-probes).
 
-Material definitions now support base-color, tangent-space normal, roughness, metallic and ambient-occlusion PNG maps using Bevy's GPU PBR pipeline. Legacy color tuples still work. See the [material format and texture channel conventions](docs/ASSET_PIPELINE.md#textured-materials) to author a textured surface. The default meadow remains color-only.
+Material definitions now support base-color, tangent-space normal, roughness, metallic and ambient-occlusion PNG maps using Bevy's GPU PBR pipeline. Legacy color tuples still work. See the [material format and texture channel conventions](docs/ASSET_PIPELINE.md#textured-materials) to author a textured surface. The meadow test scene remains color-only.
 
 For shallow surface relief, an optional [depth map](docs/ASSET_PIPELINE.md#experimental-surface-depth) enables parallax occlusion mapping. This is a visual approximation, not physical displacement; keep the texture omitted for ordinary materials and terrain.
 

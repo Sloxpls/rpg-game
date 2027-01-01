@@ -1,143 +1,66 @@
-# Engine-first migration and development plan
+# From the Winter Valley sandbox to a modular game engine
 
-## 1. Mission and authorization
+**Step 1 covers the audit and steering documents. Step 2 is a proposed package move.** Use this plan to evaluate changes against the source. [ROADMAP.md](docs/ROADMAP.md) owns checkpoint status and approval order. [AGENTS.md](AGENTS.md) governs repository work. The plan itself grants no permission to change gameplay, move files or start the next batch.
 
-Transform the existing RPG repository into a reusable, modular Rust game platform supporting two independent games:
+The design target is a shared Rust and Bevy foundation for two independent games, a fantasy RPG and a snowmobile game. Winter Valley is the working test bed. Keep it runnable throughout. The [game concepts](docs/ROADMAP.md#game-directions) are examples for testing the design. Exact gameplay remains open.
 
-- **Fantasy RPG:** exploration, magic, combat, character progression, equipment, NPCs and trading.
-- **Snowmobile game:** challenging winter terrain, snowmobile driving, ice fishing, transporting fish to town, selling catches and upgrading equipment.
+## Step 1 audit
 
-The engine is the shared technical foundation; neither game owns it. This document authorizes the architecture migration and corresponding documentation/roadmap rewrite, not implementation of every future feature. Prefer working, incremental solutions over theoretical completeness. Preserve existing behavior and user changes.
+At `28cfc59` there are nine packages in one workspace, one desktop binary (`game_app`) and a `camera_framing` example. The packages live under `crates/`. There are no independent game entry points, dedicated server or shared gameplay framework. See the [module map](docs/MODULES.md), [runtime order](docs/ARCHITECTURE.md) and [resolved stack](docs/TECH_STACK.md).
 
-## 2. Codex execution instructions
+| Existing evidence | Consequence for the migration |
+| --- | --- |
+| [Workspace](Cargo.toml) and [app manifest](crates/game_app/Cargo.toml) | Only the app joins features. Six libraries depend on `game_core`. Neither core nor the Bevy-free network library depends on another local package. Preserve the 14 local dependency edges. |
+| [Player steering](crates/game_player/src/lib.rs) and [collision controller](crates/game_physics/src/controller.rs) | Walking and riding use the same kinematic capsule in frame-time `Update`. The shipped fixed clock is 60 Hz for Avian simulation. Riding adds clearance checks. A parked sled has a pose and model, with no separate body. Changing the clock or introducing suspension changes behavior. |
+| [Winter course](content/areas/winter.ron) and [world loader](crates/game_world/src/lib.rs) | Hills are pitched boxes. The one walkable slab sets spawn and bounds. Snow and slate select visible materials. They do not define tire, ski or track grip. |
+| [Menu](crates/game_app/src/menu.rs), [multiplayer adapter](crates/game_app/src/multiplayer.rs) and [wire data](crates/game_network/src/gameplay.rs) | The Iroh prototype already supports local host-authoritative walking with up to seven guests and 20 Hz snapshots. Keep the existing protocol. Internet relay and two-network acceptance remain open under MP.04. Network play omits the sled. |
+| [Architecture check](tools/check-architecture.ps1) and [CI](.github/workflows/checks.yml) | Local path dependencies outside `game_app` can only target `game_core`. Only `game_physics` can depend directly on Avian. CI separately tests the seven packages left after excluding the app and renderer. A desktop build with debug tools disabled still links graphics. |
 
-- Read AGENTS.md, applicable repository skills, Cargo manifests, architecture documents and the complete current roadmap before editing. Inspect git status, existing code and uncommitted changes. Never discard user changes.
-- Use the actual repository as the source of truth. The proposed paths below are targets, not claims about existing files.
-- Group related migration work into coordinated batches; avoid repeatedly reading unchanged files or running redundant checks.
-- Use Context7 or upstream documentation when uncertain about version-specific APIs. Verify compatibility before adding dependencies.
-- Recommended model for the migration: GPT-6.2 High. Respect the repository's existing approval policy for subsequent implementation batches. This migration itself is approved; stop only for significant unresolved architecture decisions, destructive changes or unexpected blockers.
-- Do not push, rewrite git history or delete unrelated files. Do not silently downgrade dependencies or replace working systems.
+**Audit baseline on Windows at `28cfc59`.** Formatting, locked workspace check, Clippy with warnings denied, Cargo tests, architecture boundaries, independent headless tests and the app check without default features passed. The `profile-systems` build and isolated renderer tests with `gpu-timing` also passed. Nextest passed 73 tests. Ten desktop probes and one public-relay diagnostic were ignored. This is a source and build baseline. Run the desktop comparisons for M1.01 before moving packages.
 
-## 3. Technology baseline
+## Step 2 package move
 
-The previously inspected root Cargo.toml declares Bevy 0.20.1, Avian3D 0.8.0, wgpu 30.0.2, Serde 1.0.230 and RON 0.12.3, with Cargo resolver 3. Recheck these against the current checkout.
+**M1.01 is a relocation only.** Keep one workspace and every package name. Each row moves the entire current `crates/<package>` directory, including tests and examples. The right column records work that remains *after* the move. See [decision 013](docs/decisions/013-engine-boundaries.md).
 
-Retain Rust, Bevy, Avian3D, wgpu, Serde and RON unless a demonstrated blocker justifies a change. Use Bevy as the ECS, scheduling and presentation foundation; Avian as the initial physics backend. Prefer Bevy's existing rendering facilities over a duplicate renderer. Evaluate Rapier only if physics validation exposes meaningful limitations. Evaluate Lightyear or another compatible networking solution through a small prototype before adoption. Use existing audio facilities initially. Keep dependency versions centralized and avoid unnecessary dependencies.
+| Package | Proposed destination | Boundary to address later |
+| --- | --- | --- |
+| `game_core` | `engine/game_core` | Keep shared contracts small. Move sandbox phases, ride state, session policy and game-specific actions to their owners. |
+| `game_camera` | `engine/game_camera` | Reuse orbit math. Let the consumer select the target instead of assuming a local `Player` without `RemotePlayer`. |
+| `game_input` | `engine/game_input` | Separate device sampling from the sandbox bindings that map jump to brake and E to ride. |
+| `game_physics` | `engine/game_physics` | Keep Avian, queries and capsule resolution. Separate the sled clearance rule and the choice of which actors simulate locally. |
+| `game_rendering` | `engine/game_rendering` | Retain material loading, quality and GPU utilities. Isolate the avatar, sled model, grass selection and scene defaults. |
+| `game_world` | `sandbox/game_world` | The box schema, area path, walkable start and mounted flag describe this sandbox. Extract shared loading only when another world needs it. |
+| `game_player` | `sandbox/game_player` | Walking, riding, bounds and guest spawning share code. Separate walking from vehicle and session decisions with parity tests. |
+| `game_network` | `sandbox/game_network` | Transport is independent of Bevy but coupled to the invitation format, roster and walker packets. Evaluate transport reuse separately from replication. |
+| `game_app` | `sandbox/game_app` | Keep the runnable menu, plugin registration, input capture, camera clearance bridge, network adapter, diagnostics and probes together. |
 
-## 4. Target architecture
+### Mechanical changes
 
-```text
-repository/
-  Cargo.toml
-  engine/                 # reusable engine crates
-    core/
-    physics/
-    mechanics/
-    character/
-    world/
-    rendering/
-    audio/
-    networking/
-    assets/
-    input/
-    animation/
-    persistence/
-    debug/
-    sdk/
-  framework/              # optional reusable gameplay systems
-  games/
-    rpg/
-    snowmobile/
-  sandbox/                # existing character and snowmobile test scenes
-  tools/                  # development tools when needed
-  assets/shared/
-  docs/
-```
+1. Capture the package names, targets, features and local edges from `cargo metadata --locked --no-deps --format-version 1`. Record the [verification baseline](docs/DEVELOPMENT.md#full-verification) and the [desktop runs](docs/DEVELOPMENT.md#winter-drive-smoke-test) before moving anything.
+2. Move the nine packages as a unit. Set workspace members to `["engine/*", "sandbox/*"]` and the shared `game_core` path to `engine/game_core`. In the app manifest point camera, input, physics and rendering at `../../engine/<package>`. The three sandbox siblings retain their `../<package>` references. All consumers of core still inherit it from the workspace.
+3. Keep `config/`, `content/`, `assets/`, `tools/` and `target/` at the root. Run from that root. Package tests use `../../` and desktop probes derive the root from `CARGO_MANIFEST_DIR/../..`. A path check against the proposed destinations preserved all 36 literal `../../` fixture references in Rust. This checks path resolution only. Check [Start-RPG.bat](Start-RPG.bat), the [session launcher](tools/run-game.ps1), [framing script](tools/check-framing.ps1), CI and both copies of the steering skills. Update current path references and links with the move.
+4. Compare metadata by package name, ignoring absolute paths and path-derived IDs. Verify every Rust file, fixture and asset is byte-identical across its move. Expect no lockfile, dependency, feature, protocol, import, tuning or schedule change. Investigate any unexpected diff before proceeding.
 
-This is a logical target, not a requirement to create empty crates. Adapt existing crate names and paths to minimize churn; update workspace membership and imports. Start with cohesive modules inside crates and split only when boundaries justify it. Existing game_core may be renamed or decomposed if inspection supports that decision. Keep a convenient executable entry point for the existing sandbox.
+### Acceptance
 
-Dependency direction: games and sandbox depend on framework and/or engine SDK; framework depends on engine; engine never depends on framework or games. Avoid circular dependencies. Engine core contains only genuinely shared infrastructure. Optional modules are selected via plugins and Cargo features where useful. No RPG or snowmobile-specific content in engine crates. Shared assets are optional; each game owns its own content. Keep simulation independent of windows, rendering, audio and input devices. Headless execution must be a supported configuration.
+Run the development checks again, including the architecture check, independent headless tests and desktop build without debug tools. Compare the same package graph, test cases and ignored tests. The [profiler](crates/game_app/src/profiler.rs) currently selects system names beginning with `game_`. Verify the original launch command and profile build still work.
 
-## 5. Physics and mechanics target
+Exercise the winter menu, drive, wall stop, dismount, remount and re-entry. Run the meadow camera and debug probes and the local host and guest probes. Check the same content, camera ownership, HUD and captures under the same settings. Record hardware or network constraints explicitly. MP.04 has its own acceptance test. A local pass cannot establish relay connectivity.
 
-Use composition rather than inheritance. An entity is assembled from physical, mechanical, visual, audio, control and interaction components. Profiles describe construction and parameters, not hardcoded behavior. Use SI units and explicit coordinate conventions. Use fixed-step simulation, initially 60 Hz with configurable substeps; benchmark 120 Hz where useful. Render interpolation must not alter authoritative simulation.
+Stop the relocation if it requires a source rewrite. Resolve the path or build assumption first. Keep the move independently reviewable so it can be reverted without undoing gameplay work.
 
-### Fundamental physics
+## After the move
 
-Use the existing solver for rigid bodies, collision shapes, gravity, mass, inertia, forces, impulses, torque, contact friction, restitution, joints and continuous collision detection. Keep backend-specific details concentrated in physics integration; expose only useful shared operations, not a speculative universal wrapper. Apply forces at physical attachment/contact points so torque and load transfer emerge naturally. Avoid directly setting vehicle transforms or velocities to fake driving.
+M1.02 and later work require separate approval. Test one consumer at a time. A walking-only app should be able to omit ride state, the menu, networking, visual assets and physical devices. A vehicle scenario should use the same physics adapter without importing the RPG. Keep simulation inputs injectable and render smoothing separate from host state.
 
-### Mechanical components
+When adding independent applications under `games/rpg` and `games/snowmobile`, give each its own startup, plugin set and content roots. Keep the sandbox as a third consumer. Extend the dependency checker to recognize the actual composition roots, forbid reverse and cross-game edges and test a forbidden edge. Update CI's headless selection in the same batch so new desktop packages cannot enter it silently. Do not create empty packages, a catch-all SDK or a framework ahead of use.
 
-Build reusable springs, dampers, joints, actuators, engines, brakes, transmission, wheels, skis and tracks. Use spring-damper forces based on displacement and relative velocity, separate compression/rebound damping, travel limits, bump stops and optional preload. Apply equal/opposite forces where both connected bodies are dynamic. Support direction-dependent contact grip, slip and traction. A snowmobile is an assembly of chassis, skis, suspension, powertrain and track contact elements; no universal requirement for a SnowmobileController in engine code. Game-specific input mapping and tuning remain permitted.
+## Design constraints for later experiments
 
-Start with stable raycast/shapecast or distributed contact approximations; use articulated rigid bodies where they materially improve behavior. Do not simulate every track link. Allow different fidelity levels only when needed. Test acceleration, braking, hills, jumps, landing, rider/load mass and center-of-mass changes. Avoid double-counting forces from custom contact models and solver friction.
+- **Physics.** Work in metres, kilograms and seconds with +Y up. Extend existing drop, contact, sweep and controller tests. Measure cost per fixed tick at the shipped 60 Hz before varying substeps or comparing 120 Hz. Check mass, inertia, torque, joint drift, tunneling and repeatability with tolerances. Isolate solver configuration and contact modeling before comparing a replacement backend.
+- **Mechanics.** Prototype a chassis with sprung ski and track contacts using casts or a few contact samples. Apply suspension, drive and braking forces at their contact points. Use relative velocity for damping, opposite reactions on dynamic supports and explicit travel limits. Test static sag, energy decay, load transfer, traction, hills, jumps and landing. Avoid counting grip twice through solver friction and custom forces. Require a second assembly before generalizing the parts.
+- **Terrain.** Derive geometry and collision from the same height samples. Query physical surfaces independently of visible materials. Compare hard ground, ice and snow. Try directional grip and bounded snow depth or sinkage before deformation, compaction or streaming. Derive visuals from authoritative terrain changes. Measure precision and memory at the actual map scale.
+- **Content and presentation.** Prefer validated, versioned data for new persistent definitions. Separate authored profiles, runtime state and presentation. Reuse Bevy rendering and hardware-independent GPU paths. Keep physics CPU-testable. Add audio, animation, interaction or a shared inventory only as a working slice needs them. Game code owns spells, catches, rewards and prices.
+- **Persistence and networking.** Keep stable save IDs distinct from Bevy entities and session IDs. Test migrations and corrupt input. Build on local host authority, bounded commands and snapshots. Measure delay, loss and prediction error before adding reconciliation. A headless host test does not require operating a dedicated service. Avoid assuming deterministic cross-platform physics.
 
-### Terrain and environment
-
-Start with heightfield/mesh terrain and material queries. Distinguish visual surface from physical contact properties. Define snow, ice, dirt and rock through material data. Add directional friction, snow depth, bearing resistance, compaction and sinkage incrementally. Begin with a bounded local grid or layered terrain approximation, not particle-level snow. Keep physical deformation authoritative and visual deformation derived. Plan chunk streaming, coordinate precision and persistence early; implement large-world features when actual map size requires them.
-
-### Characters and objects
-
-Provide reusable movement, ground detection, slopes, jumping, interaction, seating and mounting. A hybrid kinematic/dynamic character controller is acceptable; pure rigid-body simulation is not mandatory. Add ragdoll, IK and physical interactions as needed. Define reusable object assemblies and stable identifiers. Use versioned RON/Serde definitions for physical parameters, assets and component references; validate malformed data. Keep runtime state distinct from definitions.
-
-## 6. Presentation and platform services
-
-Rendering: use Bevy PBR, cameras, lighting, shadows, materials, animation and effects. Keep visual assets and presentation events separate from authoritative physics. GPU acceleration should be hardware-independent via wgpu; avoid CUDA-only requirements. CPU physics remains the default. Profile before optimizing.
-
-Audio: positional sound, collision events and engine sound driven by RPM/load; game-specific audio assets remain in games. Input: translate device input into simulation commands shared by player, AI and network clients. Persistence: stable object IDs, versioned saves and explicit migrations; do not serialize transient ECS entity IDs as permanent identity. Networking: plan authority, command ticks, replication and state snapshots early. Start with headless server and simple replication; add prediction/reconciliation only after a working prototype. Do not assume cross-platform deterministic physics. UI, navigation, animation and debugging are optional services with clear ownership.
-
-## 7. Optional gameplay framework
-
-Build shared gameplay systems only when demonstrated by concrete game use cases. Candidate systems: attributes/resources, actions and effects, inventory, equipment, interaction, progression, economy, NPC navigation and save integration.
-
-An action may define requirements, cost, duration, target, effects and cooldown. RPG spells can spawn projectiles, apply impulses, damage or status effects; fishing actions can use tools, consume stamina and produce items. The engine provides primitives; game code defines spells, fishing rules, XP curves, fish prices and quests. Do not force all game logic through a generic scripting language or universal ability system.
-
-## 8. Roadmap and acceptance gates
-
-| Phase | Deliverable | Acceptance gate |
-|---|---|---|
-| M0 | Repository audit and architecture decision | Existing functionality and dependencies mapped; migration risks documented |
-| M1 | Engine/game separation | Workspace builds; existing sandbox runs; engine has no game dependencies; two independent game entry points or minimal smoke-test apps |
-| M2 | Physics validation lab | Headless tests for gravity, mass, torque, contacts, joints, damping, high-speed collisions and repeatability; measured baseline |
-| M3 | Reusable mechanics | Existing snowmobile uses shared components; stable hill, jump, braking and landing tests; second assembly demonstrates reuse |
-| M4 | Data-driven objects and characters | Profiles load and validate; character can move, interact, mount/dismount; load changes affect vehicle physics |
-| M5 | Terrain vertical slice | Snow, ice and hard ground produce distinct traction; bounded sinkage prototype; terrain test course |
-| M6 | Presentation and shared gameplay | Both games use shared rendering/audio/input and demonstrated inventory/action/commerce primitives |
-| M7 | Persistence and multiplayer prototype | Versioned saves; headless server; two clients replicate character and vehicle state under simulated latency |
-| M8 | Independent game vertical slices | RPG and snowmobile loops playable without game-specific engine changes |
-| M9 | Optimization and tooling | Measured performance bottlenecks addressed; useful debugging and asset workflows |
-
-M0–M1 are the immediate migration scope. Preserve and migrate existing completed work rather than reimplementing it. M2 onward are goals, not blanket authorization. Move small prerequisite work into M1 only if necessary to keep the repository functional. Rendering and game prototypes may advance in parallel with physics. Do not wait for a complete engine before testing actual gameplay.
-
-### Physics validation requirements
-
-Use automated, reproducible scenarios with tolerances, fixed inputs and recorded timing/configuration. Test static spring sag against analytical expectations, damping energy decay, load transfer, traction limits, joint stability, collision tunneling, character slopes, and frame-rate independence. Record CPU time per physics tick and representative scene complexity. Compare against the existing baseline before changing backend. If Avian fails, first isolate whether the issue is solver configuration, contact modeling or library limitation; compare a minimal Rapier prototype only when justified.
-
-### RPG vertical slice
-
-Move a character through a small environment, pick up/equip an item, cast a physical magic projectile, defeat an enemy, gain XP/level, trade with an NPC and save/load progress.
-
-### Snowmobile vertical slice
-
-Mount/dismount, drive across hills and uneven snow/ice, experience traction loss and recover, reach a frozen lake, drill/fish using game-specific rules, carry fish to town, sell the catch and buy an upgrade. Start with simple fishing and terrain models; improve simulation based on playtesting.
-
-## 9. Performance and scope guardrails
-
-Aim initially for stable 60 FPS on representative desktop hardware and a 60 Hz physics step with measured headroom. These are targets, not guarantees. Define a repeatable test scene and record hardware, resolution, settings and object counts. Test headless performance separately. Prefer stable, enjoyable approximations over expensive realism. Advanced deformable snow, fluid simulation, large-world streaming, full rollback, destruction, sophisticated editors and AAA visuals are stretch goals until validated. No requirement to build a general-purpose competitor to Unreal. Do not create empty modules, unnecessary abstractions or duplicate systems merely to match the diagram.
-
-## 10. Immediate migration procedure
-
-1. Inspect current tree, manifests, entry points, plugins, assets, tests, AGENTS.md and docs/ROADMAP.md. Record baseline build/test results and existing user changes.
-2. Map existing modules to engine, optional framework, game or sandbox. Identify shared dependencies and game-specific leakage. Choose the smallest viable migration and document decisions.
-3. Move or reorganize code incrementally. Update workspace paths, imports, plugin registration, asset paths, launch commands, tests and CI. Preserve current snowmobile and character behavior. Keep the existing sandbox executable accessible.
-4. Establish separate RPG and snowmobile application boundaries, using minimal executable shells or smoke tests if actual game code does not exist. Do not invent finished gameplay.
-5. Establish headless-compatible simulation boundaries and test the dependency direction. Avoid rewriting the physics implementation during structural migration unless required.
-6. Update AGENTS.md and architecture documentation with permanent rules. Rewrite docs/ROADMAP.md around the engine-first phases above, preserving completed checkpoint history and mapping unfinished work. Add separate game roadmaps or clearly separated sections. Archive superseded goals where appropriate; never mark unverified work complete. Update README with new structure, commands and scope.
-7. Run repository-required formatting, compilation, linting and tests. Where applicable: cargo fmt --all -- --check, cargo check --workspace, cargo clippy --workspace --all-targets, cargo test --workspace, plus relevant feature/headless checks and sandbox smoke tests. Use actual repository commands when different. Report GUI or hardware tests that cannot be executed.
-8. Deliver a concise report: changed files, architecture decisions, dependency changes, preserved functionality, verification results, known blockers, deferred goals and next recommended checkpoint batch/model. Do not claim success for unrun checks.
-
-## 11. Permanent engineering rules
-
-Engine-first; composition over inheritance; data-driven definitions; physics-driven behavior where useful; simulation/presentation separation; headless support; explicit module dependencies; hardware-independent acceleration; reuse before reinvention; tests before large refactors; measured optimization; two real game use cases before speculative generalization. Keep related checkpoints batched and obtain approval for subsequent batches according to AGENTS.md.
-
-The migration is complete when the repository has a working shared engine foundation, independent game boundaries, preserved existing test functionality, and an updated achievable roadmap—not when every long-term feature is implemented.
+Use the [roadmap](docs/ROADMAP.md) for milestones, outstanding checks and performance targets. Choose implementation details from measured results and actual game needs.

@@ -1,21 +1,29 @@
 # Working in rpg-game
 
-Read README.md, docs/ARCHITECTURE.md, docs/MODULES.md and the relevant crate manifests before editing. Check git rev-parse --show-toplevel and git status before Git operations. Keep unrelated work intact.
+Read [README.md](README.md), [Architecture](docs/ARCHITECTURE.md), [Modules](docs/MODULES.md) and the relevant Cargo manifests before editing. Check the source, tests and config for current behavior. Use [ENGINE_MIGRATION_PLAN.md](ENGINE_MIGRATION_PLAN.md) as design guidance. Its proposed paths and game concepts are future work. The current desktop entry point is `crates/game_app/src/main.rs`.
+
+## Scope and approvals
+
+- Use [ROADMAP.md](docs/ROADMAP.md) as the single checklist. Follow “How we work” for selection, approval, blockers and verification. Keep setup and review tasks separate from implementation progress. Start only the approved checkpoint or related batch.
+- Keep layout changes separate from changes to behavior, public contracts, simulation timing or dependencies. For M1.01 preserve package names, source bytes, content roots, launcher commands, CI coverage and the headless build. See [decision 013](docs/decisions/013-engine-boundaries.md).
+- Confirm new gameplay requirements with the owner. Keep [GAME_DESIGN.md](docs/GAME_DESIGN.md) undefined until approved. Treat the two game directions as proposed tests of reuse.
 
 ## Shared repository workflow
 
-The project is co-developed on `origin/master` (https://github.com/Sloxpls/rpg-game.git). Before making changes for every approved task or checkpoint batch, verify the working tree is clean and run `git pull --rebase`. If there are pre-existing local changes, conflicts, authentication problems or permission failures, preserve the work and resolve the blocker before starting implementation. Never automatically discard or stash another developer's changes.
+Check `git rev-parse --show-toplevel` and `git status --short --branch` before Git operations. The shared upstream is `origin/master` at https://github.com/Sloxpls/rpg-game.git. Before each approved task or batch, verify a clean tree and run `git pull --rebase`. Resolve local changes, conflicts, authentication or permission failures before editing. Never automatically discard or stash another developer's work.
 
-After verification, review and stage only the intended changes, commit them, run `git pull --rebase` again and rerun affected checks if upstream changes were incorporated, then `git push`. Normal pushes to the shared branch are pre-approved for approved work; never force-push or rewrite published history. Report the pushed commit and any failures. A blocked push is not a successful sync. See docs/DEVELOPMENT.md for setup and commands.
+After verification, review and stage only the intended changes. Review the staged diff, commit, run `git pull --rebase` again and rerun affected checks if upstream changed. Run `git push` and confirm synchronization. Normal shared-branch pushes for approved work are pre-approved. Never force-push or rewrite published history. Report the pushed commit and any failures. A blocked push is not a successful sync.
 
-Work in small steps scoped to the request. Confirm new gameplay requirements with the owner. Keep GAME_DESIGN.md undefined until approved. Avoid unused crates, speculative schemas and new dependencies without a concrete need. Never use unsafe Rust without explicit approval.
+## Engineering boundaries
 
-Use Cargo.lock and cargo tree to establish resolved versions. Consult matching crate documentation and examples before using an API. Do not guess signatures. Keep feature dependencies pointed toward game_core. Keep Avian inside game_physics and visual paths in game_rendering. Future input code should translate devices into actions. Future saves need versioned formats and stable IDs.
+- Keep one Cargo workspace and compose independent Bevy plugins in `game_app`. Currently only the app may join feature packages. Other local dependencies may target only `game_core`. `game_network` has no Bevy dependency. Update the architecture check and headless CI selection together when additional composition roots are approved.
+- Keep shared contracts small. Start in the owning module. Extract a crate for a concrete isolation benefit. Share gameplay only after two use cases demonstrate the same requirement. Future games and the sandbox may consume the engine. The engine must remain independent of games, the sandbox and optional gameplay.
+- Keep Avian in `game_physics` and visual asset resolution in `game_rendering`. Keep simulation testable without a window, renderer, audio device, physical input or live session. Translate devices into actions. Keep authoritative motion separate from visual interpolation.
+- Preserve offline singleplayer and the existing local host model. Keep network I/O off the frame loop. Never log invitations or tokens. Use stable IDs and versioned formats for future saves. Keep session IDs and Bevy entities transient.
+- Check `Cargo.lock` and `cargo tree --locked` for resolved versions. Consult matching crate documentation and examples before using an API. Avoid speculative schemas, empty packages and unnecessary dependencies. Never use unsafe Rust without explicit approval.
 
-Add regression coverage for behavior changes. Prefer headless App tests for ECS behavior and test malformed content. Update related docs and record significant tradeoffs under docs/decisions. Run all four checks in docs/DEVELOPMENT.md and smoke-test visible changes. Report exact failures and skipped checks. Never claim verification without executing it.
+## Verification and steering
 
-## Checkpoint workflow
+Read the matching `tools/codex/skills/rpg-<topic>/SKILL.md` for checkpoint, ECS, controls, physics, content, rendering or diagnostics work. Keep tracked `.agents/skills/` copies in sync when changing a skill. See [Development](docs/DEVELOPMENT.md) for the Windows Cargo cache and exact commands.
 
-Use docs/ROADMAP.md as the single checklist. Work on one approved checkpoint or related batch at a time. Follow its “How we work” section for blockers, verification, commits, pushes and approval to continue. Keep setup and review tasks separate from checkpoint progress.
-
-Read the matching tools/codex/skills/rpg-<topic>/SKILL.md for checkpoint, ecs, controls, physics, content, rendering or diagnostics work. On Windows check docs/DEVELOPMENT.md for the local Cargo cache. Nextest can speed up focused tests. Keep the full Cargo test run for verification.
+Add regression tests for changed behavior. Prefer headless Bevy App tests for lifecycle and system ordering. Exercise malformed content. Run the four [workspace checks](docs/DEVELOPMENT.md#full-verification), architecture and independent headless checks, plus relevant feature builds. Nextest supplements the full Cargo test run. Smoke-test visible changes and report exact failures and skipped checks. Update related docs and record significant tradeoffs under `docs/decisions/`. Never claim verification without executing it.

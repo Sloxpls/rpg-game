@@ -1,96 +1,94 @@
-# RPG development roadmap
-## Model selection and token efficiency
+# Engine and games roadmap
 
-Before implementing any ROADMAP.md checkpoint or batch of checkpoints:
+**M0 · Architecture review recorded.** [The audit and proposed move](../ENGINE_MIGRATION_PLAN.md) cover the nine packages at `28cfc59`. All still live in `crates/`. This review changes guidance only.
 
-1. Identify the next incomplete checkpoints.
-2. Prefer batching related checkpoints when they share dependencies, implementation work or verification. Keep each batch small enough to review and verify reliably.
-3. Evaluate the complexity, dependencies, implementation risks and expected scope.
-4. Recommend the least resource-intensive available model capable of completing the task reliably.
-5. Recommend the appropriate reasoning effort.
-6. Present the recommendation and wait for user approval before implementation.
+**Next proposed batch — M1.01, move packages without changing behavior.** Await owner approval. Do not start by refactoring the controller, replacing Iroh or creating two empty games. MP.04 still needs two-network testing. Its result does not gate the package move.
 
-### Model selection guidelines
-
-- **Low complexity:** Use a lightweight model with Low reasoning. Suitable for documentation, configuration, simple UI changes and basic tests.
-- **Medium complexity:** Use GPT-6.2 Sol with Low or Medium reasoning. Suitable for most gameplay mechanics, ECS systems and feature implementations.
-- **High complexity:** Use GPT-6.2 Sol with High reasoning. Suitable for physics, rendering, procedural generation and complex integrations.
-- **Critical complexity:** Use GPT-6.3 Astra only when necessary for major architectural decisions, difficult debugging or advanced performance optimization.
-
-### Requirements
-
-- Do not recommend a stronger model than necessary.
-- Prefer efficient batches of related checkpoints where practical, and request approval for the entire proposed batch before implementation.
-- Minimize unnecessary repository scans and tool calls.
-- Reuse existing architecture and implementation patterns.
-- Prioritize correctness over token savings.
-- Recommend only models available in the user's Codex environment.
-
-### Recommendation output
-
-Before each implementation batch, display:
-
-- Checkpoints
-- Implementation scope
-- Complexity
-- Recommended model
-- Recommended reasoning effort
-- Expected relative token consumption
-- Reason for model selection
-- Whether switching models is recommended
-
-**Current phase - MP. Private multiplayer**
-
-**Next checkpoint - MP.04. Verify the invitation and public-relay path across two networks.** MP.05-08 are verified locally. Resume implementation with MP.09-10 after MP.04 verification. Graphics resumes at 5.28. Revisit 1.12 after 6.04.
+[Architecture](ARCHITECTURE.md) · [Module map](MODULES.md) · [Development checks](DEVELOPMENT.md#full-verification) · [Decision 013](decisions/013-engine-boundaries.md) · [Existing checkpoints](#existing-checkpoints)
 
 ## How we work
 
-1. Select the first unblocked open checkpoint in phase order. Group it with related checkpoints when they can be implemented and verified efficiently together. Keep every checkpoint ID stable and split oversized work where necessary.
-2. Work on one approved implementation batch at a time. A batch may contain one or more related checkpoints. Before editing, check for local changes and successfully `git pull --rebase` from the shared upstream. Preserve pre-existing changes and stop on unresolved Git blockers. If a checkpoint is blocked, record the prerequisite ID and revisit it as soon as the prerequisite passes.
-3. Define and verify a pass condition for each checkpoint in the batch. Add regression coverage, run the [development checks](DEVELOPMENT.md) and smoke-test visible changes. Record any failure and keep the affected checkpoint open until verified.
-4. Mark each verified checkpoint `[x]`, update the phase index, current phase and next checkpoint together, and include the roadmap with the reviewed commit. Pull with `git pull --rebase` again before pushing; if upstream changes were incorporated, rerun affected verification. Push using `git push` without force. Normal pushes for approved batches require no additional approval.
-5. Report the batch results, pushed commit ID and any synchronization failures. Request approval for the next implementation batch; push approval does not authorize the next batch.
-6. Log newly discovered issues under the relevant phase with a new stable ID, reproduction steps and a verification goal. Add sub-checkpoints for related work or append a new phase for a distinct workstream. Preserve existing IDs.
-
-The numbered phases below are the source of truth. Earlier M1 and M2 commits covered parts of phases 1 and 2. A checked box covers only the behavior described. Optional experiments can be closed with a documented decision after evaluation.
-
-[Architecture](ARCHITECTURE.md) · [Module map](MODULES.md) · [Game design](GAME_DESIGN.md)
-
-## Decisions still open
-
-- The local host owns simulation and world saves. Confirm relay terms before release.
-- Confirm the game concept before committing to combat, weapons, skills, classes, progression, crafting, inventory, economy, quests, NPC behavior, enemies, storyline or permanent art direction.
-- Walking speed selection, jumping, crouching and air control are approved for the sandbox. Weather and advanced rendering effects still require design approval. Add crates when they provide a meaningful isolation benefit.
+1. This file is the single checklist. Select the first open, unblocked milestone checkpoint in the phase index. Use the linked existing IDs for its detailed work. Keep IDs stable. Earlier commits titled M1 and M2 refer to the original camera and debug work, now recorded in phases 1 and 2.
+2. Before implementation, propose one small batch with IDs, scope, dependencies, risks, observable pass conditions and expected cost. Recommend the least expensive suitable model available in the user's environment, reasoning effort and whether a switch would help. Wait for owner approval. Setup, review and planning do not complete implementation checkpoints.
+3. Follow [AGENTS.md](../AGENTS.md) and the [shared Git workflow](DEVELOPMENT.md#shared-git-workflow). Start clean and pull with rebase. Preserve local changes. If blocked, record the prerequisite ID or external condition and what will prove it resolved. Revisit it when available.
+4. Add regression coverage for behavior changes. Run the required checks and relevant smoke tests. Give new issues a stable ID, reproduction steps and a verification goal. Keep failed or untested work open. A passing desktop test cannot prove a headless dependency boundary.
+5. Update verified boxes, phase index and header together. Review and stage only the intended changes, commit, pull with rebase, recheck affected changes and push normally. Report the commit, failures and skipped checks. Obtain separate approval for the next batch.
 
 ## Phase index
 
-| Phase | System | Status |
+| Milestone | Outcome | Status and related work |
 | --- | --- | --- |
-| 0 | [Modular architecture](#phase-0) | Complete |
-| 1 | [Camera system](#phase-1) | Blocked by 6.04 |
-| 2 | [Development and debugging tools](#phase-2) | Waiting for writable Git metadata |
-| 3 | [Physics foundation](#phase-3) | Complete |
-| 4 | [Character movement](#phase-4) | Complete |
-| 5 | [Graphics foundation](#phase-5) | Paused at 5.28 |
-| 6 | [Terrain and world architecture](#phase-6) | Started |
-| 7 | [Asset management](#phase-7) | Started |
-| 8 | [Character models and animation](#phase-8) | Started |
-| 9 | [Environment and vegetation](#phase-9) | Started |
-| 10 | [Lighting and atmosphere](#phase-10) | Started |
-| 11 | [Interaction system](#phase-11) | Planned |
-| 12 | [Audio foundation](#phase-12) | Planned |
-| 13 | [User interface](#phase-13) | Started |
-| 14 | [Save and loading](#phase-14) | Planned |
-| 15 | [Performance and scalability](#phase-15) | Continuous |
-| 16 | [Technical demonstration world](#phase-16) | Started |
-| MP | [Private multiplayer](#phase-mp) | Current |
+| M0 | [Audit](../ENGINE_MIGRATION_PLAN.md#step-1-audit) and [boundary proposal](decisions/013-engine-boundaries.md) | Review only. No packages moved. |
+| M1 | [Workspace and consumer boundaries](#m1-workspace-and-consumer-boundaries) | M1.01 proposed next. Preserve phases 0–4, graphics through 5.27 and walking co-op. |
+| M2 | [Physics validation](#m2-through-m5-simulation) | Extend phase 3 with measurements and missing cases. |
+| M3 | Reusable mechanics | Compare with current winter driving. Requires M2 evidence. |
+| M4 | Object definitions and characters | Build from 4, 6, 7 and 11. |
+| M5 | Terrain and traction | 6.02–6.04 unlock 1.12. See 9 and 16 for test scenes. |
+| M6 | [Presentation and shared gameplay](#m6-through-m9-products-and-tools) | Select from 5, 7–13 as real game slices need them. |
+| M7 | Saves and networked simulation | 14 and [MP](#phase-mp). MP.04 remains open before MP.09–10. |
+| M8 | [Independent game slices](#game-directions) | Proposed use cases. Design approval required for each. |
+| M9 | Optimization and tooling | 2, 5.28, 15 and 16. Measure throughout development. |
+
+## M1 workspace and consumer boundaries
+
+- [ ] **M1.01** Move the existing packages according to the [move map](../ENGINE_MIGRATION_PLAN.md#step-2-package-move). Preserve source bytes, package names, 14 local edges, features, lockfile, fixtures and launch commands. Compare metadata and all [acceptance checks](../ENGINE_MIGRATION_PLAN.md#acceptance) before and after the move. No new game entry points in this batch.
+- [ ] **M1.02** Isolate sandbox policy in separately reviewed pieces. Start with riding. Prove walking without sled state and unchanged winter steering, braking, obstacle clearance, parking, remounting and re-entry. Keep menu state, game-specific bindings, roster policy and concrete visuals with the consumer. Verify per-mode ownership in [Architecture](ARCHITECTURE.md).
+- [ ] **M1.03** Prove independent composition. Launch minimal RPG and snowmobile consumers separately with their own startup and content selection. Neither may depend on the other or the sandbox. Retain the sandbox, test an invalid dependency edge and demonstrate simulation without desktop plugins. Update the checker and CI alongside new composition roots.
+
+## M2 through M5 simulation
+
+- [ ] **M2.01** Record a repeatable headless baseline. Fix inputs, tick count, scene size, hardware and tolerances. Reuse drop, friction, bounce, high-speed wall, slope and platform tests. Compare tick cost and results at different display rates.
+- [ ] **M2.02** Add mass, force, torque, joint drift, spring sag and damping decay scenarios. Identify modeling or solver limits before changing backends.
+- [ ] **M3.01** Compare a contact-based chassis against the sandbox on a fixed route. Measure acceleration, braking, hill climbing, flight, landing and response to a shifted load. Keep the existing driving test available for comparison.
+- [ ] **M3.02** Demonstrate a second assembly reusing suspension and contact behavior with different geometry and tuning. Check reaction forces and grip limits.
+- [ ] **M4.01** Load and validate a versioned object profile. Reject malformed content and invalid references. Spawn two instances with independent runtime state.
+- [ ] **M4.02** Exercise interaction, mount, dismount and a rider or cargo mass change. Verify the effect on motion and restore on removal. Reuse 11.01–11.12 where applicable.
+- [ ] **M5.01** Complete matching terrain geometry and collision in 6.02–6.04, then revisit camera clipping in 1.12. Test the same slope and ridge from both directions.
+- [ ] **M5.02** Compare snow, ice and hard ground on the same route. Measure slip and stopping distance. Bound any sinkage prototype and verify the visual surface follows physical state.
+
+## M6 through M9 products and tools
+
+- [ ] **M6.01** Exercise common input, rendering and positional audio in both consumers. Use one concrete action or item transaction in each before extracting shared gameplay. Keep game rules local.
+- [ ] **M7.01** Verify round-trip saves, format migration and recovery from corrupt data with stable IDs. Build on 14.01–14.12. The local host owns world saves.
+- [ ] **M7.02** Extend the [walking prototype](#phase-mp) to replicated props and vehicles after MP.04. Run a headless host with two clients under simulated delay and loss. Verify authority, late join and ownership changes. Keep offline singleplayer independent.
+- [ ] **M8.01** After design approval, demonstrate the [fantasy RPG slice](#fantasy-rpg) without adding RPG rules to the engine.
+- [ ] **M8.02** After design approval, demonstrate the [snowmobile slice](#snowmobile-game) without introducing fishing or trade rules into the engine.
+- [ ] **M9.01** Use the [performance targets](#performance-targets-to-validate) and phase 15 measurements to select one bottleneck. Compare the same build profile and route before and after a fix. Keep tools that help reproduce the result.
+
+## Game directions
+
+These are proposed tests of the architecture. Confirm rules and scope with the owner before gameplay work. [Game design](GAME_DESIGN.md) remains undefined. A small playable experiment can inform a milestone before the entire engine is complete.
+
+### Fantasy RPG
+
+Explore a small area, pick up and equip an item, cast a projectile, defeat one opponent, gain experience, trade with an NPC and reload progress. The game defines spells, damage, leveling, items, characters and prices. Reuse collision queries, movement, presentation and storage.
+
+### Snowmobile game
+
+Mount, cross a hill, lose and recover grip on ice, reach a lake, fish, carry the catch to town, sell it and buy an upgrade. The game defines the route, machine tuning, fishing rules, catch values and upgrades. Reuse validated physical parts and the same interaction and storage facilities where they fit. Winter Valley currently exercises only the driving and on-foot portions.
+
+## Existing checkpoints
+
+The numbered phases retain their original scope, IDs and verification history. Use the milestone index above for priority. A completed experiment proves only the behavior described. Open ideas remain candidates, including weather, large maps, exclusive fullscreen and advanced animation.
+
+| Existing phase | Disposition |
+| --- | --- |
+| [0](#phase-0), [3](#phase-3), [4](#phase-4) | Completed sandbox foundations. Preserve as regressions. |
+| [1](#phase-1) | 1.12 waits for 6.04. Current pointer behavior is 4.18. |
+| [2](#phase-2) | Diagnostics through 2.24. Historical Git issue 2.25 is outside the engine queue. |
+| [5](#phase-5) | 5.03a waits for recoverable exclusive switching. Profile presets in 5.28. |
+| [6](#phase-6), [7](#phase-7), [8](#phase-8) | Existing boxes, materials and placeholder rig seed M4–M6. |
+| [9](#phase-9), [10](#phase-10) | Grass, sun, shadows and fog are available. Choose additions by scene. |
+| [11](#phase-11), [12](#phase-12), [13](#phase-13) | Interaction, audio and UI. Menu exists. The gameplay use of E is currently limited to the sled. |
+| [14](#phase-14), [MP](#phase-mp) | Saves and private sessions. Local walking works. Public relay and cross-network tests remain open. |
+| [15](#phase-15), [16](#phase-16) | Performance and demonstration scenes. The shipped winter course complements the meadow. |
 
 ## Phase MP
 
-Owner-prioritized track. Keep singleplayer offline. Guests send input to a local host. No mandatory dedicated game server, VPN installation or manual port forwarding. A third-party relay may forward encrypted traffic. Verify each pair before advancing.
+Part of M7. Keep singleplayer offline and simulation on the local host. The prototype uses Iroh with optional relaying. Verify the [cross-network and clipboard checks](DEVELOPMENT.md#network-verification) before MP.09–10. Confirm relay terms before release.
 
 - [x] **MP.01** Reuse 13.01 for the desktop main menu. Verify pointer and keyboard navigation, visible focus and exit.
-- [x] **MP.02** Route Singleplayer into winter and back. Verify clean re-entry, cursor ownership and separate Host Game and Join Game notices while networking is unavailable.
+- [x] **MP.02** Route Singleplayer into winter and back. Verified clean re-entry and cursor ownership. The initial Host and Join notices were replaced by the MP.03–08 session screens.
 - [x] **MP.03** Prototype Iroh outside the frame loop. Test a host and guest in two processes, shutdown, version mismatch and connection failure.
 - [ ] **MP.04** Copy and paste a self-contained invitation with a temporary token. Test direct and relayed connections across networks without router changes. Reject malformed, expired or revoked invitations. Never export private keys or log tokens.
 - [x] **MP.05** Show a private lobby with host, capacity and connected players. Verify full lobby rejection and departure.
@@ -131,7 +129,7 @@ Owner-prioritized track. Keep singleplayer offline. Guests send input to a local
 - [x] **1.06** Clamp zoom to configurable limits
 - [x] **1.07** Smooth camera rotation and position
 - [x] **1.08** Follow the player automatically and preserve a held direction
-- [x] **1.09** Allow right-drag orbit and configurable sensitivity
+- [x] **1.09** Added right-drag orbit and configurable sensitivity. See 4.18 for current capture behavior.
 - [x] **1.10** Improve reversing. Fixed a camera jump at 30 FPS and unintended steering on S to W. Verified W to S to W and rapid alternation at 30, 60 and 144 FPS. A scripted game run confirmed straight travel and camera recovery.
 - [x] **1.11** Keep the camera out of walls and restore its distance smoothly after clearing a corner.
 - [ ] **1.12** Prevent clipping on slopes and ridges. **Blocked by 6.04**
@@ -167,7 +165,7 @@ Owner-prioritized track. Keep singleplayer offline. Guests send input to a local
 - [x] **2.22** Automate reproducible screenshots and visual comparisons
 - [x] **2.23** Record structured errors with module and content context
 - [x] **2.24** Handle Windows executable locks. During 1.10, Cargo could not replace target/m1/debug/game_app.exe (OS error 5). Verified a rebuild and app tests with a running session copy. See [desktop checks](DEVELOPMENT.md#desktop-regression-checks).
-- [ ] **2.25** Reconcile the local commit history with the primary checkout. The sandbox cannot create .git/index.lock. Primary HEAD 6e5e093 is an ancestor of 4338eca. Preserved existing diagnostics as 1383623 in target/roadmap-history. Import into the primary checkout still requires writable Git metadata and preservation of local edits.
+- [ ] **2.25** Historical setup issue, retired from scheduling. The earlier checkout lacked writable Git metadata. The primary history now includes the diagnostics in `60214b4`. The memory, profiler, GPU timing, draw and grass sources at `28cfc59` match the saved `1383623` versions. No history import was performed or verified. Keep the saved work intact.
 
 ## Phase 3
 
@@ -221,8 +219,8 @@ Owner-prioritized track. Keep singleplayer offline. Guests send input to a local
 - [x] **4.13** Support analog input with dead zones
 - [x] **4.14** Load configurable keybindings
 - [x] **4.15** Expose idle, walking, running, jumping, falling, landing and crouching states independently of animation
-- [x] **4.16** Hold A/D to turn continuously and W/S to drive along the character heading. Right-drag steers during travel.
-- [x] **4.17** Right-drag turns the character in place for aiming. Verified 180-degree turns and release at 30, 60 and 144 FPS and stationary steering in the rendered meadow.
+- [x] **4.16** Hold A/D to turn continuously and W/S to drive along the character heading. The original right-drag control was superseded by 4.18.
+- [x] **4.17** Added stationary mouse aiming before the capture change in 4.18. Verified 180-degree turns and release at 30, 60 and 144 FPS and stationary steering in the rendered meadow.
 - [x] **4.18** Lock the cursor for mouse aiming by default. Hold the right mouse button for a free pointer and release to resume. Release capture when unfocused. GPU projection checks passed. Five of six PNGs differed from baseline215 after the first turn. The baseline is unchanged.
 
 ## Phase 5
@@ -239,7 +237,7 @@ Owner-prioritized track. Keep singleplayer offline. Guests send input to a local
 - [x] **5.07** Scale internal rendering resolution. Verified direct native output and 75% rendering at 960 x 540 and 2580 x 1080 with a native-resolution HUD, resize recovery, three camera presets and odd/DPI-scaled extents in ECS tests.
 - [x] **5.08** Configure anti-aliasing. Verified off and 4x MSAA with isolated GPU captures of grass and pillar edges.
 - [x] **5.09** Configure anisotropic filtering. Verified every accepted sampler clamp and compared 1x and 16x on a mipmapped grazing-angle test strip, with the render-world descriptor checked at startup.
-- [x] **5.10** Configure shadow quality. Verified disabled, 512, 1024, 2048 and 4096 directional shadow maps and inspected the changed cast shadows. See [graphics probes](DEVELOPMENT.md#checking-module-boundaries).
+- [x] **5.10** Configure shadow quality. Verified disabled, 512, 1024, 2048 and 4096 directional shadow maps and inspected the changed cast shadows. See [graphics probes](DEVELOPMENT.md#graphics-quality-probes).
 - [x] **5.11** Evaluate ambient occlusion. Verified off, low and high contact shading, medium in the combined scaled probe, actual SSAO compute textures, and the no-device fallback. Keep off by default; require MSAA off and supported GPU limits.
 - [x] **5.12** Configure tone mapping. Compared TonyMcMapface, linear, Reinhard luminance, ACES fitted and AgX with HDR scene captures and preserved the default appearance.
 - [x] **5.13** Tune bloom. Verified optional intensity 0.15 on an emissive sphere with MSAA off and 4x, and no bloom at zero.
@@ -286,7 +284,7 @@ Owner-prioritized track. Keep singleplayer offline. Guests send input to a local
 - [ ] **6.21** Apply area-specific environment overrides
 - [ ] **6.22** Test separate interiors and return points
 - [ ] **6.23** Evaluate coordinate precision at large distances
-- [ ] **6.24** Expand from one 64 m chunk to a 512 × 512 m test region if profiling supports it
+- [ ] **6.24** Evaluate a 512 × 512 m test region after chunk loading and profiling. The current maps use single slabs.
 
 ## Phase 7
 
@@ -304,7 +302,7 @@ Owner-prioritized track. Keep singleplayer offline. Guests send input to a local
 - [ ] **7.10** Convert PNG textures to optimized KTX2 assets
 - [ ] **7.11** Generate simple colliders where appropriate and allow authored overrides
 - [ ] **7.12** Track asset source, license and attribution
-- [ ] **7.13** Configure Git LFS and verify a large binary round trip
+- [ ] **7.13** Verify a large binary LFS round trip using the existing GLB and KTX2 patterns
 - [ ] **7.14** Detect unused assets
 - [ ] **7.15** Replace a model without changing its collider or gameplay data
 
@@ -392,7 +390,7 @@ Owner-prioritized track. Keep singleplayer offline. Guests send input to a local
 
 ### Interaction system
 
-- [ ] **11.01** Map an interact action
+- [ ] **11.01** Map a general interact action alongside the existing ride toggle
 - [ ] **11.02** Detect nearby targets
 - [ ] **11.03** Enforce interaction distance
 - [ ] **11.04** Validate line of sight
