@@ -1,6 +1,6 @@
 //! Third-person orbit math. The rendering plugin supplies a tagged camera transform.
 use bevy::prelude::*;
-use game_core::{Actions, MainCamera, ReadActions, VerticalFov, ViewYaw, read_ron};
+use game_core::{Actions, Carried, MainCamera, ReadActions, VerticalFov, ViewYaw, read_ron};
 use serde::Deserialize;
 
 #[derive(Clone, Copy, Deserialize)]
@@ -68,7 +68,13 @@ struct Chase {
     idle_time: f32,
     reverse_delay: f32,
     focus: Option<Vec3>,
+    /// Where a carried player looks relative to straight ahead, and seconds until it returns.
+    look: f32,
+    look_time: f32,
 }
+
+/// A passenger's view stays turned this many seconds after the last mouse movement.
+const LOOK: f32 = 1.;
 
 /// The actor selected by the consumer for the chase camera.
 #[derive(Component)]
@@ -198,6 +204,8 @@ fn turn(
     manual.0 = -actions.orbit.x * settings.sensitivity;
     if actions.orbit != Vec2::ZERO {
         chase.yaw += manual.0;
+        chase.look += manual.0;
+        chase.look_time = LOOK;
         if actions.orbit.y != 0. {
             chase.pitch = (chase.pitch + actions.orbit.y * settings.sensitivity)
                 .clamp(settings.min_pitch, settings.max_pitch);
@@ -232,17 +240,19 @@ fn turn(
     }
 }
 
+type Followed<'a> = (&'a Transform, Has<Carried>);
+
 fn follow(
     mut line: ResMut<SightLine>,
     settings: Res<Orbit>,
     time: Res<Time>,
     actions: Res<Actions>,
     mut chase: ResMut<Chase>,
-    players: Query<&Transform, (With<CameraTarget>, Without<MainCamera>)>,
+    players: Query<Followed, (With<CameraTarget>, Without<MainCamera>)>,
     mut cameras: Query<&mut Transform, (With<MainCamera>, Without<CameraTarget>)>,
 ) {
     *line = SightLine::default();
-    let Ok(player) = players.single() else {
+    let Ok((player, carried)) = players.single() else {
         chase.focus = None;
         chase.previous_input = Vec2::ZERO;
         chase.reverse_delay = 0.;
@@ -254,9 +264,16 @@ fn follow(
     chase.pitch += (chase.requested_pitch - chase.pitch) * blend;
     let follow_dt = (dt - chase.reverse_delay).max(0.);
     chase.reverse_delay = (chase.reverse_delay - dt).max(0.);
-    if !actions.orbit_held && actions.orbit == Vec2::ZERO && follow_dt > 0. {
+    // The mouse does not steer what carries the player, so the view only glances aside.
+    chase.look_time = (chase.look_time - dt).max(0.);
+    if !carried {
+        chase.look = 0.;
+    } else if chase.look_time == 0. {
+        chase.look *= (-dt / settings.follow_time).exp();
+    }
+    if (carried || (!actions.orbit_held && actions.orbit == Vec2::ZERO)) && follow_dt > 0. {
         let back = player.rotation * Vec3::Z;
-        let error = back.x.atan2(back.z) - chase.yaw;
+        let error = back.x.atan2(back.z) + chase.look - chase.yaw;
         let shortest = error.sin().atan2(error.cos());
         let limit = 240_f32.to_radians() * follow_dt;
         let step = shortest * -(-follow_dt / settings.follow_time).exp_m1();
@@ -337,6 +354,42 @@ mod tests {
             app.world().resource::<Chase>().requested_distance,
             config.max_distance
         );
+    }
+
+    #[test]
+    fn a_carried_player_glances_aside_and_the_view_returns() {
+        let mut app = App::new();
+        app.add_plugins((
+            MinimalPlugins,
+            OrbitPlugin::load("../../config/camera.ron").unwrap(),
+        ))
+        .insert_resource(bevy::time::TimeUpdateStrategy::ManualDuration(
+            std::time::Duration::from_millis(20),
+        ));
+        let rider = app
+            .world_mut()
+            .spawn((CameraTarget, Carried, Transform::default()))
+            .id();
+        app.update();
+        let yaw = |app: &App| app.world().resource::<Chase>().yaw;
+        app.world_mut().resource_mut::<Actions>().orbit = Vec2::X * 200.;
+        app.update();
+        app.world_mut().resource_mut::<Actions>().orbit = Vec2::ZERO;
+        let aside = yaw(&app);
+        assert!(aside < -0.7);
+        // The view keeps its angle to a machine that turns.
+        app.world_mut()
+            .get_mut::<Transform>(rider)
+            .unwrap()
+            .rotation = Quat::from_rotation_y(0.3);
+        for _ in 0..45 {
+            app.update();
+        }
+        assert!((yaw(&app) - aside - 0.3).abs() < 0.02);
+        for _ in 0..100 {
+            app.update();
+        }
+        assert!((yaw(&app) - 0.3).abs() < 0.02);
     }
 
     #[test]

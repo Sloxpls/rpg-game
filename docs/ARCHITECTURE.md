@@ -62,7 +62,7 @@ Shape, body and material descriptors are independent. An invisible collider need
 
 ### Input and camera ownership
 
-The orbit plugin publishes `ViewYaw` for camera-relative stick input and `ManualYawDelta` for deliberate horizontal mouse movement. Opposite stick directions across gaps shorter than 150 ms preserve the steering axis. Reversals delay automatic follow by 150 ms. Automatic yaw is capped at 240°/s and does not steer the keyboard-driven character.
+The orbit plugin publishes `ViewYaw` for camera-relative stick input and `ManualYawDelta` for deliberate horizontal mouse movement. Opposite stick directions across gaps shorter than 150 ms preserve the steering axis. Reversals delay automatic follow by 150 ms. Automatic yaw is capped at 240°/s and does not steer the keyboard-driven character. For a `Carried` player horizontal mouse movement is a glance relative to the machine and never steers it.
 
 During F4 free flight the debug input adapter takes the action sample and leaves neutral controls for the player. The app replaces `MainCamera` with its private `Detached` marker. On return it restores the marker before the chase plugin runs. Detached flight uses real time and can move while the simulation is paused.
 

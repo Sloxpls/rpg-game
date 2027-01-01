@@ -1,6 +1,6 @@
 (
     snowmobile: (
-        max_ski_degrees: 29.0, steering_time: 0.12, turn_rate: 1.85,
+        max_ski_degrees: 29.0, steering_time: 0.12, lean_time: 0.25,
     ),
     slow_speed: 2.0,
     jump_speed: 5.0,

@@ -23,6 +23,8 @@ pub struct Snowmobile {
     pub rider: Option<Entity>,
     /// Signed front ski angle in radians, positive to the right.
     pub ski_angle: f32,
+    /// The rider's weight shift from -1 to 1, positive to the right. Known only to the driver.
+    pub lean: f32,
     pub reverse: bool,
     /// Signed throttle and brake chosen by the driver.
     pub throttle: f32,

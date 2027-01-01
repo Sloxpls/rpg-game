@@ -20,14 +20,18 @@
         top_speed: 25., reverse_speed: 6.,
         force: 2600., power: 42000., mass: 40.,
         grip: 0.95, coast: 420., brake: 3200.,
+        // How far the track may outrun the snow before the rider eases off.
+        spin: 4., spin_share: 0.15, spin_side: 0.6,
     ),
-    balance: (strength: 7000., damping: 700., limit: 1300., lean: 320., catch: 900.),
+    balance: (strength: 7000., damping: 700., limit: 1300., lean: 500., catch: 900.),
     // Shares of the grip on firm snow, then how it sinks into loose snow.
     cover: (
-        slick_side: 0.45, slick_belt: 0.35, loose_side: 0.75, loose_belt: 0.72,
-        max_sink: 0.28, plane_speed: 5., plow: 430., churn: 0.01,
+        slick_side: 0.45, slick_belt: 0.35, loose_side: 0.95, loose_steer: 0.5, loose_belt: 0.72,
+        // In deep snow the rider tilts the machine up to this far, in radians, and it carves.
+        lean: 0.38, carve: 1.5,
+        max_sink: 0.28, plane_speed: 5., plow: 500., plow_speed: 7., churn: 0.01,
         // A track that spins under a standing machine digs down until the belly carries it.
-        max_dig: 0.47, dig: 0.004,
+        max_dig: 0.47, dig: 0.016,
     ),
     air_drag: 0.6,
 )

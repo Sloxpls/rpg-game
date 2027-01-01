@@ -9,8 +9,8 @@ use serde::Deserialize;
 pub(super) struct DriveProfile {
     max_ski_degrees: f32,
     steering_time: f32,
-    /// Yaw in radians/s that a full steering movement with the mouse corresponds to.
-    turn_rate: f32,
+    /// Seconds the rider needs to shift their weight.
+    lean_time: f32,
 }
 
 impl Default for DriveProfile {
@@ -18,7 +18,7 @@ impl Default for DriveProfile {
         Self {
             max_ski_degrees: 29.,
             steering_time: 0.12,
-            turn_rate: 1.85,
+            lean_time: 0.25,
         }
     }
 }
@@ -31,7 +31,7 @@ impl DriveProfile {
         for (name, value, max) in [
             ("steering_time", self.steering_time, 10.),
             ("max_ski_degrees", self.max_ski_degrees, 45.),
-            ("turn_rate", self.turn_rate, 10.),
+            ("lean_time", self.lean_time, 10.),
         ] {
             if !(0.001..=max).contains(&value) {
                 return Err(name);
@@ -40,7 +40,7 @@ impl DriveProfile {
         Ok(())
     }
 
-    pub fn drive(self, sled: &mut Snowmobile, a: &Actions, ride: RideActions, mouse: f32, dt: f32) {
+    pub fn drive(self, sled: &mut Snowmobile, a: &Actions, ride: RideActions, dt: f32) {
         let velocity = sled.speed;
         if !ride.reverse {
             sled.shift_hold = 0.;
@@ -63,8 +63,9 @@ impl DriveProfile {
         sled.brake = braking;
         sled.throttle = if braking { 0. } else { demand };
         let limit = self.max_ski_degrees.to_radians() / (1. + (velocity / STEADY).powi(2));
-        let turn = (a.turn + stick.x - mouse / (self.turn_rate * dt.max(0.001))).clamp(-1., 1.);
+        let turn = (a.turn + stick.x).clamp(-1., 1.);
         sled.ski_angle += (turn * limit - sled.ski_angle) * -(-dt / self.steering_time).exp_m1();
+        sled.lean += (turn - sled.lean) * -(-dt / self.lean_time).exp_m1();
     }
 }
 
@@ -85,29 +86,29 @@ fn shift_brakes_before_reversing_and_speed_limits_the_skis() {
         ..default()
     };
     for _ in 0..9 {
-        tune.drive(&mut sled, &a, ride, 0., 0.1);
+        tune.drive(&mut sled, &a, ride, 0.1);
     }
     assert!(!sled.reverse && !sled.brake && sled.throttle == 1.);
-    tune.drive(&mut sled, &a, ride, 0., 0.1);
+    tune.drive(&mut sled, &a, ride, 0.1);
     assert!(sled.reverse && sled.brake && sled.throttle == 0.);
     let fast = sled.ski_angle;
     sled.speed = 0.;
     for _ in 0..15 {
-        tune.drive(&mut sled, &a, ride, 0., 0.1);
+        tune.drive(&mut sled, &a, ride, 0.1);
     }
     assert!(sled.reverse && !sled.brake && sled.throttle == -1.);
     assert!(fast > 0.2 && sled.ski_angle > fast * 1.2);
     a.drive = -1.;
-    tune.drive(&mut sled, &a, RideActions::default(), 0., 0.1);
+    tune.drive(&mut sled, &a, RideActions::default(), 0.1);
     assert!(sled.brake && sled.throttle == 0.);
     for _ in 0..60 {
-        tune.drive(&mut sled, &a, ride, 0., 1. / 60.);
+        tune.drive(&mut sled, &a, ride, 1. / 60.);
     }
     assert!(!sled.reverse);
     for bad in [0., f32::NAN] {
         assert!(
             DriveProfile {
-                turn_rate: bad,
+                lean_time: bad,
                 ..tune
             }
             .validate()
@@ -126,18 +127,17 @@ fn short_presses_do_not_accumulate_and_a_pause_does_not_shift() {
     };
     for _ in 0..3 {
         for _ in 0..40 {
-            tune.drive(&mut sled, &Actions::default(), held, 0., 1. / 60.);
+            tune.drive(&mut sled, &Actions::default(), held, 1. / 60.);
         }
         tune.drive(
             &mut sled,
             &Actions::default(),
             RideActions::default(),
-            0.,
             1. / 60.,
         );
     }
     for _ in 0..90 {
-        tune.drive(&mut sled, &Actions::default(), held, 0., 0.);
+        tune.drive(&mut sled, &Actions::default(), held, 0.);
     }
     assert!(!sled.reverse);
 }

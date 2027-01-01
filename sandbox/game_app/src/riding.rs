@@ -44,7 +44,7 @@ fn control(mut machines: Query<(&Snowmobile, &mut VehicleControl)>) {
             throttle: sled.throttle,
             brake: sled.brake,
             steer: sled.ski_angle,
-            lean: (sled.ski_angle / 0.25).clamp(-1., 1.),
+            lean: sled.lean,
             parked: sled.rider.is_none(),
         };
     }

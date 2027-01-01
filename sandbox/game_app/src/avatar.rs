@@ -199,7 +199,7 @@ fn animate(
                 // The rider follows the machine's tilt and leans into the turn.
                 let tilt = body.rotation.inverse()
                     * machine.rotation
-                    * Quat::from_rotation_z(-sled.ski_angle * 0.4);
+                    * Quat::from_rotation_z(-sled.ski_angle.clamp(-0.3, 0.3));
                 pose.translation = tilt * pivot;
                 pose.rotation = tilt * Quat::from_rotation_y(spread) * Quat::from_rotation_x(angle);
                 continue;

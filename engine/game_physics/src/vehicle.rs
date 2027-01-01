@@ -131,6 +131,12 @@ struct Belt {
     /// Resistance with the throttle released, and with the brake on, in N.
     coast: f32,
     brake: f32,
+    /// The rider eases off when the belt runs this much faster than the ground: metres per
+    /// second at rest, and a share of the speed on top.
+    spin: f32,
+    spin_share: f32,
+    /// Share of the sideways grip that a spinning or locked belt keeps.
+    spin_side: f32,
 }
 
 /// Help from the rider's body. Zero strength and lean give a machine without a rider's help.
@@ -156,13 +162,20 @@ struct Cover {
     slick_side: f32,
     slick_belt: f32,
     loose_side: f32,
+    /// Side grip of the steered runners. They wash out in loose ground where the belt holds.
+    loose_steer: f32,
     loose_belt: f32,
+    /// Roll in radians that a full lean reaches in deep loose ground, where the inner side sinks.
+    lean: f32,
+    /// How sharply the tilted machine carves. 1 is the turn that balances the tilt.
+    carve: f32,
     /// Deepest the runners sink at rest, in metres. The hull carries the rest.
     max_sink: f32,
     /// Speed in m/s that halves the sinking, because the machine starts to plane.
     plane_speed: f32,
-    /// Resistance per runner in N per metre of sinking.
+    /// Resistance per runner in N per metre of sinking, and the speed in m/s that doubles it.
     plow: f32,
+    plow_speed: f32,
     /// Extra sinking in metres for each m/s the belt spins, while it still moves forward.
     churn: f32,
     /// Deepest a spinning belt can dig, in metres. The hull rests on the snow before that.
@@ -183,6 +196,7 @@ impl Cover {
         let firm = (ground.rut / 0.05).min(1.) * 0.6;
         let target =
             (fresh * (1. - firm) + trench).min((self.deepest(ground) - ground.rut).max(0.));
+        let target = target.max(0.);
         // It takes half a second at rest or two metres of travel to pack the snow below.
         *sink += (target - *sink) * -(-dt * (2. + speed.abs() / 2.)).exp_m1();
     }
@@ -196,7 +210,7 @@ impl Cover {
         if slip < -1. {
             // Backing up pushes the snow behind the belt into the hole.
             *trench -= 0.15 * dt;
-        } else if slip > 3. && speed.abs() < 1. {
+        } else if slip > 2. && speed.abs() < 1. {
             *trench += slip * self.dig * dt;
         } else {
             *trench -= speed.abs() * 0.2 * dt;
@@ -204,14 +218,23 @@ impl Cover {
         *trench = trench.clamp(0., self.deepest(ground));
     }
 
+    /// How far the rider can tilt the machine here, from 0 on firm ground to 1 in deep snow.
+    fn softness(&self, ground: Ground, speed: f32) -> f32 {
+        ((ground.loose - ground.rut) / 0.4).clamp(0., 1.) * (speed.abs() / 4.).min(1.)
+    }
+
     /// Side and belt grip as shares of the grip on firm ground.
-    fn grips(&self, ground: Ground, sink: f32) -> (f32, f32) {
+    fn grips(&self, ground: Ground, sink: f32, kind: RunnerKind) -> (f32, f32) {
+        let loose_side = match kind {
+            RunnerKind::Steered => self.loose_steer,
+            RunnerKind::Driven => self.loose_side,
+        };
         let deep = (sink / self.max_sink).clamp(0., 1.);
         let slick = ground.slick.clamp(0., 1.);
         let share =
             |on_slick: f32, in_loose: f32| 1f32.lerp(on_slick, slick) * 1f32.lerp(in_loose, deep);
         (
-            share(self.slick_side, self.loose_side),
+            share(self.slick_side, loose_side),
             share(self.slick_belt, self.loose_belt),
         )
     }
@@ -318,13 +341,25 @@ impl Vehicle {
         within("belt grip", b.grip, 0., 3.)?;
         within("belt coast", b.coast, 0., 100_000.)?;
         within("belt brake", b.brake, 0., 100_000.)?;
+        within("belt spin", b.spin, 0.5, 100.)?;
+        within("belt spin_share", b.spin_share, 0., 10.)?;
+        within("belt spin_side", b.spin_side, 0., 1.)?;
         let c = &self.cover;
-        for share in [c.slick_side, c.slick_belt, c.loose_side, c.loose_belt] {
+        for share in [
+            c.slick_side,
+            c.slick_belt,
+            c.loose_side,
+            c.loose_steer,
+            c.loose_belt,
+        ] {
             within("cover grip", share, 0., 1.)?;
         }
+        within("cover lean", c.lean, 0., 0.8)?;
+        within("cover carve", c.carve, 0., 5.)?;
         within("cover max_sink", c.max_sink, 0.01, MOUNT - 0.1)?;
         within("cover plane_speed", c.plane_speed, 0.1, 100.)?;
         within("cover plow", c.plow, 0., 20_000.)?;
+        within("cover plow_speed", c.plow_speed, 0.5, 1000.)?;
         within("cover max_dig", c.max_dig, c.max_sink, MOUNT - 0.05)?;
         within("cover churn", c.churn, 0., 1.)?;
         within("cover dig", c.dig, 0., 1.)?;
@@ -380,7 +415,12 @@ impl Belt {
         };
         let along = *speed * throttle.signum();
         let governor = ((top - along) / (top * 0.1)).clamp(0., 1.);
-        let engine = throttle * self.force.min(self.power / along.max(1.)) * governor;
+        // A rider feels the belt break loose and eases off instead of letting it race.
+        // Sliding backwards, the belt still has to turn forwards.
+        let slip = along - (ground * throttle.signum()).max(0.);
+        let most = self.spin + self.spin_share * ground.abs();
+        let feather = ((most - slip) / (most * 0.5)).clamp(0., 1.);
+        let engine = throttle * self.force.min(self.power / along.max(1.)) * governor * feather;
         // The belt holds the machine on a slope when it stands still without throttle.
         let holding = throttle == 0. && ground.abs() < 0.4;
         let resistance = if control.brake || control.parked || holding {
@@ -552,6 +592,7 @@ fn drive(
         state.pressed.resize(vehicle.runners.len(), None);
         let (mut trench, mut under_belt) = (state.trench, None);
         let slip = state.belt_speed - state.speed;
+        let lean = control.lean.clamp(-1., 1.) * vehicle.cover.lean;
         let mut touching = Vec::with_capacity(vehicle.runners.len());
         for (index, runner) in vehicle.runners.iter().enumerate() {
             let mount = origin + rotation * Vec3::new(runner.at.x, MOUNT, runner.at.y);
@@ -580,13 +621,17 @@ fn drive(
                 RunnerKind::Steered => 0.,
             };
             let speed = body.linear_velocity().length();
+            // Leaning presses the inner side down into the snow and lifts the outer.
+            let tilt = runner.at.x * lean.tan() * vehicle.cover.softness(ground, speed);
             // The runner stays as low as it was when a rut begins or ends.
             let before = std::mem::replace(&mut state.ruts[index], ground.rut);
             let sink = &mut state.sink[index];
             *sink = (*sink + before - ground.rut).max(0.);
-            vehicle.cover.settle(sink, ground, speed, spin, hole, dt);
+            vehicle
+                .cover
+                .settle(sink, ground, speed, spin, hole + tilt, dt);
             let sink = *sink;
-            let (side_grip, belt_grip) = vehicle.cover.grips(ground, sink);
+            let (side_grip, belt_grip) = vehicle.cover.grips(ground, sink, runner.kind);
             let distance = hit.distance + ground.rut + sink;
             let squeezed = reach - distance;
             if squeezed <= 0. {
@@ -669,7 +714,10 @@ fn drive(
         push = (push - state.stretch * vehicle.mass * 60.).clamp(-most, most);
         // A belt that spins or locks has little grip left sideways.
         let used = push / most.max(1.);
-        let spare = (1. - used * used).max(0.).sqrt().max(0.35);
+        let spare = (1. - used * used)
+            .max(0.)
+            .sqrt()
+            .max(vehicle.belt.spin_side);
         for touch in &touching {
             let runner = &vehicle.runners[touch.runner];
             let along = touch.velocity.dot(touch.ahead);
@@ -677,7 +725,9 @@ fn drive(
             let mut grip = touch.side_grip * touch.load;
             // Sliding resistance, and snow pushed aside that weighs more at speed.
             let drag = runner.glide * touch.load
-                + vehicle.cover.plow * touch.sink * (1. + along.abs() / 6.);
+                + vehicle.cover.plow
+                    * touch.sink
+                    * (1. + (along / vehicle.cover.plow_speed).powi(2));
             let mut force =
                 touch.normal * touch.load - touch.ahead * (drag * (along / 0.5).clamp(-1., 1.));
             if runner.kind == RunnerKind::Driven {
@@ -695,6 +745,9 @@ fn drive(
         body.apply_force(-velocity * velocity.length() * vehicle.air_drag);
         let ground: Vec3 = touching.iter().map(|t| t.normal * t.load).sum();
         let level = ground.normalize_or(Vec3::Y);
+        let soft = under_belt.map_or(0., |ground| {
+            vehicle.cover.softness(ground, velocity.length())
+        });
         // The rider holds the machine level until it has tipped too far to save.
         if !control.parked && up.dot(level) > 0.4 {
             let help = &vehicle.balance;
@@ -703,8 +756,9 @@ fn drive(
                 // In the air the body can only nudge the machine, in roll and pitch.
                 (up.cross(level) * help.strength - spin.reject_from(up) * help.damping) * 0.2
             } else {
-                let roll =
-                    up.cross(level).dot(forward) * help.strength - spin.dot(forward) * help.damping;
+                let wanted = Quat::from_axis_angle(forward, lean * soft) * level;
+                let roll = up.cross(wanted).dot(forward) * help.strength
+                    - spin.dot(forward) * help.damping;
                 // Counter-steer once the tail has slid out further than in a clean turn.
                 let level_speed = velocity.reject_from(up);
                 let yaw = if velocity.dot(forward) > 3. {
@@ -712,7 +766,13 @@ fn drive(
                         .cross(level_speed)
                         .dot(up)
                         .atan2(level_speed.dot(forward));
+                    // A tilted machine carves on its edge, and deep snow resists any other turn.
+                    let tilted = -(rotation * Vec3::X).dot(level).clamp(-0.5, 0.5);
+                    let carved =
+                        -tilted * 9.81 * vehicle.cover.carve / level_speed.length().max(5.);
+                    let hold = (carved - spin.dot(up)) * vehicle.inertia.y * 4. * soft;
                     (skid - skid.clamp(-0.15, 0.15)) * help.catch - spin.dot(up) * 0.1 * help.catch
+                        + hold
                 } else {
                     0.
                 };

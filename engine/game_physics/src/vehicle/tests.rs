@@ -479,3 +479,51 @@ fn a_turn_in_level_deep_snow_keeps_going_and_a_dug_machine_can_back_out() {
     println!("straight out {moved:.1} m");
     assert!(moved > 3.);
 }
+
+/// Largest track slip, sideways angle and inward roll while driving as the game does with keys:
+/// the skis turn less at speed and the rider leans fully.
+fn corner(ground: Ground, run: f32, gas: f32, side: f32) -> [f32; 4] {
+    let mut rig = Rig::on(ground, 0.);
+    rig.run(run, throttle(1.));
+    let start = rig.pose().forward();
+    let [mut slip, mut skid, mut roll] = [0_f32; 3];
+    for step in 0..30 {
+        let speed = rig.state().speed;
+        let control = VehicleControl {
+            steer: side * 0.5 / (1. + (speed / 14.).powi(2)),
+            lean: side,
+            ..throttle(gas)
+        };
+        rig.run(0.1, control);
+        let velocity = rig.app.world().get::<LinearVelocity>(rig.id).unwrap().0;
+        let (pose, state) = (rig.pose(), rig.state());
+        slip = slip.max((state.belt_speed - state.speed).abs());
+        if state.speed > 2. {
+            skid = skid.max(pose.forward().angle_between(velocity));
+        }
+        if step == 15 {
+            roll = -pose.right().y * side;
+        }
+    }
+    [slip, skid, roll, start.angle_between(*rig.pose().forward())]
+}
+
+#[test]
+fn turning_in_loose_snow_leans_inwards_without_spinning_the_belt_or_the_machine() {
+    for loose in [0.3, 0.9] {
+        for (run, gas, side) in [(1.5, 1., 1.), (4., 1., -1.), (4., 0.4, 1.)] {
+            let [slip, skid, roll, turned] = corner(Ground { loose, ..FIRM }, run, gas, side);
+            println!(
+                "{loose} m, gas {gas}: slip {slip:.1}, skid {skid:.2}, roll {roll:.2}, turned {turned:.1}"
+            );
+            assert!(slip < 7. && skid < 0.35, "{slip} {skid}");
+            assert!(
+                (0.12..0.5).contains(&roll) && turned > 0.8,
+                "{roll} {turned}"
+            );
+        }
+    }
+    // Firm snow holds the machine up, so the same lean hardly tilts it.
+    let [_, skid, roll, _] = corner(FIRM, 3., 1., 1.);
+    assert!(skid < 0.2 && roll.abs() < 0.1, "{skid} {roll}");
+}

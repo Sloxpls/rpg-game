@@ -250,7 +250,7 @@ fn walk(
         if let Some((_, mut sled, _)) = mounted {
             settings
                 .snowmobile
-                .drive(&mut sled, &actions, ride_actions, mouse, dt);
+                .drive(&mut sled, &actions, ride_actions, dt);
             continue;
         }
         let (dir, speed, response) = {

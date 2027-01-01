@@ -33,6 +33,16 @@ A belt that spins under a machine slower than 1 m/s digs until the hull would re
 
 Tracks are shared between players and saved with the world, see [decision 018](018-shared-snow.md). Memory grows with the driven distance by roughly 0.5 MB per km. People on foot still walk at the height of the untouched snow.
 
+## Traction and lean
+
+The owner found that the machine spun too much. Measurements agreed: at full throttle in deep snow the belt ran up to 20 m/s faster than the ground, and a turn could swing the machine more than 90 degrees sideways, because a spinning belt lost most of its side grip. The mouse could also put the skis at full lock with a small movement.
+
+- **Throttle.** The rider eases off when the belt outruns the ground by more than about 4 m/s. It still spins enough to throw snow and to dig in.
+- **Lean.** A and D also shift the rider's weight. In deep snow the inner side sinks and the outer side rises, up to about 22 degrees, and the tilted machine carves. The turn follows from the balance between tilt and speed. Firm snow holds the machine nearly level.
+- **Skis.** They wash out in loose snow, while the belt holds. Snow also resists turning the machine on the spot.
+- **Resistance.** It now grows with the square of the speed, which keeps the top speed in deep snow at about 13 m/s.
+- **Mouse.** It looks around and never steers a machine.
+
 ## Alternatives
 
 - **Separate ski and track bodies joined by joints.** Closer to the real mechanics, but joints between light and heavy parts need small steps and can become unstable at speed. The contact model gives the same suspension travel and grip with one body.
