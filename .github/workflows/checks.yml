@@ -11,8 +11,7 @@ jobs:
           lfs: true
       - run: rustup toolchain install stable --profile minimal --component rustfmt,clippy
       - run: cargo fmt --all -- --check
-      - run: ./tools/check-architecture.ps1
-      - run: cargo test --locked --workspace --exclude game_app --exclude game_rendering
+      - run: ./tools/check-architecture.ps1 -TestHeadless
       - run: cargo check --locked --workspace
       - run: cargo clippy --locked --workspace --all-targets -- -D warnings
       - run: cargo test --locked --workspace

@@ -1,8 +1,10 @@
 ---
 name: rpg-checkpoint
-description: Select, verify and close one approved RPG roadmap checkpoint.
+description: Select and verify one approved roadmap batch for the sandbox or shared engine.
 ---
 
-Read docs/ROADMAP.md. Scan open IDs in phase order and revisit blocked work when all listed prerequisites pass. Check the header and phase index against that selection.
-Define an observable pass condition before editing. Record discoveries with stable IDs, reproduction steps and a verification goal. Leave failed checks open.
-After verification update the box, index and header together. Review the staged diff for unrelated edits before a local checkpoint commit. Report its ID and wait for approval to continue.
+Read AGENTS.md and docs/ROADMAP.md. Use the milestone index for priority and retain the numbered and MP IDs as supporting detail. Revisit blockers when their prerequisites pass. Check the header, next batch and index together. ENGINE_MIGRATION_PLAN.md is guidance. A review does not authorize implementation.
+
+Before a batch, propose its scope and pass conditions and follow the approval and Git workflow. Record new issues with stable IDs, reproduction steps and a verification goal. Keep failed or untested work open. For a structural move compare package edges, source identity, fixture paths and both desktop and headless behavior as described in docs/DEVELOPMENT.md.
+
+After verification update only earned boxes, the index and header. Review the staged diff, commit, pull with rebase, recheck affected changes and push normally. Report the commit, sync status and skipped checks. Wait for approval before continuing.

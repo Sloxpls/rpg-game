@@ -1,0 +1,6 @@
+(
+    distance: 7.0, min_distance: 4.0, max_distance: 14.0,
+    zoom_step: 0.8, zoom_time: 0.12, vertical_fov_degrees: 60.0,
+    follow_time: 0.22, position_time: 0.085, target_height: 1.35,
+    sensitivity: 0.004, initial_pitch: 0.48, min_pitch: 0.06, max_pitch: 1.21,
+)

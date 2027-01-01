@@ -1,0 +1,285 @@
+use super::*;
+use game_core::{BodyKind, SurfaceMaterial};
+use game_world::Phase;
+
+pub(super) struct ConsolePlugin;
+const HELP: &str = "inspect player|floor|camera|last   teleport X Z   spawn cube|pillar   speed 0.1..4   pause   resume\nresolution W H   mode windowed|borderless|fullscreen   vsync on|off   fps N";
+
+#[derive(Component)]
+struct Prompt;
+
+#[derive(Resource, Default)]
+struct Console {
+    reply: String,
+    last: Option<Entity>,
+}
+
+impl Plugin for ConsolePlugin {
+    fn build(&self, app: &mut App) {
+        app.init_resource::<Console>()
+            .add_systems(Startup, setup)
+            .add_systems(
+                PreUpdate,
+                submit
+                    .after(game_core::ReadActions)
+                    .run_if(|controls: Res<DebugControls>| controls.submitted.is_some()),
+            )
+            .add_systems(Update, display);
+    }
+}
+
+fn setup(mut commands: Commands) {
+    commands.spawn((
+        Prompt,
+        Text::new(""),
+        TextFont {
+            font_size: FontSize::Px(16.),
+            ..default()
+        },
+        BackgroundColor(Color::srgba(0.01, 0.02, 0.05, 0.95)),
+        Node {
+            position_type: PositionType::Absolute,
+            bottom: px(16.),
+            left: px(16.),
+            right: px(16.),
+            padding: UiRect::all(px(12.)),
+            ..default()
+        },
+        Visibility::Hidden,
+    ));
+}
+
+fn display(
+    controls: Res<DebugControls>,
+    console: Res<Console>,
+    time: Res<Time<Virtual>>,
+    mut prompt: Single<(&mut Text, &mut Visibility), With<Prompt>>,
+) {
+    let (text, visibility) = &mut *prompt;
+    if !controls.console {
+        if **visibility != Visibility::Hidden {
+            **visibility = Visibility::Hidden;
+        }
+        return;
+    }
+    **visibility = Visibility::Visible;
+    let status = if time.is_paused() {
+        "PAUSED"
+    } else {
+        "RUNNING"
+    };
+    let reply = if console.reply.is_empty() {
+        HELP
+    } else {
+        &console.reply
+    };
+    let next = format!(
+        "{status}  {}x    F5 close    help\n{reply}\n> {}_",
+        time.relative_speed(),
+        controls.line
+    );
+    if text.0 != next {
+        text.0 = next;
+    }
+}
+
+fn submit(world: &mut World) {
+    let Some(line) = world.resource_mut::<DebugControls>().submitted.take() else {
+        return;
+    };
+    let reply = execute(world, &line).unwrap_or_else(String::from);
+    world.resource_mut::<Console>().reply = reply;
+}
+
+fn select<T: Component>(world: &mut World) -> Result<Entity, &'static str> {
+    world
+        .query_filtered::<Entity, With<T>>()
+        .single(world)
+        .map_err(|_| "Expected one matching entity")
+}
+
+fn execute(world: &mut World, line: &str) -> Result<String, &'static str> {
+    let words: Vec<_> = line.split_whitespace().collect();
+    match words.as_slice() {
+        ["help"] | [] => Ok(HELP.into()),
+        ["inspect", target] => {
+            let id = match *target {
+                "player" => select::<Player>(world)?,
+                "floor" => select::<Walkable>(world)?,
+                "camera" => world
+                    .query_filtered::<Entity, ControlledCamera>()
+                    .single(world)
+                    .map_err(|_| "Expected one camera")?,
+                "last" => world
+                    .resource::<Console>()
+                    .last
+                    .ok_or("Spawn an object first")?,
+                _ => return Err("Choose player, floor, camera or last"),
+            };
+            let mut names: Vec<_> = world
+                .inspect_entity(id)
+                .map_err(|_| "Entity no longer exists")?
+                .map(|(_, info)| info.name().shortname().to_string())
+                .collect();
+            names.sort();
+            let position = world.get::<Transform>(id).map(|p| p.translation);
+            Ok(format!(
+                "{target} {id:?}   {position:.2?}\n{}",
+                names.join(", ")
+            ))
+        }
+        ["teleport", x, z] => {
+            let parse = |s: &str| s.parse::<f32>().map_err(|_| "Expected numeric X Z");
+            game_player::teleport(world, Vec2::new(parse(x)?, parse(z)?))?;
+            Ok(format!("Player at X {x} Z {z}"))
+        }
+        ["spawn", name] => {
+            let (size, body) = match *name {
+                "cube" => (Vec3::ONE, BodyKind::Dynamic),
+                "pillar" => (Vec3::new(1., 2., 1.), BodyKind::Static),
+                _ => return Err("Unknown object ID. Choose cube or pillar"),
+            };
+            let player = select::<Player>(world)?;
+            let floor = select::<Walkable>(world)?;
+            let pose = world
+                .get::<Transform>(player)
+                .ok_or("Missing player pose")?;
+            let center = world
+                .get::<Transform>(floor)
+                .ok_or("Missing floor pose")?
+                .translation;
+            let half = world.get::<BoxSize>(floor).ok_or("Missing floor size")?.0 * 0.5;
+            let mut at = pose.translation + pose.forward() * 3.;
+            if ((at - center).abs() + size * 0.5)
+                .xz()
+                .cmpgt(half.xz())
+                .any()
+            {
+                return Err("Face toward the floor interior");
+            }
+            at.y = center.y
+                + half.y
+                + if body == BodyKind::Dynamic {
+                    4.
+                } else {
+                    size.y * 0.5
+                };
+            let id = world
+                .spawn((
+                    DespawnOnExit(Phase::Sandbox),
+                    Transform::from_translation(at),
+                    BoxSize(size),
+                    body,
+                    SurfaceMaterial("sample".into()),
+                ))
+                .id();
+            world.resource_mut::<Console>().last = Some(id);
+            Ok(format!("Spawned {name} {id:?}"))
+        }
+        ["resolution" | "mode" | "vsync" | "fps", ..] => {
+            crate::display::Settings::change(world, &words)
+        }
+        ["speed", value] => {
+            let speed = value
+                .parse::<f32>()
+                .ok()
+                .filter(|v| (0.1..=4.).contains(v))
+                .ok_or("Speed must be 0.1 to 4")?;
+            world
+                .resource_mut::<Time<Virtual>>()
+                .set_relative_speed(speed);
+            Ok(format!("Speed {speed}x"))
+        }
+        ["pause"] => {
+            world.resource_mut::<Time<Virtual>>().pause();
+            Ok("Paused".into())
+        }
+        ["resume"] => {
+            world.resource_mut::<Time<Virtual>>().unpause();
+            Ok("Resumed".into())
+        }
+        _ => Err("Unknown command or arguments. Type help"),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use bevy::time::TimeUpdateStrategy;
+    #[test]
+    fn commands_validate_before_mutation_and_obey_virtual_time() {
+        let mut app = App::new();
+        app.add_plugins((
+            MinimalPlugins,
+            TransformPlugin,
+            game_player::PlayerPlugin::load("../../config/movement.ron").unwrap(),
+            game_physics::SimulationPlugin,
+        ))
+        .insert_resource(TimeUpdateStrategy::ManualDuration(
+            std::time::Duration::from_millis(50),
+        ))
+        .init_resource::<Console>();
+        app.world_mut().spawn((
+            Walkable,
+            Transform::from_xyz(0., -0.5, 0.),
+            BoxSize(Vec3::new(10., 1., 10.)),
+            BodyKind::Static,
+        ));
+        app.finish();
+        app.cleanup();
+        app.update();
+        let world = app.world_mut();
+        let player = select::<Player>(world).unwrap();
+        assert!(
+            execute(world, "inspect player")
+                .unwrap()
+                .contains("Steering")
+        );
+        execute(world, "teleport 1 -1").unwrap();
+        for bad in [
+            "teleport NaN 0",
+            "teleport 4.9 1",
+            "teleport 0",
+            "teleport a b",
+            "speed inf",
+            "speed 0",
+            "speed 5",
+            "spawn ../cube",
+            "pause now",
+        ] {
+            assert!(execute(world, bad).is_err(), "{bad}");
+        }
+        assert_eq!(
+            world.get::<Transform>(player).unwrap().translation,
+            Vec3::new(1., 0., -1.)
+        );
+        assert!(world.resource::<Console>().last.is_none());
+        execute(world, "spawn pillar").unwrap();
+        assert_eq!(
+            world.get::<BodyKind>(world.resource::<Console>().last.unwrap()),
+            Some(&BodyKind::Static)
+        );
+        execute(world, "teleport 0 1").unwrap();
+        execute(world, "spawn cube").unwrap();
+        let cube = world.resource::<Console>().last.unwrap();
+        execute(world, "speed 0.5").unwrap();
+        execute(world, "pause").unwrap();
+        app.update();
+        app.update();
+        assert_eq!(
+            app.world().get::<Transform>(cube).unwrap().translation.y,
+            4.
+        );
+        assert!(
+            execute(app.world_mut(), "inspect last")
+                .unwrap()
+                .contains("RigidBody")
+        );
+        execute(app.world_mut(), "resume").unwrap();
+        app.update();
+        assert_eq!(app.world().resource::<Time<Virtual>>().delta_secs(), 0.025);
+        assert!(app.world().get::<Transform>(cube).unwrap().translation.y < 4.);
+        app.world_mut().despawn(cube);
+        assert!(execute(app.world_mut(), "inspect last").is_err());
+    }
+}

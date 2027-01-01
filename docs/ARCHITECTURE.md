@@ -1,42 +1,78 @@
-# Architecture
+# Sandbox architecture
 
-The sandbox is one executable assembled from Bevy plugins. Each feature crate can depend on game_core. Only game_app combines features. The two presentation-only plugins for grass and the placeholder avatar stay in game_rendering because they share its dependencies and can be registered separately.
+[Winter Valley](../README.md) runs as one Bevy application. The [engine packages](../engine/) hold shared contracts and adapters. The [sandbox packages](../sandbox/) own the desktop app, player, world and network prototype. The [package map](../ENGINE_MIGRATION_PLAN.md#step-2-package-move) identifies the sandbox assumptions still present in the engine. See [decision 013](decisions/013-engine-boundaries.md) for the planned separation.
 
-## Ownership
+## Dependency direction
 
-| Data | Writer | Readers |
+```text
+game_app
+  ├─ game_core
+  ├─ game_world, game_player, game_physics ──→ game_core
+  ├─ game_camera, game_rendering ──────────→ game_core
+  └─ game_input, game_network                 (no local dependencies)
+
+game_rpg         ──→ game_core, game_physics, game_camera, game_rendering
+game_snowmobile  ──→ game_core, game_physics, game_camera, game_rendering
+```
+
+Arrows represent Cargo dependencies. [game_app](../sandbox/game_app/src/main.rs) composes plugins and connects features that cannot import each other. For example, the app reads the desired camera sight line from `game_camera`, queries `game_physics` and returns an obstruction distance. Camera tests can omit both Avian and rendering.
+
+[game_core](../engine/game_core/src/lib.rs) holds the shared action and motion contracts, actor markers, scheduling sets and RON helpers. The sandbox phase is defined by `game_world`, session identity by `game_app`, and ride actions by `game_player`. The [dependency check](../tools/check-architecture.ps1) enforces package edges and headless dependency limits. It cannot tell whether a shared type belongs to a game.
+
+## Standalone composition
+
+The [RPG courtyard](../games/rpg/src/lib.rs) and [snowmobile course](../games/snowmobile/src/lib.rs) each spawn their own scene and publish a `MotionRequest` before the engine resolves capsule movement. The RPG consumes `Actions` for walking and jumping. The snowmobile owns a throttle, steering and brake sample and an acceleration model. Each desktop entry point samples its own keys, selects the chase target and loads its own presentation settings. Their headless builds use the same gameplay plugins with synthetic input and exclude the camera and rendering dependencies.
+
+The sections below describe Winter Valley.
+
+## Who owns each update
+
+| State | Writer | Consumers |
 | --- | --- | --- |
-| Phase and area entities | game_world | State-scoped entities and systems |
-| BoxSize and Walkable | game_world | Player spawner |
-| BoxSize and BodyKind | game_world | Avian adapter |
-| BoxSize and SurfaceMaterial | game_world | Mesh, material and grass systems |
-| Actions | One input provider | Camera and player |
-| ViewYaw and ManualYawDelta | Orbit plugin | Camera and player |
-| VerticalFov | Orbit plugin at startup | Presentation plugin sets the perspective lens |
-| Player facing and requested displacement | Player steering | Physics controller |
-| Player position and ground normal | Capsule controller in game_physics | Camera, avatar and debug HUD |
-| MainCamera transform | Orbit plugin after initial setup | Bevy renderer |
-| Physics body transforms | Avian | Bevy renderer |
-| Limb transforms | Avatar plugin | Bevy renderer |
+| Desktop phase, selection and session lifetime | `game_app::menu` and the multiplayer adapter | World, input routing, cursor and scoped entities |
+| Box transform at spawn, `BoxSize`, `BodyKind`, `SurfaceMaterial`, walkable and mounted start | `game_world` | Physics, player spawner, material and grass systems |
+| Local `Actions` and `RideActions` | Sandbox desktop bindings or an injected provider, then optional sandbox debug routing | Orbit, steering and guest input sampling use `Actions`. Only local riding uses `RideActions`. |
+| `ViewYaw`, `ManualYawDelta`, `VerticalFov` | Orbit plugin | Steering and guest input sampling use yaw. Presentation uses FOV. |
+| Facing, requested movement and parked pose | `game_player` for simulated actors | Controller, chase camera and avatar |
+| Capsule position and `GroundContact` | `game_physics` for simulated actors | Steering, camera, animation, HUD and host snapshots |
+| Dynamic prop transforms | Avian in `game_physics` | Queries and rendering |
+| Admitted participants, input and pose packets | `game_network` worker | Desktop menu and multiplayer adapter |
+| Actor mapping, `RemoteControl` and guest replica poses | Multiplayer adapter with player spawning helpers | Host steering, guest camera and avatars |
+| Main camera transform | Presentation at creation, then orbit or detached debug flight | Bevy renderer |
+| Avatar parts and visible sled | Sandbox avatar plugin | Bevy renderer |
 
-The visual and physical descriptors are separate components. An invisible collider needs no material. A visual box can omit BodyKind. Area files currently produce both. Treat descriptors as spawn data and respawn the entity to change its shape. Material settings and texture references use the separate renderer-owned asset reload path. Bevy uploads images; game_world only supplies the stable material ID.
+Shape, body and material descriptors are independent. An invisible collider needs no material. A visual box can omit `BodyKind`. The current area loader supplies both. Respawn to change the box shape. Material reload changes renderer resources while preserving body geometry.
 
-## Lifecycle
+## Runtime order
 
-1. game_app reads configuration, loads the area and registers the plugins in one place. WorldPlugin requests Sandbox on startup. OnEnter spawns the area's objects.
-2. In PreUpdate, the desktop adapter publishes one Actions sample in ReadActions after Bevy input processing. The camera publishes horizontal drag in radians through ManualYawDelta. ViewYaw supplies camera-relative stick steering. Opposite stick directions share the same steering axis across gaps shorter than 150 ms. Reversals delay automatic follow by 150 ms and automatic yaw is capped at 240 degrees per second. The physics adapter attaches bodies to eligible boxes.
-3. In Update, the player plugin creates a controller on a newly added Walkable and computes displacement. Keyboard drive follows the character. The player integrates held turn input over time and adds manual yaw once per unpaused frame while aiming, including at rest. Automatic camera follow never feeds back into keyboard steering. ControllerPlugin attaches the capsule between SpawnPlayer and SteerPlayer. After steering it resolves displacement against the scene. When that plugin is absent, the standalone controller applies the bounded movement directly. The rendering systems build meshes and grass from visual descriptors.
-4. In PostUpdate, the camera eases toward the player position and turns behind their facing direction unless manual orbit is held. Avatar animation uses actual distance traveled. Both update before transform propagation.
-5. Leaving Sandbox despawns the area and player through DespawnOnExit. Their visual children follow automatically. Re-entering spawns the current Area resource again.
+1. **Startup.** `build_app` loads window settings and calls `build_area` with `winter` and `assets`. The desktop menu sets `Phase::Menu` and gates the `ReadActions` set. Without that menu, `WorldPlugin` advances the initial `Loading` state to `Sandbox`. Entering the sandbox spawns the loaded area.
+2. **PreUpdate.** After Bevy device input, the app handles cursor capture and Escape before `ReadActions`. Desktop input samples controls, then optional debug routing can consume them. Orbit reads the result and publishes steering references. The physics adapter attaches bodies to eligible boxes.
+3. **Fixed simulation.** [PhysicsSettings](../engine/game_physics/src/settings.rs) configures the fixed clock and downward gravity. The shipped values are 60 Hz and 9.81 m/s². Avian advances rigid bodies and the adapter reports trigger changes in `FixedPostUpdate`. A frame can contain zero or several fixed steps.
+4. **Update.** In network play the app synchronizes participants, samples guest input and interpolates replicas before `SpawnPlayer`. Newly walkable geometry supplies the local spawn. In `PreparePlayer` the app selects the camera target, scopes the actor to the active course and applies the mounted start or the session identity. It marks guest replicas with `ExternalMotion` before the controller attaches capsules. Both steps complete before `SteerPlayer`. Steering computes displacement using virtual frame time. After capsule resize, the controller schedules `LimitPlayerMotion` for consumer adjustments before collision resolution. Winter Valley registers sled clearance there. Without the controller, steering applies bounded horizontal movement directly. The renderer builds visual geometry from descriptors.
+5. **PostUpdate.** The host publishes player poses to its worker. Chase computes the desired camera position, the app checks `CheckSightLine`, then orbit resolves the obstruction. The avatar and sled follow the resulting actor poses. Camera and avatar work finish before transform propagation.
+6. **Exit.** `DespawnOnExit` removes scoped area and player entities. Their visual children follow. The sled model has its own exit marker. The network adapter clears `NetworkPlay` and guest samples. Returning to the menu drops the session, clears actions and unpauses virtual time. Re-entry uses the loaded area again.
 
-A missing device adapter leaves Actions available to tests or alternate input providers. A missing orbit plugin leaves yaw at zero. A missing renderer leaves the controller and physics fully testable.
+### Input and camera ownership
 
-## Extension rules
+The orbit plugin publishes `ViewYaw` for camera-relative stick input and `ManualYawDelta` for deliberate horizontal mouse movement. Opposite stick directions across gaps shorter than 150 ms preserve the steering axis. Reversals delay automatic follow by 150 ms. Automatic yaw is capped at 240°/s and does not steer the keyboard-driven character.
 
-The optional debug plugin lives at the desktop composition boundary. Its input adapter consumes the current Actions sample during free flight and leaves neutral controls for the player. The camera trades its MainCamera marker for a private Detached marker until F4 restores it, so the flight and chase systems never both drive it. Avian owns collider outlines. The desktop tool draws a separate scale grid on the walkable slab. The headless packages keep graphics features disabled when built without game_app.
+During F4 free flight the debug input adapter takes the action sample and leaves neutral controls for the player. The app replaces `MainCamera` with its private `Detached` marker. On return it restores the marker before the chase plugin runs. Detached flight uses real time and can move while the simulation is paused.
 
-Start with a private module in the feature that owns the behavior. Give it a plugin when it needs independent registration. Create a crate when it benefits from a separate dependency graph or isolated tests. Add a shared type to game_core only when independent crates need to agree on it. Prefer one writer per field and schedule the consumer after the producer when both run in the same frame.
+### Riding and walking
 
-For example, to replace the avatar, register another visual plugin that adds children to entities marked Player. Keep the rig and animation state private to that plugin. To add a gamepad, implement the existing Actions contract in game_input. Select one writer or combine devices there.
+The [world loader](../sandbox/game_world/src/lib.rs) marks the walkable surface with `SnowmobileStart`. The [app](../sandbox/game_app/src/actors.rs) adds `Snowmobile` to the new local player in singleplayer. In co-op the host and guest both start on foot. The [player's riding module](../sandbox/game_player/src/riding.rs) owns parking, remounting and mounted steering. `Snowmobile` lives on the player. A missing parked transform means mounted. Dismounting records a pose, clears steering velocity and requests a step to the side. Remounting requires proximity. The [sandbox clearance system](../sandbox/game_app/src/riding.rs) casts a sphere through `SceneQuery` and shortens mounted travel for the sled's reach. The [controller](../engine/game_physics/src/controller.rs) sweeps the same capsule for riders and walking actors. Local co-op actors walk and guest replicas receive poses from the host. The [avatar plugin](../sandbox/game_app/src/avatar.rs) builds and positions the visible sled.
 
-See [module map](MODULES.md) and [decision 002](decisions/002-feature-boundaries.md).
+### Private sessions
+
+Singleplayer starts no endpoint. Hosting or joining starts the Iroh and Tokio worker. `game_app` owns the clipboard, menu, session handoff and mapping from authenticated session IDs to entities. [game_network](../sandbox/game_network/src/lib.rs) owns invitation validation, admission, bounded lobby state and datagrams. The ECS adapter exchanges bounded samples through short mutex guards.
+
+- The host simulates its local walker and authenticated guests. Guest actors on the host carry `RemotePlayer` and `RemoteControl`. They use the normal steering and capsule systems.
+- On a guest, all walkers including the local one carry `ExternalMotion`. Steering and controller attachment skip them. The first pose snaps into place and later poses blend toward the latest sample. Each desktop follows its own `CameraTarget`.
+- Inputs and full snapshots travel at 20 Hz. This cadence is independent of the physics tick. Stale sequences are rejected and missing input becomes neutral after 500 ms. A pose transmits ID, position, rotation and crouch. Animation stays local.
+- The prototype covers walking. Peer collisions, replicated props, vehicle ownership, prediction, reconnect and saves remain outside it. See [decision 012](decisions/012-local-host.md) and [MP.04 verification](DEVELOPMENT.md#network-verification).
+
+## Adding a capability
+
+Start in the [owning module](MODULES.md). Use a plugin for independent registration and a crate when it isolates dependencies or tests. Give each field one writer per mode. Name the producer and consumer sets when ordering matters within a frame. Test the transition between modes, especially for replicas and free flight.
+
+Keep simulation usable with synthetic controls and no window, audio device, renderer or live network. Keep Avian behind the physics adapter and visual file resolution in rendering. For shared gameplay, first identify the concrete behavior each game needs. Leave tuning, rules and content with the consumer. See [decision 002](decisions/002-feature-boundaries.md) for the current plugin boundaries.

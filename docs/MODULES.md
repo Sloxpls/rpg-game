@@ -1,54 +1,49 @@
-# Where to change the game
+# Where to change the sandbox
 
-| Change | Owner | Entry point |
+See [runtime order](ARCHITECTURE.md#runtime-order) for scheduling and the [package map](../ENGINE_MIGRATION_PLAN.md#step-2-package-move) for ownership and remaining dependencies on sandbox behavior. Run Cargo commands from the workspace root.
+
+## Current package owners
+
+| Package | Start here | Focused coverage |
 | --- | --- | --- |
-| Register or replace a feature | game_app | src/main.rs |
-| Window size and title | game_app | config/window.ron |
-| Shared ECS contracts and content helpers | game_core | src/lib.rs and src/content.rs |
-| Area loading and spawn data | game_world | Area, WorldPlugin and content/areas |
-| Keyboard or mouse mappings | game_input | DesktopInputPlugin |
-| Movement speed and edge margin | game_player | PlayerPlugin and config/movement.ron |
-| Third-person view and look sensitivity | game_camera | OrbitPlugin and config/camera.ron |
-| Collision bodies and Avian configuration | game_physics | SimulationPlugin |
-| Meshes, materials, lights, fog and main camera creation | game_rendering | PresentationPlugin |
-| Material definition validation, image references, fallback/reload | game_rendering | src/material.rs; assets/materials and assets/textures |
-| Avatar model and gait | game_rendering | AvatarPlugin in src/avatar.rs |
-| Scene resolution, MSAA, texture sampling, directional shadows, SSAO, HDR, tone mapping, bloom, grading, exposure, depth of field and motion blur | game_rendering | Quality and PresentationPlugin; startup values in config/window.ron |
-| Grass geometry, density and visibility checks | game_rendering | GrassPlugin in src/grass.rs |
-| Opt-in custom WGSL preview and compilation diagnostics | game_rendering | ShaderPreviewPlugin in src/shader_preview.rs; assets/shaders/preview.wgsl |
-| GPU timestamps and readback | game_rendering | GpuTimerPlugin in src/gpu_time.rs (gpu-timing feature) |
-| Opaque draw commands and triangle counts | game_rendering | src/gpu_time/draws.rs |
-| Debug command dispatch and inspection | game_app | src/debug/console.rs |
-| Debug HUD and free flight | game_app | DebugPlugin in src/debug.rs |
-| Process RAM, GPU allocations and adapter memory | game_app | src/debug/memory.rs |
-| Debug shortcuts and control routing | game_input | DebugInputPlugin in src/debug.rs |
-| Avian collider visualization | game_physics | ColliderDebugPlugin in src/debug.rs |
+| [game_app](../sandbox/game_app/src/main.rs) | Plugin composition, app startup and the camera clearance bridge. [Display](../sandbox/game_app/src/display.rs) owns window settings and frame pacing. [Menu](../sandbox/game_app/src/menu.rs), [cursor](../sandbox/game_app/src/cursor.rs) and [multiplayer](../sandbox/game_app/src/multiplayer.rs) own desktop sessions and ECS replication. [Actor setup](../sandbox/game_app/src/actors.rs) assigns lifecycle scope, authority and camera targets. | `cargo test --locked -p game_app --bin game_app` for menu, networking and collision. [meadow.rs](../sandbox/game_app/tests/meadow.rs) also covers winter riding and re-entry. |
+| [game_rpg](../games/rpg/src/lib.rs) | The RPG courtyard scene and walking input. [Desktop entry point](../games/rpg/src/main.rs). | Headless walking, jumping and wall collision. |
+| [game_snowmobile](../games/snowmobile/src/lib.rs) | The snowmobile course and kinematic driving. [Desktop entry point](../games/snowmobile/src/main.rs). | Headless acceleration, braking and reverse steering. |
+| [game_core](../engine/game_core/src/lib.rs) | Shared action and motion contracts, actor markers, system sets, [RON and ID helpers](../engine/game_core/src/content.rs). | ID validation. Check all consumers of a changed type. |
+| [game_world](../sandbox/game_world/src/lib.rs) | `Phase`, `Area::load`, validation and `WorldPlugin`. See [area definitions](CONTENT_SYSTEM.md). | Invalid geometry, [headless load and unload](../sandbox/game_world/tests/sandbox.rs). |
+| [game_input](../engine/game_input/src/lib.rs) | Stick normalization and the input sampling system set. The app owns [desktop sampling](../sandbox/game_app/src/controls.rs), [bindings](../sandbox/game_app/src/controls/bindings.rs) and [debug routing](../sandbox/game_app/src/debug_input.rs). | Physical keys, stick dead zone, pointer release and optional debug handoff. |
+| [game_player](../sandbox/game_player/src/lib.rs) | `PlayerPlugin`, `RideActions`, bounds, `spawn_guest`, walking, riding, parking and teleport. | Steering and movement without devices or physics. App tests cover the combined controller. |
+| [game_camera](../engine/game_camera/src/lib.rs) | `OrbitPlugin`, `CameraTarget`, view yaw, presets, sight line and camera recovery. | Configuration and zoom. See [framing example](../sandbox/game_app/examples/camera_framing.rs). |
+| [game_physics](../engine/game_physics/src/lib.rs) | Avian body creation, [settings](../engine/game_physics/src/settings.rs), [capsule controller](../engine/game_physics/src/controller.rs), [queries](../engine/game_physics/src/queries.rs) and [collider overlay](../engine/game_physics/src/debug.rs). | [Contacts](../engine/game_physics/src/contacts.rs) and [fixed-step drop tests](../engine/game_physics/tests/drop.rs). |
+| [game_rendering](../engine/game_rendering/src/lib.rs) | Presentation, lighting, fog and main camera creation. See the visual modules below. | Material and quality tests plus [desktop probes](DEVELOPMENT.md#graphics-quality-probes). |
+| [game_network](../sandbox/game_network/src/lib.rs) | Invitation format and authorization, [Iroh worker](../sandbox/game_network/src/transport.rs), [lobby, input and snapshot data](../sandbox/game_network/src/gameplay.rs). No ECS dependency. | [Two-process tests](../sandbox/game_network/tests/two_process.rs) and [network verification](DEVELOPMENT.md#network-verification). |
 
-The movement and camera files load at startup. Speeds are metres per second, distances are metres, pitch limits are radians down from horizontal, and sensitivity scales relative pointer motion. Material settings and texture references can reload during a debug run; loaded texture pixel edits still need a restart.
+## Presentation and diagnostics
 
-The camera sits 20 degrees above the horizontal through a pivot 1.8 metres above the ground. Its sight line tilts up by 9% of the vertical field of view to keep the horizon visible and place the avatar near the lower third. Set vertical_fov_degrees between 30 and 110. The default is 60. Wider windows show more on either side while preserving vertical coverage.
+| Task | Entry point |
+| --- | --- |
+| Material definitions, image references, fallback and reload | [material.rs](../engine/game_rendering/src/material.rs) and [asset pipeline](ASSET_PIPELINE.md) |
+| Scene scale, MSAA, texture sampling, shadows and post-processing | [quality.rs](../engine/game_rendering/src/quality.rs) and [window.ron](../config/window.ron) |
+| Avatar gait, riding pose and sled geometry | [avatar.rs](../sandbox/game_app/src/avatar.rs) |
+| Procedural grass geometry and culling | [grass.rs](../engine/game_rendering/src/grass.rs) |
+| Custom WGSL preview | [shader_preview.rs](../engine/game_rendering/src/shader_preview.rs) and [preview.wgsl](../assets/shaders/preview.wgsl) |
+| GPU timestamps, opaque commands and triangle counts | [gpu_time.rs](../engine/game_rendering/src/gpu_time.rs) and [draws.rs](../engine/game_rendering/src/gpu_time/draws.rs) under `gpu-timing` |
+| F1–F5, free flight, inspection and memory | [debug.rs](../sandbox/game_app/src/debug.rs), [console.rs](../sandbox/game_app/src/debug/console.rs) and [memory.rs](../sandbox/game_app/src/debug/memory.rs) |
+| CPU profiling | [profiler.rs](../sandbox/game_app/src/profiler.rs) filters ECS spans by the `game_` prefix. [profile-systems](DEVELOPMENT.md#cpu-profiling) enables debug tools. |
+
+## Movement and camera tuning
+
+The [movement](../config/movement.ron) and [camera](../config/camera.ron) files load at startup. Speeds are metres per second, distances are metres, pitch limits are radians down from horizontal, and sensitivity scales relative pointer motion.
+
+The initial camera sits 20 degrees above horizontal relative to a pivot 1.8 metres above the player origin. Its sight line tilts up by 9% of the vertical field of view to keep the horizon visible and place the avatar near the lower third. Set vertical_fov_degrees between 30 and 110. The default is 60. Wider windows show more on either side while preserving vertical coverage.
 
 Set min_distance, distance and max_distance in metres, in ascending order. zoom_step is metres per scroll step and zoom_time is the smoothing time constant in seconds. Zoom moves the camera without changing its lens.
 
-The optional `presets` list in camera.ron adds views in cycle order after the startup view. Each entry supplies `distance` in metres and `pitch` in radians within the shared limits. Invalid entries stop startup with their zero-based index. The input adapter sends `next_camera_preset` on a C press. OrbitPlugin blends both values using zoom_time and leaves steering and FOV alone. A vertical drag takes immediate control of pitch.
+The optional `presets` list in camera.ron adds views in cycle order after the startup view. Each entry supplies `distance` in metres and `pitch` in radians within the shared limits. Invalid entries stop startup with their zero-based index. The input adapter sends `next_camera_preset` on a C press. OrbitPlugin blends both values using zoom_time and leaves steering and FOV alone. Vertical mouse movement takes immediate control of pitch.
 
-In movement.ron, steering_time controls how quickly velocity changes and turn_time controls stick-facing smoothing. Both use seconds and smaller values give a faster response. Braking takes 55% of the steering time constant. The avatar blends its stride and torso motion using actual travel speed.
+In movement.ron, steering_time controls how quickly velocity changes and turn_time controls stick-facing smoothing. Both use seconds and smaller values give a faster response. On foot, releasing movement uses 55% of the steering time constant. Riding has separate response values in `game_player`. The avatar blends its stride and torso motion using actual travel speed.
 
 In camera.ron, follow_time controls how quickly the camera swings behind the player and position_time controls how closely it tracks movement. Both are positive time constants in seconds. Smaller values tighten the response.
-
-## Adding a feature crate
-
-1. Create a package under crates. Cargo discovers it through the workspace glob.
-2. Inherit Bevy with workspace = true. Request only the additional features the crate uses. Reference game_core if shared data is needed.
-3. Export a Bevy plugin and keep its systems, assets and local state private. Cover it in isolation. Put cross-feature tests under crates/game_app/tests.
-4. Add its path dependency to crates/game_app/Cargo.toml and register it in game_app/src/main.rs. Run Cargo to update Cargo.lock and review its diff.
-5. Update this map and run the [checks](DEVELOPMENT.md).
-
-CI checks the local dependency direction and rejects new GPU or window dependencies in the headless build. If a new feature needs rendering, keep its visual adapter in game_rendering unless an explicit architecture decision changes that boundary.
-
-## CPU profiling
-
-The optional `profile-systems` feature installs a tracing layer from `game_app/src/profiler.rs` during logger setup. It requires debug tools and enables ECS spans only. Normal builds omit the layer. See [CPU profiling](DEVELOPMENT.md#cpu-profiling).
 
 ## Physics and camera clearance
 
@@ -58,9 +53,9 @@ Use `game_physics::SceneQuery` in systems that need the nearest solid hit. The r
 
 In PostUpdate the orbit plugin calculates a desired sight line. The application sweeps a 0.35 m sphere from the avatar pivot to the requested camera position in `CheckSightLine`. The orbit plugin retracts immediately with a 2 cm margin and uses the zoom time constant to ease back. Detached flight bypasses this step.
 
-### Sandbox movement
+## Sandbox movement
 
-Keyboard A/D uses turn_degrees_per_second (150 by default). W/S drives along the character heading. Horizontal mouse motion turns the character both at rest and in motion. Vertical motion adjusts camera pitch. The app captures the cursor while focused. Holding the right mouse button releases the pointer and suspends mouse look and zoom. While aiming, stick movement does not override facing. The desktop loads physical key names and a radial stick dead zone from config/controls.ron. Keyboard movement takes priority over the strongest connected left stick. The stick magnitude beyond the dead zone scales continuously to full speed. F1 through F5 are reserved for desktop tools.
+Keyboard A/D uses turn_degrees_per_second (150 by default). W/S drives along the character heading. Horizontal mouse motion turns the character both at rest and in motion. Vertical motion adjusts camera pitch. The app captures the cursor during focused gameplay. Holding the right mouse button releases the pointer and suspends mouse look and zoom. While aiming, stick movement does not override facing. The desktop loads physical key names and a radial stick dead zone from config/controls.ron. Keyboard movement takes priority over the strongest connected left stick. The stick magnitude beyond the dead zone scales continuously to full speed. F1 through F5 are reserved for desktop tools.
 
 Movement settings use metres and seconds. Slow speed is 2 m/s, ordinary travel is 4 m/s and sprinting is 8 m/s. The launch speed is 5 m/s. Air control scales steering response to 22 percent by default. The physics adapter keeps a 0.35 m radius and changes capsule height from 1.8 to 1.2 m when crouching. An upward sweep checks headroom before standing.
 
@@ -68,8 +63,16 @@ The controller section of physics.ron limits slopes to 45 degrees, steps to 0.25
 
 ## Snowmobile
 
-The area supplies the mounted start. game_input maps controls to actions and game_player handles riding, braking and parking. game_physics sweeps the existing controller and checks clearance in the direction of travel. game_rendering poses the rider and draws the sled. A parked sled has no separate physics body.
+The area supplies the mounted start. The app assigns it in singleplayer and maps controls to actions. `game_player` handles riding, braking and parking. The app limits travel for sled clearance before `game_physics` sweeps the capsule. The sandbox avatar plugin poses the rider and draws the sled. A parked sled has no separate physics body. `NetworkPlay` suppresses the mounted start for both host and guest.
 
 - Edit the `snowmobile` block in `config/movement.ron` and restart. Speeds are in m/s, response times in seconds (smaller means quicker), ski travel in degrees and turn rate in radians/s. The defaults preserve the previous speeds of 16 m/s forward and 6 m/s in reverse.
-- `game_input` reads the held `reverse` binding from `config/controls.ron`. The timer, direction, braking and steering response live in `game_player/src/snowmobile.rs`. Parking clears the gear and timer. Select a gear once per press after one second of game time.
-- `game_rendering/src/avatar/sled.rs` owns the ski pivots, tread loop, reverse lamps and a fixed pool of 40 snow particles per sled. Tread travel uses signed displacement after collision resolution. The skis and tread are visual parts without individual contact bodies. Keep future suspension contacts in `game_physics` and their visuals in the rig.
+- `sandbox/game_app/src/controls.rs` reads the held `reverse` binding from `config/controls.ron`. The timer, direction, braking and steering response live in `sandbox/game_player/src/snowmobile.rs`. Parking clears the gear and timer. Select a gear once per press after one second of game time.
+- `sandbox/game_app/src/avatar/sled.rs` owns the ski pivots, tread loop, reverse lamps and a fixed pool of 40 snow particles per sled. Tread travel uses signed displacement after collision resolution. The skis and tread are visual parts without individual contact bodies. Keep future suspension contacts in `game_physics` and their visuals in the rig.
+
+## Adding a feature
+
+Start in the package that owns the state. Use a plugin when the behavior needs independent registration. A crate makes sense when it keeps dependencies isolated or gives the feature its own testable boundary.
+
+The workspace discovers `engine/*`, `sandbox/*` and `games/*`. Place engine adapters in `engine/` and Winter Valley rules and composition in `sandbox/`. A Bevy adapter inherits the workspace version and enables only the needed features. A plain Rust library can omit Bevy, as `game_network` does. `game_app` composes engine and sandbox packages. The games compose engine packages only. Other packages can depend locally only on `game_core`. Put composition tests under [game_app/tests](../sandbox/game_app/tests/) or beside private app systems.
+
+Review any lockfile diff, update this map and run the [checks](DEVELOPMENT.md#full-verification). Revisit the [dependency check](../tools/check-architecture.ps1) and CI together when introducing another application or a new presentation package.

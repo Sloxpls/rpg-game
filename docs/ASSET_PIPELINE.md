@@ -1,10 +1,18 @@
-# Assets
+# Sandbox assets
+
+Run from the workspace root. [game_app](../sandbox/game_app/src/main.rs) resolves `assets/` to an absolute path for both Bevy's asset plugin and the [presentation plugin](../engine/game_rendering/src/lib.rs). Keep these roots aligned. [Area data](CONTENT_SYSTEM.md) carries material IDs. The [material loader](../engine/game_rendering/src/material.rs) turns them into visual resources.
+
+The winter course uses [snow](../assets/materials/snow.ron) and [slate](../assets/materials/slate.ron) color textures plus a solid marker material. The meadow uses a solid grass material and procedural grass geometry. The avatar and sled are built in [avatar.rs](../sandbox/game_app/src/avatar.rs). No imported character or vehicle model is required.
+
+Winter Valley uses the [workspace asset directory](../assets/). The [RPG](../games/rpg/assets/) and [snowmobile](../games/snowmobile/assets/) prototypes each use a local material palette with the same renderer. Keep physical surface properties separate from appearance.
+
+## Material IDs
 
 Use lowercase ASCII letters, digits and underscores for stable IDs. The renderer maps `sample` to `assets/materials/sample.ron`. Store three normalized sRGB channels as a legacy tuple, for example `(0.25, 0.55, 1.0)`, or use the named PBR fields below. Objects with the same ID share a `StandardMaterial` handle.
 
 ## Textured materials
 
-For example, save `assets/materials/stone.ron` with the following fields and provide the referenced PNGs. Select `material: "stone"` in an area file. No change to world geometry or physics is needed.
+To try a textured surface, save `assets/materials/stone.ron` with the following fields and provide the referenced PNGs. Select `material: "stone"` in an area file. No change to world geometry or physics is needed.
 
 ```ron
 (
@@ -37,7 +45,7 @@ For example, save `assets/materials/stone.ron` with the following fields and pro
 
 Use 8-bit RGB/RGBA PNGs. Texture IDs contain no extension, slash, or traversal. Color and data directories are deliberately separate because an image handle is cached by path, not sampling color space. For roughness alone use the green channel and `metallic: 0.0`; for metallic alone put white in green to preserve the scalar roughness. Set a factor to 1 to use the full corresponding map range. A glTF-style ORM texture can use red for AO, green for roughness and blue for metallic, referenced by both fields with the same handle. Material AO affects indirect lighting and is independent of screen-space AO. The normal map uses mesh UV0, normals and generated tangents; maps do not modify geometry. Textures use the default sampler unless overridden by Bevy asset metadata. PNG loading does not generate a mip chain; compressed/mipmapped asset authoring is separate future work.
 
-Debug builds poll material definitions once per second using real time. Invalid initial definitions or image loading failures produce a warning and magenta fallback. Later errors retain the last usable material; a definition is applied only once all its referenced images have loaded. Edit the definition or repair a missing/corrupt referenced image to recover. Texture pixel edits to an already loaded image require restarting; general texture hot reload is a later checkpoint. Restart release builds after editing. The meadow's shipped color-only materials remain unchanged.
+Builds with Rust `debug_assertions` poll material definitions once per second using real time. This is separate from the desktop `debug-tools` feature. Invalid initial definitions or image loading failures produce a warning and magenta fallback. Later errors retain the last usable material; a definition is applied only once all its referenced images have loaded. Edit the definition or repair a missing/corrupt referenced image to recover. Texture pixel edits to an already loaded image require restarting; general texture hot reload is a later checkpoint. Restart release builds after editing. The meadow's shipped color-only materials remain unchanged.
 
 ## Emission and opacity
 

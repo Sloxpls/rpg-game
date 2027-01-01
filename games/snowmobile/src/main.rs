@@ -1,0 +1,65 @@
+use bevy::prelude::*;
+use game_camera::{CameraTarget, CheckSightLine, OrbitPlugin, SightLine};
+use game_core::{Player, ReadActions, SpawnPlayer};
+use game_snowmobile::CoursePlugin;
+
+fn main() -> AppExit {
+    match run() {
+        Ok(exit) => exit,
+        Err(error) => {
+            eprintln!("{error}");
+            AppExit::error()
+        }
+    }
+}
+
+fn run() -> Result<AppExit, String> {
+    let assets = concat!(env!("CARGO_MANIFEST_DIR"), "/assets");
+    let orbit = OrbitPlugin::load(concat!(env!("CARGO_MANIFEST_DIR"), "/config/camera.ron"))?;
+    let mut app = App::new();
+    app.add_plugins(
+        DefaultPlugins
+            .set(AssetPlugin { file_path: assets.into(), ..default() })
+            .set(WindowPlugin {
+                primary_window: Some(Window {
+                    title: "Snowmobile Test Course  |  W/S throttle and reverse  A/D steer  Space brake".into(),
+                    resolution: (1280, 720).into(),
+                    ..default()
+                }),
+                ..default()
+            }),
+    )
+    .add_plugins((
+        CoursePlugin,
+        orbit,
+        game_rendering::PresentationPlugin::with_asset_root(assets),
+    ))
+    .add_systems(Update, select_target.after(SpawnPlayer))
+    .add_systems(PreUpdate, read_keys.in_set(ReadActions).after(bevy::input::InputSystems))
+    .add_systems(PostUpdate, clear_camera.in_set(CheckSightLine));
+    Ok(app.run())
+}
+
+fn select_target(mut commands: Commands, actors: Query<Entity, Added<Player>>) {
+    for entity in &actors {
+        commands.entity(entity).insert(CameraTarget);
+    }
+}
+
+fn clear_camera(scene: game_physics::SceneQuery, mut line: ResMut<SightLine>) {
+    line.obstruction = Dir3::new(line.offset).ok().and_then(|direction| {
+        scene
+            .sphere(line.pivot, direction, line.offset.length(), 0.35)
+            .map(|hit| hit.distance)
+    });
+}
+
+fn read_keys(keys: Res<ButtonInput<KeyCode>>, mut input: ResMut<game_snowmobile::DriveInput>) {
+    let axis =
+        |positive, negative| f32::from(keys.pressed(positive)) - f32::from(keys.pressed(negative));
+    *input = game_snowmobile::DriveInput {
+        throttle: axis(KeyCode::KeyW, KeyCode::KeyS),
+        steer: axis(KeyCode::KeyD, KeyCode::KeyA),
+        brake: keys.pressed(KeyCode::Space),
+    };
+}
