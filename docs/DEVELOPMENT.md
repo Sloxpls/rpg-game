@@ -329,6 +329,8 @@ Run `cargo test -p game_app --bin game_app winter_drive -- --ignored --nocapture
 
 ## Network verification
 
+Run `cargo test --locked -p game_network --test reliable` for large shared state, late guests and ordered commands.
+
 Run `cargo test -p game_network` to validate invitation bounds, expiry, rotation, revocation, actual QUIC version and authorization failures, unreachable host handling and direct connectivity between two processes. The processes exchange an ephemeral test invitation through a temporary file, removed by the parent test, and do not print it.
 
 For an explicit public-relay check, on an internet-connected machine run:

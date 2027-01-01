@@ -30,15 +30,19 @@ impl Plugin for GearPlugin {
     }
 }
 const SAVE: &str = "saves/winter-gear.ron";
+/// The local player's pending action, kept until the host acknowledges it.
 #[derive(Resource, Default)]
-pub(crate) struct Request(pub u64);
+struct Request {
+    command: u64,
+    sent: bool,
+}
 #[derive(Default, Resource)]
 struct Panel {
     open: bool,
     row: usize,
     notice: String,
     save_error: bool,
-    cached: Vec<u8>,
+    cached: std::sync::Arc<[u8]>,
 }
 fn begin(mut commands: Commands, defs: Res<Catalog>, net: Option<Res<NetworkPlay>>) {
     let mut panel = Panel::default();
@@ -147,9 +151,9 @@ fn input(
         }
     }
     if let Some(action) = action
-        && request.0 == 0
+        && request.command == 0
     {
-        request.0 = action.request(me.ack.saturating_add(1));
+        request.command = action.request(me.ack.saturating_add(1));
         panel.notice = "Waiting...".into();
     }
 }
@@ -167,15 +171,27 @@ fn sync(
     let session = menu.session.as_ref();
     if net.as_ref().is_some_and(|n| !n.authoritative) {
         let Some(session) = session else { return };
-        let raw = session.world_snapshot().app_data;
+        let raw = session.shared_state();
         if raw != panel.cached
             && let Some(next) = state::decode(&raw, &defs)
         {
             *camp = next;
             panel.cached = raw;
         }
+        if request.command != 0 && !request.sent {
+            request.sent = session.send_command(request.command.to_le_bytes().to_vec());
+        }
     } else {
-        let inputs = session.map(|s| s.remote_inputs()).unwrap_or_default();
+        let mut commands: Vec<_> = session
+            .map(|s| s.take_commands())
+            .unwrap_or_default()
+            .into_iter()
+            .filter_map(|(id, raw)| Some((id, u64::from_le_bytes(raw.try_into().ok()?))))
+            .collect();
+        if request.command != 0 && !request.sent {
+            request.sent = true;
+            commands.push((local, request.command));
+        }
         let roster = session
             .map(|s| s.lobby().players)
             .unwrap_or_else(|| vec![HOST_ID]);
@@ -190,26 +206,14 @@ fn sync(
                 changed = true;
             }
         }
-        for (pose, player) in &players {
-            let id = player.map_or(HOST_ID, |p| p.0);
-            let cmd = if id == local {
-                request.0
-            } else {
-                inputs
-                    .iter()
-                    .find(|(peer, _)| *peer == id)
-                    .map_or(0, |(_, i)| i.command)
-            };
-            if cmd == 0
-                || camp
-                    .members
-                    .get(&id)
-                    .is_none_or(|m| m.ack >= (cmd >> 32) as u32)
-            {
-                continue;
-            }
+        for (id, command) in commands {
+            // Without an actor the player is out of reach, and the request is refused.
+            let at = players
+                .iter()
+                .find(|(_, player)| player.map_or(HOST_ID, |p| p.0) == id)
+                .map_or(Vec3::INFINITY, |(pose, _)| pose.translation);
             changed = true;
-            let ok = camp.apply(&defs, id, pose.translation, cmd);
+            let ok = camp.apply(&defs, id, at, command);
             if ok
                 && net.is_none()
                 && !cfg!(test)
@@ -220,13 +224,16 @@ fn sync(
                 panel.save_error = true;
             }
         }
-        if changed && let Some(session) = session {
-            assert!(session.set_app_data(state::encode(&camp)));
+        if changed
+            && let Some(session) = session
+            && !session.set_shared_state(state::encode(&camp))
+        {
+            warn!("Equipment state is too large to send to guests");
         }
     }
-    if request.0 != 0
+    if request.command != 0
         && let Some(m) = camp.members.get(&local)
-        && m.ack >= (request.0 >> 32) as u32
+        && m.ack >= (request.command >> 32) as u32
     {
         panel.notice = if m.success {
             "Item moved"
@@ -234,7 +241,7 @@ fn sync(
             "Full, unavailable or out of reach"
         }
         .into();
-        request.0 = 0;
+        *request = Request::default();
     }
 }
 
@@ -264,7 +271,7 @@ mod tests {
         assert!(!c.apply(&defs, 1, PILE, Action::Gather.request(12)));
         assert!(!c.apply(&defs, 1, LOCKER, Action::Take(2).request(13)));
         assert_eq!(c.chest.0[&2], 1);
-        assert_eq!(c.members[&1].pack.grams(&defs), PACK);
+        assert_eq!(c.members[&1].pack.grams(&defs), u64::from(PACK));
         let wire = state::encode(&c);
         assert_eq!(state::decode(&wire, &defs), Some(c));
         assert!(state::decode(&wire[1..], &defs).is_none());

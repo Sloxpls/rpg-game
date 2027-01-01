@@ -20,8 +20,6 @@ pub struct PlayerInput {
     /// Accumulated relative look angle, wrapped to one revolution.
     pub look: f32,
     pub jump_count: u32,
-    /// Optional game-defined, repeated command. The host checks and deduplicates it.
-    pub command: u64,
     pub sprint: bool,
     pub slow: bool,
     pub crouch: bool,
@@ -41,8 +39,6 @@ pub struct WorldSnapshot {
     pub started: bool,
     pub players: Vec<PlayerId>,
     pub poses: Vec<PlayerPose>,
-    /// Optional bounded state owned by the game protocol.
-    pub app_data: Vec<u8>,
 }
 
 #[derive(Clone, Debug)]
@@ -165,7 +161,6 @@ impl GameState {
                 .copied()
                 .collect(),
             players: lobby.players,
-            app_data: self.snapshot.app_data.clone(),
         }
     }
 
@@ -196,15 +191,7 @@ pub(super) fn encode_input(sequence: u64, input: PlayerInput) -> Vec<u8> {
         bytes.extend(value.to_le_bytes());
     }
     bytes.extend(input.jump_count.to_le_bytes());
-    bytes.push(
-        u8::from(input.sprint)
-            | u8::from(input.slow) << 1
-            | u8::from(input.crouch) << 2
-            | u8::from(input.command != 0) << 3,
-    );
-    if input.command != 0 {
-        bytes.extend(input.command.to_le_bytes());
-    }
+    bytes.push(u8::from(input.sprint) | u8::from(input.slow) << 1 | u8::from(input.crouch) << 2);
     bytes
 }
 
@@ -221,9 +208,8 @@ fn decode_input(bytes: &[u8]) -> Option<(u64, PlayerInput)> {
     let look = r.float()?;
     let jump_count = u32::from_le_bytes(r.take()?);
     let flags = r.byte()?;
-    let command = if flags & 8 == 0 { 0 } else { r.id()? };
     if !r.0.is_empty()
-        || flags > 15
+        || flags > 7
         || [movement[0], movement[1], drive, turn]
             .iter()
             .any(|v| v.abs() > 1.)
@@ -241,7 +227,6 @@ fn decode_input(bytes: &[u8]) -> Option<(u64, PlayerInput)> {
             yaw,
             look,
             jump_count,
-            command,
             sprint: flags & 1 != 0,
             slow: flags & 2 != 0,
             crouch: flags & 4 != 0,
@@ -265,14 +250,8 @@ pub(super) fn encode_snapshot(snapshot: &WorldSnapshot) -> Vec<u8> {
         }
         bytes.push(u8::from(pose.crouched));
     }
-    if !snapshot.app_data.is_empty() {
-        bytes.extend((snapshot.app_data.len() as u16).to_le_bytes());
-        bytes.extend_from_slice(&snapshot.app_data);
-    }
     bytes
 }
-
-pub(super) const MAX_APP_DATA: usize = 640;
 
 fn decode_snapshot(bytes: &[u8]) -> Option<WorldSnapshot> {
     let mut r = Reader(bytes);
@@ -318,17 +297,7 @@ fn decode_snapshot(bytes: &[u8]) -> Option<WorldSnapshot> {
             crouched: r.boolean()?,
         });
     }
-    let app_data = if r.0.is_empty() {
-        Vec::new()
-    } else {
-        let n = u16::from_le_bytes(r.take()?) as usize;
-        if n == 0 || n > MAX_APP_DATA || n != r.0.len() {
-            return None;
-        }
-        r.0.to_vec()
-    };
-    Some(WorldSnapshot {
-        app_data,
+    r.0.is_empty().then_some(WorldSnapshot {
         sequence,
         started,
         players,
@@ -400,15 +369,26 @@ mod tests {
     }
 
     #[test]
-    fn application_commands_are_optional_and_bounded() {
-        let mut input = PlayerInput::default();
-        for command in [0, 1, u64::MAX] {
-            input.command = command;
-            let mut packet = encode_input(2, input);
-            assert_eq!(decode_input(&packet), Some((2, input)));
-            packet.push(0);
-            assert!(decode_input(&packet).is_none());
-        }
+    fn a_full_lobby_leaves_most_of_a_datagram_free() {
+        let players: Vec<_> = (1..=CAPACITY as u64).collect();
+        let snapshot = WorldSnapshot {
+            sequence: u64::MAX,
+            started: true,
+            poses: players
+                .iter()
+                .map(|&id| PlayerPose {
+                    id,
+                    position: [1.; 3],
+                    rotation: [0., 0., 0., 1.],
+                    crouched: true,
+                })
+                .collect(),
+            players,
+        };
+        let packet = encode_snapshot(&snapshot);
+        assert_eq!(decode_snapshot(&packet), Some(snapshot));
+        // QUIC only promises a little over a kilobyte. Keep room for vehicle poses.
+        assert!(packet.len() <= 512, "{} bytes", packet.len());
     }
 
     #[test]
@@ -419,7 +399,6 @@ mod tests {
         };
         let snapshot = WorldSnapshot {
             sequence: 10,
-            app_data: vec![8, 9, 10],
             started: true,
             players: vec![1, 2],
             poses: vec![PlayerPose {

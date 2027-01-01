@@ -43,6 +43,8 @@ Iroh tries direct encrypted connectivity or uses its default public relays. No V
 
 ## Winter course
 
+Press **I** to open the backpack. Near the woodpile or supply cache at the start, press **E** to collect or open it, or **F** when a parked sled is within reach. In the cache, select with the arrow keys and press Enter to move one item. Equipment is saved in singleplayer only.
+
 Press **M** to toggle a north-up map covering 768 m. The orange arrow is you, white dots are nearby players. Follow the contours to find passes, ride over blue frozen lakes and look for spruce, pine and rare birch woods. The map stays live during play. A spruce wood lies northwest of spawn and a frozen lake to the northeast.
 
 The world streams in 48 m sections with no course walls. Every player uses the same fixed seed. Both sides should run the same build. The old [winter course](content/areas/winter.ron) remains a test fixture.

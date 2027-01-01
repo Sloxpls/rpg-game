@@ -74,6 +74,7 @@ Singleplayer starts no endpoint. Hosting or joining starts the Iroh and Tokio wo
 
 - The host simulates its local walker and authenticated guests. Guest actors on the host carry `RemotePlayer` and `RemoteControl`. They use the normal steering and capsule systems.
 - On a guest, all walkers including the local one carry `ExternalMotion`. Steering and controller attachment skip them. The first pose snaps into place and later poses blend toward the latest sample. Each desktop follows its own `CameraTarget`.
+- Equipment uses the [reliable channel](decisions/015-session-channels-and-vehicles.md). Guests send commands, the host applies them and publishes the shared state when it changes.
 - Inputs and full snapshots travel at 20 Hz. This cadence is independent of the physics tick. Stale sequences are rejected and missing input becomes neutral after 500 ms. A pose transmits ID, position, rotation and crouch. Animation stays local.
 - The prototype covers walking. Peer collisions, replicated props, vehicle ownership, prediction, reconnect and saves remain outside it. See [decision 012](decisions/012-local-host.md) and [MP.04 verification](DEVELOPMENT.md#network-verification).
 

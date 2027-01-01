@@ -6,7 +6,7 @@ Read [README.md](README.md), [Architecture](docs/ARCHITECTURE.md), [Modules](doc
 
 - Use [ROADMAP.md](docs/ROADMAP.md) as the single checklist. Follow “How we work” for selection, approval, blockers and verification. Keep setup and review tasks separate from implementation progress. Start only the approved checkpoint or related batch.
 - Keep layout changes separate from changes to behavior, public contracts, simulation timing or dependencies. Preserve the two-level package layout, root content paths, launcher commands, CI coverage and headless build. See [decision 013](docs/decisions/013-engine-boundaries.md).
-- Confirm new gameplay requirements with the owner. Keep [GAME_DESIGN.md](docs/GAME_DESIGN.md) undefined until approved. Treat the two game directions as proposed tests of reuse.
+- Winter Valley in `sandbox/` is the main game. Follow [GAME_DESIGN.md](docs/GAME_DESIGN.md) and the version 0.1 list in the roadmap. Confirm new gameplay requirements with the owner. Use the apps under `games/` as prototypes.
 
 ## Shared repository workflow
 

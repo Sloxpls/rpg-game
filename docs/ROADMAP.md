@@ -2,19 +2,34 @@
 
 **M1.01 · Package move verified.** Five packages now live in `engine/` and four in `sandbox/`. The [package map](../ENGINE_MIGRATION_PLAN.md#step-2-package-move) describes what each package still owns. Winter Valley remains the playable sandbox.
 
-**M1.04 · Developer portal and local private sessions verified.** The temporary portal launches all three games. The RPG and snowmobile prototypes share a lobby and host-authoritative session adapter. Winter Valley retains its existing session flow. **M2.01 · Repeatable physics baseline** is proposed next and requires owner approval. MP.04 remains open for public relay and two-network testing.
+**M1.04 · Developer portal and local private sessions verified.** The temporary portal launches all three games. The RPG and snowmobile prototypes share a lobby and host-authoritative session adapter. Winter Valley retains its existing session flow. MP.04 remains open. The owner reports a working internet session and the forced public-relay test now passes. The path type between two networks was not recorded.
 
 **M1.05 and M1.06 · Engine and transport independence verified.** Each app supplies its own scene environment and session protocol ID. Adding a game needs no change to the engine or the shared transport.
+
+**Version 0.1 of Winter Valley is the active list.** [V0.1.1](#version-01) is verified. V0.1.2 is next and requires owner approval. The engine milestones below support it and are chosen when a step needs them.
 
 [Architecture](ARCHITECTURE.md) · [Module map](MODULES.md) · [Development checks](DEVELOPMENT.md#full-verification) · [Decision 013](decisions/013-engine-boundaries.md) · [Existing checkpoints](#existing-checkpoints)
 
 ## How we work
 
-1. This file is the single checklist. Select the first open, unblocked milestone checkpoint in the phase index. Use the linked existing IDs for its detailed work. Keep IDs stable. Earlier commits titled M1 and M2 refer to the original camera and debug work, now recorded in phases 1 and 2.
+1. This file is the single checklist. Select the first open step in [version 0.1](#version-01). Use the linked existing IDs for its detailed work. Keep IDs stable. Earlier commits titled M1 and M2 refer to the original camera and debug work, now recorded in phases 1 and 2.
 2. Before implementation, propose one small batch with IDs, scope, dependencies, risks, observable pass conditions and expected cost. Recommend the least expensive suitable model available in the user's environment, reasoning effort and whether a switch would help. Wait for owner approval. Setup, review and planning do not complete implementation checkpoints.
 3. Follow [AGENTS.md](../AGENTS.md) and the [shared Git workflow](DEVELOPMENT.md#shared-git-workflow). Start clean and pull with rebase. Preserve local changes. If blocked, record the prerequisite ID or external condition and what will prove it resolved. Revisit it when available.
 4. Add regression coverage for behavior changes. Run the required checks and relevant smoke tests. Give new issues a stable ID, reproduction steps and a verification goal. Keep failed or untested work open. A passing desktop test cannot prove a headless dependency boundary.
 5. Update verified boxes, phase index and header together. Review and stage only the intended changes, commit, pull with rebase, recheck affected changes and push normally. Report the commit, failures and skipped checks. Obtain separate approval for the next batch.
+
+## Version 0.1
+
+The goal is a complete loop for two players over the internet. Each drives to the same lake, drills, catches fish, brings them to a village, sells them, buys equipment and can continue later from a save. See [Game design](GAME_DESIGN.md). Hunting, building, weather, deep snow and dynamic prices come after 0.1.
+
+- [x] **V0.1.1** Send inventories and commands over a reliable channel, separate from poses. Keep equipment working for host and guest, serve late guests and carry more than 640 bytes.
+- [ ] **V0.1.2** Make the snowmobile its own object instead of a part of the player. Keep the current driving, parking and remounting unchanged.
+- [ ] **V0.1.3** Give each player a snowmobile in multiplayer, simulated by its driver. Covers MP.10. Test simultaneous mount requests and departure while driving.
+- [ ] **V0.1.4** Add a lasting player identity, items with individual properties and a versioned world save that includes the seed. Keep a departing guest's belongings. Covers MP.13 and the needed parts of phase 14.
+- [ ] **V0.1.5** Give lakes an identity and depth, drill holes and catch one species. Make the bite and hook setting feel immediate.
+- [ ] **V0.1.6** Add two more species, a village and a shop with fixed prices.
+
+**V0.1.1 verification.** On Windows, 100 workspace tests and the architecture, headless and lint checks passed. New tests cover 64 KiB of state, a late guest, 600 ordered commands from two guests and an oversized command that disconnects only its sender. Both local multiplayer window probes and the winter drive passed. The forced public-relay test also passed with both processes on one computer. Two separate networks were not tested with this build. Equipment in multiplayer is still lost when the session ends, which V0.1.4 addresses.
 
 ## Phase index
 
@@ -78,7 +93,7 @@ All nine winter positions and parked states, 30 camera measurements and six fram
 
 ## Game directions
 
-These are proposed tests of the architecture. Confirm rules and scope with the owner before gameplay work. [Game design](GAME_DESIGN.md) remains undefined. A small playable experiment can inform a milestone before the entire engine is complete.
+These are proposed tests of the architecture. Confirm rules and scope with the owner before gameplay work. Winter Valley is the main game and follows [Game design](GAME_DESIGN.md). A small playable experiment can inform a milestone before the entire engine is complete.
 
 ### Fantasy RPG
 

@@ -1,4 +1,5 @@
 use crate::gameplay::{GameState, TICK, encode_input, encode_snapshot};
+use crate::reliable;
 use crate::{
     HOST_ID, Invitation, InviteError, InviteIssuer, Lobby, PROOF_LEN, PlayerId, PlayerInput,
     PlayerPose, WorldSnapshot,
@@ -116,6 +117,7 @@ enum Request {
 pub struct NetworkSession {
     updates: watch::Receiver<Snapshot>,
     game: Arc<Mutex<GameState>>,
+    reliable: reliable::Handle,
     cancel: Option<oneshot::Sender<()>>,
     worker: Option<thread::JoinHandle<()>>,
 }
@@ -156,6 +158,7 @@ impl NetworkSession {
             GameState::default()
         }));
         let worker_game = game.clone();
+        let (reliable, mut worker_reliable) = reliable::channels();
         let worker = thread::Builder::new()
             .name("game-network".into())
             .spawn(move || {
@@ -170,6 +173,7 @@ impl NetworkSession {
                         &updates,
                         cancellation,
                         &worker_game,
+                        &mut worker_reliable,
                     ));
                     runtime.shutdown_timeout(Duration::from_secs(2));
                 } else {
@@ -180,6 +184,7 @@ impl NetworkSession {
         Ok(Self {
             updates: receiver,
             game,
+            reliable,
             cancel: Some(cancel),
             worker: Some(worker),
         })
@@ -250,17 +255,41 @@ impl NetworkSession {
         }
     }
 
-    /// Keep a full eight-player packet below the datagram budget.
-    pub fn set_app_data(&self, data: Vec<u8>) -> bool {
-        if data.len() > crate::gameplay::MAX_APP_DATA {
+    /// Publish the state every guest should hold, such as inventories and the shared world.
+    /// Guests always receive the newest state but can skip intermediate ones.
+    /// Returns false on a guest or above `MAX_SHARED_STATE` bytes. The previous state then stays.
+    #[must_use]
+    pub fn set_shared_state(&self, state: Vec<u8>) -> bool {
+        if state.len() > reliable::MAX_SHARED_STATE || !self.is_host() {
             return false;
         }
-        let mut game = self.game.lock().unwrap();
-        if game.local_id != HOST_ID {
-            return false;
-        }
-        game.snapshot.app_data = data;
+        self.reliable.shared.send_replace(state.into());
         true
+    }
+
+    /// The newest state from the host. Empty until the host has published one.
+    pub fn shared_state(&self) -> Arc<[u8]> {
+        self.reliable.shared.borrow().clone()
+    }
+
+    /// Queue a command for the host. Commands arrive once and in order while connected.
+    /// Returns false on the host, above `MAX_COMMAND` bytes or while the queue is full.
+    #[must_use]
+    pub fn send_command(&self, command: Vec<u8>) -> bool {
+        command.len() <= reliable::MAX_COMMAND
+            && !self.is_host()
+            && self.reliable.outgoing.try_send(command).is_ok()
+    }
+
+    /// Take the commands received since the last call, tagged with the authenticated sender.
+    /// The sender may have left the lobby since. Validate every command before applying it.
+    pub fn take_commands(&self) -> Vec<(PlayerId, Vec<u8>)> {
+        let mut incoming = self.reliable.incoming.lock().unwrap();
+        std::iter::from_fn(|| incoming.try_recv().ok()).collect()
+    }
+
+    fn is_host(&self) -> bool {
+        self.game.lock().unwrap().local_id == HOST_ID
     }
 
     pub fn world_snapshot(&self) -> WorldSnapshot {
@@ -305,6 +334,7 @@ async fn run(
     updates: &watch::Sender<Snapshot>,
     mut cancellation: oneshot::Receiver<()>,
     game: &Arc<Mutex<GameState>>,
+    reliable: &mut reliable::Worker,
 ) {
     let builder = Endpoint::builder(presets::Minimal)
         .relay_mode(match connectivity {
@@ -339,8 +369,8 @@ async fn run(
         _ = &mut cancellation => Ok(NetworkState::Stopped),
         result = async {
             match request {
-                Request::Host => host(&endpoint, connectivity, updates, game).await,
-                Request::Join(invite) => join(&endpoint, invite, protocol.0.as_bytes(), updates, game).await,
+                Request::Host => host(&endpoint, connectivity, updates, game, reliable).await,
+                Request::Join(invite) => join(&endpoint, invite, protocol.0.as_bytes(), updates, game, reliable).await,
             }
         } => result,
     };
@@ -392,6 +422,7 @@ async fn host(
     connectivity: Connectivity,
     updates: &watch::Sender<Snapshot>,
     game: &Arc<Mutex<GameState>>,
+    reliable: &reliable::Worker,
 ) -> Result<NetworkState, NetworkError> {
     // Do not wait indefinitely in a restrictive network. A direct-only invite is useful on LAN.
     if connectivity != Connectivity::DirectOnly {
@@ -443,8 +474,15 @@ async fn host(
                         set_state(updates, NetworkState::HostConnected(path_kind(&connection)));
                         let shared = game.clone();
                         let updates = updates.clone();
+                        let state = reliable.shared.subscribe();
+                        let commands = reliable.incoming.clone();
                         peers.spawn(async move {
-                            host_peer(&connection, id, &shared, &updates).await;
+                            tokio::select! {
+                                _ = host_peer(&connection, id, &shared, &updates) => {}
+                                _ = reliable::publish_state(&connection, state) => {}
+                                _ = reliable::receive_commands(&connection, id, &commands) => {}
+                            }
+                            connection.close(0u8.into(), b"session ended");
                             id
                         });
                     }
@@ -521,6 +559,7 @@ async fn join(
     protocol: &'static [u8],
     updates: &watch::Sender<Snapshot>,
     game: &Arc<Mutex<GameState>>,
+    reliable: &mut reliable::Worker,
 ) -> Result<NetworkState, NetworkError> {
     let address = decode_address(invite.address())?;
     if address.ip_addrs().next().is_none() && address.relay_urls().next().is_none() {
@@ -544,7 +583,12 @@ async fn join(
         }
     };
     game.lock().unwrap().local_id = id;
-    guest_peer(&connection, game, updates).await;
+    tokio::select! {
+        _ = guest_peer(&connection, game, updates) => {}
+        _ = reliable::receive_state(&connection, &reliable.shared) => {}
+        _ = reliable::send_commands(&connection, &mut reliable.outgoing) => {}
+    }
+    connection.close(0u8.into(), b"session ended");
     Ok(NetworkState::Disconnected)
 }
 
@@ -705,6 +749,47 @@ mod tests {
         wait_for(&guest, |s| !matches!(s, NetworkState::Starting)).await;
         assert!(matches!(guest.state(), NetworkState::GuestConnected(_)));
         assert_eq!(host.lobby().players.len(), 2);
+        guest.stop_and_join().unwrap();
+        host.stop_and_join().unwrap();
+    }
+
+    #[tokio::test]
+    async fn an_oversized_command_only_disconnects_its_sender() {
+        let host = NetworkSession::host(PROTOCOL, Connectivity::DirectOnly).unwrap();
+        wait_for(&host, |state| matches!(state, NetworkState::Hosting { .. })).await;
+        let code = host.invite_code().unwrap();
+        let guest = NetworkSession::join(PROTOCOL, &code, Connectivity::DirectOnly).unwrap();
+        wait_for(&guest, |s| matches!(s, NetworkState::GuestConnected(_))).await;
+        let invite = Invitation::parse(&code).unwrap();
+        let endpoint = Endpoint::builder(presets::Minimal)
+            .relay_mode(RelayMode::Disabled)
+            .bind()
+            .await
+            .unwrap();
+        let address = decode_address(invite.address()).unwrap();
+        let connection = endpoint
+            .connect(address, PROTOCOL.0.as_bytes())
+            .await
+            .unwrap();
+        request_authorization(&connection, &invite.proof())
+            .await
+            .unwrap();
+        assert_eq!(host.lobby().players.len(), 3);
+        let mut stream = connection.open_uni().await.unwrap();
+        stream.write_all(&u32::MAX.to_le_bytes()).await.unwrap();
+        timeout(HANDSHAKE_TIMEOUT, connection.closed())
+            .await
+            .unwrap();
+        timeout(HANDSHAKE_TIMEOUT, async {
+            while host.lobby().players.len() != 2 {
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        })
+        .await
+        .unwrap();
+        assert!(host.take_commands().is_empty());
+        assert!(matches!(guest.state(), NetworkState::GuestConnected(_)));
+        endpoint.close().await;
         guest.stop_and_join().unwrap();
         host.stop_and_join().unwrap();
     }

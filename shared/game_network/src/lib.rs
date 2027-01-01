@@ -1,10 +1,12 @@
 //! Network invitation and authorization primitives. No Bevy or graphics dependencies.
 
 mod gameplay;
+mod reliable;
 mod transport;
 pub use gameplay::{
     CAPACITY, HOST_ID, Lobby, PlayerId, PlayerInput, PlayerPose, WorldSnapshot, player_name,
 };
+pub use reliable::{MAX_COMMAND, MAX_SHARED_STATE};
 pub use transport::{
     Connectivity, NetworkError, NetworkSession, NetworkState, PathKind, SessionProtocol,
 };

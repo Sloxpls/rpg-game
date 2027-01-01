@@ -197,7 +197,6 @@ fn sample_guest(
     yaw: Res<ViewYaw>,
     manual: Res<ManualYawDelta>,
     mut sample: ResMut<GuestSample>,
-    request: Option<Res<crate::gear::Request>>,
 ) {
     if mode.is_none_or(|mode| mode.authoritative) {
         return;
@@ -216,7 +215,6 @@ fn sample_guest(
         yaw: yaw.0.rem_euclid(std::f32::consts::TAU),
         look: sample.look,
         jump_count: sample.jumps,
-        command: request.map_or(0, |r| r.0),
         sprint: actions.sprint,
         slow: actions.slow,
         crouch: actions.crouch,
