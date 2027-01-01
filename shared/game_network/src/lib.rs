@@ -35,9 +35,9 @@ pub enum InviteError {
 impl std::fmt::Display for InviteError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str(match self {
-            Self::Malformed => "Invalid invitation",
+            Self::Malformed => "Invalid invitation. Copy the full rpg1: code.",
             Self::UnsupportedVersion => "Incompatible invitation or game version",
-            Self::Expired => "Invitation has expired",
+            Self::Expired => "Invitation has expired. Ask the host to copy a new code.",
             Self::Unauthorized => "Invitation was rejected",
             Self::RandomnessUnavailable => "Could not generate a secure invitation",
             Self::ClockUnavailable => "System clock is unavailable",
@@ -61,7 +61,16 @@ impl Invitation {
     }
 
     fn parse_at(code: &str, now: u64) -> Result<Self, InviteError> {
+        // A chat client may wrap a long clipboard value or quote the whole code.
+        if code.len() > MAX_CODE_LEN * 2 {
+            return Err(InviteError::Malformed);
+        }
         let code = code.trim();
+        let code = [('"', '"'), ('“', '”'), ('”', '”'), ('\x60', '\x60')]
+            .into_iter()
+            .find_map(|(left, right)| code.strip_prefix(left)?.strip_suffix(right))
+            .unwrap_or(code);
+        let code: String = code.chars().filter(|c| !c.is_whitespace()).collect();
         if code.len() > MAX_CODE_LEN {
             return Err(InviteError::Malformed);
         }
@@ -214,6 +223,16 @@ mod tests {
         assert_eq!(restored.address(), "public-endpoint");
         assert!(restored.proof() == invite.proof());
         assert_eq!(issuer.authorize_at(&restored.proof(), now), Ok(()));
+    }
+
+    #[test]
+    fn copied_invitation_accepts_wrapping_but_not_multiple_codes() {
+        let invite = InviteIssuer::default().issue("endpoint".into()).unwrap();
+        let code = invite.code();
+        let wrapped = format!("\"{}\r\n {}\"", &code[..20], &code[20..]);
+        let decoded = Invitation::parse(&wrapped).unwrap();
+        assert!(decoded.proof() == invite.proof());
+        assert!(Invitation::parse(&format!("{code}\n{code}")).is_err());
     }
 
     #[test]

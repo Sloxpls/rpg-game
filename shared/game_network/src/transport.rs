@@ -342,6 +342,41 @@ async fn run(
     let _ = timeout(Duration::from_secs(3), endpoint.close()).await;
 }
 
+// Iroh 1.7 serializes RelayUrl as a newtype but reads a plain URL string.
+// Keep the rpg1 wire format readable by guests using the default RON decoder.
+fn encode_address(address: &EndpointAddr) -> Result<String, NetworkError> {
+    ron::Options::default()
+        .with_default_extension(ron::extensions::Extensions::UNWRAP_NEWTYPES)
+        .to_string(address)
+        .map_err(|_| NetworkError::NoAddress)
+}
+
+fn decode_address(encoded: &str) -> Result<EndpointAddr, InviteError> {
+    if let Ok(address) = ron::from_str(encoded) {
+        return Ok(address);
+    }
+    // Older hosts wrote Relay(("url")). Only unwrap that exact field,
+    // then validate the entire endpoint with the same typed decoder.
+    let mut fixed = String::new();
+    let mut rest = encoded;
+    while let Some((before, after)) = rest.split_once("Relay((\"") {
+        let (url, tail) = after.split_once("\"))").ok_or(InviteError::Malformed)?;
+        if url.contains('"') {
+            return Err(InviteError::Malformed);
+        }
+        fixed.push_str(before);
+        fixed.push_str("Relay(\"");
+        fixed.push_str(url);
+        fixed.push_str("\")");
+        rest = tail;
+    }
+    if fixed.is_empty() {
+        return Err(InviteError::Malformed);
+    }
+    fixed.push_str(rest);
+    ron::from_str(&fixed).map_err(|_| InviteError::Malformed)
+}
+
 async fn host(
     endpoint: &Endpoint,
     connectivity: Connectivity,
@@ -373,9 +408,10 @@ async fn host(
     if !relay_ready && address.ip_addrs().next().is_none() {
         return Err(NetworkError::NoAddress);
     }
-    let serialized = ron::to_string(&address).map_err(|_| NetworkError::NoAddress)?;
+    let serialized = encode_address(&address)?;
     let mut issuer = InviteIssuer::default();
-    let invite = issuer.issue(serialized)?;
+    let invite = issuer.issue(serialized.clone())?;
+    let mut renew_at = tokio::time::Instant::now() + crate::INVITE_LIFETIME;
     updates.send_modify(|snapshot| {
         snapshot.invite = Some(invite);
         snapshot.state = NetworkState::Hosting { relay_ready };
@@ -383,6 +419,12 @@ async fn host(
     let mut peers = tokio::task::JoinSet::new();
     loop {
         tokio::select! {
+            _ = tokio::time::sleep_until(renew_at) => {
+                // A new invitation does not disconnect already admitted players.
+                let next = issuer.issue(serialized.clone())?;
+                updates.send_modify(|snapshot| snapshot.invite = Some(next));
+                renew_at = tokio::time::Instant::now() + crate::INVITE_LIFETIME;
+            }
             incoming = endpoint.accept() => {
                 let Some(incoming) = incoming else { break; };
                 let Ok(Ok(connection)) = timeout(HANDSHAKE_TIMEOUT, incoming).await else { continue; };
@@ -470,8 +512,7 @@ async fn join(
     updates: &watch::Sender<Snapshot>,
     game: &Arc<Mutex<GameState>>,
 ) -> Result<NetworkState, NetworkError> {
-    let address: EndpointAddr =
-        ron::from_str(invite.address()).map_err(|_| InviteError::Malformed)?;
+    let address = decode_address(invite.address())?;
     if address.ip_addrs().next().is_none() && address.relay_urls().next().is_none() {
         return Err(NetworkError::NoAddress);
     }
@@ -605,6 +646,25 @@ async fn guest_peer(
 mod tests {
     use super::*;
 
+    #[test]
+    fn internet_invitation_round_trips_relay_and_multiple_ips() {
+        let address = EndpointAddr::new(iroh::SecretKey::from_bytes(&[7; 32]).public())
+            .with_relay_url("https://relay.example.org./".parse().unwrap())
+            .with_ip_addr("192.0.2.1:12345".parse().unwrap())
+            .with_ip_addr("192.168.0.2:12345".parse().unwrap());
+        let mut issuer = InviteIssuer::default();
+        let legacy = ron::to_string(&address).unwrap();
+        assert_eq!(decode_address(&legacy).unwrap(), address);
+        let invite = issuer.issue(encode_address(&address).unwrap()).unwrap();
+        let parsed = Invitation::parse(&invite.code()).unwrap();
+        assert_eq!(
+            ron::from_str::<EndpointAddr>(parsed.address()).unwrap(),
+            address
+        );
+        assert_eq!(decode_address(parsed.address()).unwrap(), address);
+        assert!(issuer.authorize(&parsed.proof()).is_ok());
+    }
+
     async fn wait_for(session: &NetworkSession, predicate: impl Fn(NetworkState) -> bool) {
         timeout(Duration::from_secs(25), async {
             loop {
@@ -616,6 +676,24 @@ mod tests {
         })
         .await
         .expect("network state transition timed out");
+    }
+
+    #[tokio::test]
+    async fn guest_can_join_an_older_host_with_a_mixed_address_invite() {
+        let host = NetworkSession::host(Connectivity::DirectOnly).unwrap();
+        wait_for(&host, |state| matches!(state, NetworkState::Hosting { .. })).await;
+        let mut invite = Invitation::parse(&host.invite_code().unwrap()).unwrap();
+        let mixed = decode_address(invite.address())
+            .unwrap()
+            .with_relay_url("https://relay.example.org./".parse().unwrap());
+        invite.address = ron::to_string(&mixed).unwrap();
+        // Keep the connection local while exercising the internet code format.
+        let guest = NetworkSession::join(&invite.code(), Connectivity::DirectOnly).unwrap();
+        wait_for(&guest, |s| !matches!(s, NetworkState::Starting)).await;
+        assert!(matches!(guest.state(), NetworkState::GuestConnected(_)));
+        assert_eq!(host.lobby().players.len(), 2);
+        guest.stop_and_join().unwrap();
+        host.stop_and_join().unwrap();
     }
 
     #[tokio::test]

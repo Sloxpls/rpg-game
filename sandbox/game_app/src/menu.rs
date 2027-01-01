@@ -201,6 +201,8 @@ impl Selection {
     }
 
     fn join_code(&mut self, code: &str) {
+        // A failed previous attempt must not mask a new clipboard error.
+        self.session = None;
         match NetworkSession::join(code, self.connectivity) {
             Ok(session) => {
                 self.session = Some(session);
@@ -215,7 +217,7 @@ impl Selection {
         let message = match (self.screen, state) {
             (Screen::Main, _) => HELP.into(),
             (Screen::Host, Some(NetworkState::Starting)) => "Starting private session. Checking relay connectivity...".into(),
-            (Screen::Host, Some(NetworkState::Hosting { relay_ready: true })) => "Copy the invitation and share it privately. Valid for 15 minutes.\nSelect Start Game when ready.".into(),
+            (Screen::Host, Some(NetworkState::Hosting { relay_ready: true })) => "Share privately. Copy again after the code rotates every 15 minutes.\nSelect Start Game when ready.".into(),
             (Screen::Host, Some(NetworkState::Hosting { relay_ready: false })) => "Hosting (direct addresses only). Relay is unavailable.\nCopy the invitation to test LAN/direct connectivity.".into(),
             (Screen::Host, Some(NetworkState::HostConnected(path))) => if self.session.as_ref().unwrap().lobby().players.len() == 2 { format!("Guest connected ({}). Copy Invite or Start Game.", describe_path(path)) } else { "Guests connected. Copy Invite or Start Game.".into() },
             (Screen::Join, Some(NetworkState::Starting)) => "Connecting to host...".into(),
