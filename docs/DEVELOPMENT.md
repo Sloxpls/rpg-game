@@ -78,7 +78,7 @@ For a focused edit, select one crate with `cargo test -p game_player` or `cargo 
 
 ## Package move verification
 
-For [M1.01](../ENGINE_MIGRATION_PLAN.md#step-2-package-move), compare the same revision before and after relocation. Keep the build profile, driver, resolution, settings and capture names consistent. Preserve the first captures separately before the second run overwrites them.
+Use the [M1.01 package map](../ENGINE_MIGRATION_PLAN.md#step-2-package-move) as a reference for future moves. Compare the same revision before and after relocation. Keep the build profile, driver, resolution, settings and capture names consistent. Preserve the first captures separately before the second run overwrites them.
 
 | Check | Expected result |
 | --- | --- |
@@ -88,7 +88,7 @@ For [M1.01](../ENGINE_MIGRATION_PLAN.md#step-2-package-move), compare the same r
 | [Winter drive](#winter-drive-smoke-test), [framing](#camera-framing) and [desktop checks](#desktop-regression-checks) | Same menu, driving, parking, recovery, camera views, debug overlays and launch behavior. |
 | [Private sessions](#network-verification) | Local direct connection, independent cameras, host and guest views, shutdown and return to the menu. Record MP.04 separately. |
 
-The binary resolves `config/`, `content/` and `assets/` from the working directory. Cargo runs package tests from their package directories. Several tests use `../../` and hidden-window probes set the working directory relative to `CARGO_MANIFEST_DIR`. Keep both directory depths intact. The launchers, CI exclusions and profiler also rely on package names.
+Every package under `engine/` and `sandbox/` sits two levels below the root. The binary resolves `config/`, `content/` and `assets/` from the working directory. Cargo runs package tests from their package directories. Several tests use `../../` and hidden-window probes set the working directory relative to `CARGO_MANIFEST_DIR`. Keep both directory depths intact. The launchers, CI exclusions and profiler also rely on package names.
 
 ## Graphics quality probes
 
@@ -164,12 +164,14 @@ Inspect `target/shader-<variant>-default.png`; the valid variant also captures `
 
 ## PBR texture material probes
 
+Run each probe by its full test name with `--exact`. A filter of `material_probe` also selects the depth and surface probes. Running three window event loops in one process fails with `RecreationAttempt` on Windows.
+
 The existing material palette accepts the named PBR format documented in [Asset pipeline](ASSET_PIPELINE.md), while preserving legacy color tuples. The desktop probe creates PNGs and material definitions in a unique asset directory under `target`, without changing the shipped sandbox.
 
 ```powershell
 foreach ($variant in 'reference','maps','scaled','reload') {
     $env:RPG_MATERIAL_PROBE = $variant
-    cargo test -p game_app --bin game_app material_probe -- --ignored --nocapture
+    cargo test --locked -p game_app --bin game_app material_probe::material_probe -- --exact --ignored --nocapture
     if ($LASTEXITCODE -ne 0) { throw "Material probe failed: $variant" }
 }
 Remove-Item Env:RPG_MATERIAL_PROBE
@@ -186,7 +188,7 @@ Run the height probe variants in separate desktop processes from the workspace r
 ```powershell
 foreach ($variant in 'flat','occlusion','relief','geometry','scaled','reload') {
     $env:RPG_HEIGHT_PROBE = $variant
-    cargo test -p game_app --bin game_app height_probe -- --ignored --nocapture
+    cargo test --locked -p game_app --bin game_app material_probe::depth::height_probe -- --exact --ignored --nocapture
     if ($LASTEXITCODE -ne 0) { throw "Height probe failed: $variant" }
 }
 Remove-Item Env:RPG_HEIGHT_PROBE
@@ -203,7 +205,7 @@ Run each desktop variant in a separate process from the workspace root:
 ```powershell
 foreach ($variant in 'native','hdr','bloom','scaled','reload') {
     $env:RPG_SURFACE_PROBE = $variant
-    cargo test -p game_app --bin game_app surface_probe -- --ignored --nocapture
+    cargo test --locked -p game_app --bin game_app material_probe::surface::surface_probe -- --exact --ignored --nocapture
     if ($LASTEXITCODE -ne 0) { throw "Surface probe failed: $variant" }
 }
 Remove-Item Env:RPG_SURFACE_PROBE

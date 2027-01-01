@@ -1,33 +1,33 @@
 # Where to change the sandbox
 
-The links below point to the working tree. Consult [runtime order](ARCHITECTURE.md#runtime-order) for scheduling and [the migration map](../ENGINE_MIGRATION_PLAN.md#step-2-package-move) for proposed destinations. Run Cargo commands from the workspace root.
+See [runtime order](ARCHITECTURE.md#runtime-order) for scheduling and the [package map](../ENGINE_MIGRATION_PLAN.md#step-2-package-move) for ownership and remaining dependencies on sandbox behavior. Run Cargo commands from the workspace root.
 
 ## Current package owners
 
 | Package | Start here | Focused coverage |
 | --- | --- | --- |
-| [game_app](../crates/game_app/src/main.rs) | Plugin composition, app startup and the camera clearance bridge. [Display](../crates/game_app/src/display.rs) owns window settings and frame pacing. [Menu](../crates/game_app/src/menu.rs), [cursor](../crates/game_app/src/cursor.rs) and [multiplayer](../crates/game_app/src/multiplayer.rs) own desktop sessions and ECS replication. | `cargo test --locked -p game_app --bin game_app` for menu, networking and collision. [meadow.rs](../crates/game_app/tests/meadow.rs) also covers winter riding and re-entry. |
-| [game_core](../crates/game_core/src/lib.rs) | Shared states, action and motion contracts, actor markers, system sets, [RON and ID helpers](../crates/game_core/src/content.rs). | ID validation. Check all consumers of a changed type. |
-| [game_world](../crates/game_world/src/lib.rs) | `Area::load`, validation and `WorldPlugin`. See [area definitions](CONTENT_SYSTEM.md). | Invalid geometry, [headless load and unload](../crates/game_world/tests/sandbox.rs). |
-| [game_input](../crates/game_input/src/lib.rs) | `DesktopInputPlugin`, [bindings](../crates/game_input/src/bindings.rs), [debug routing](../crates/game_input/src/debug.rs). | Physical keys, stick dead zone, pointer release and optional debug handoff. |
-| [game_player](../crates/game_player/src/lib.rs) | `PlayerPlugin`, bounds, `spawn_guest`, walking, riding, parking and teleport. | Steering and movement without devices or physics. App tests cover the combined controller. |
-| [game_camera](../crates/game_camera/src/lib.rs) | `OrbitPlugin`, view yaw, presets, sight line and camera recovery. | Configuration and zoom. See [framing example](../crates/game_app/examples/camera_framing.rs). |
-| [game_physics](../crates/game_physics/src/lib.rs) | Avian body creation, [settings](../crates/game_physics/src/settings.rs), [capsule and sled clearance](../crates/game_physics/src/controller.rs), [queries](../crates/game_physics/src/queries.rs) and [collider overlay](../crates/game_physics/src/debug.rs). | [Contacts](../crates/game_physics/src/contacts.rs) and [fixed-step drop tests](../crates/game_physics/tests/drop.rs). |
-| [game_rendering](../crates/game_rendering/src/lib.rs) | Presentation, lighting, fog and main camera creation. See the visual modules below. | Material, quality and avatar tests plus [desktop probes](DEVELOPMENT.md#graphics-quality-probes). |
-| [game_network](../crates/game_network/src/lib.rs) | Invitation format and authorization, [Iroh worker](../crates/game_network/src/transport.rs), [lobby, input and snapshot data](../crates/game_network/src/gameplay.rs). No ECS dependency. | [Two-process tests](../crates/game_network/tests/two_process.rs) and [network verification](DEVELOPMENT.md#network-verification). |
+| [game_app](../sandbox/game_app/src/main.rs) | Plugin composition, app startup and the camera clearance bridge. [Display](../sandbox/game_app/src/display.rs) owns window settings and frame pacing. [Menu](../sandbox/game_app/src/menu.rs), [cursor](../sandbox/game_app/src/cursor.rs) and [multiplayer](../sandbox/game_app/src/multiplayer.rs) own desktop sessions and ECS replication. | `cargo test --locked -p game_app --bin game_app` for menu, networking and collision. [meadow.rs](../sandbox/game_app/tests/meadow.rs) also covers winter riding and re-entry. |
+| [game_core](../engine/game_core/src/lib.rs) | Shared states, action and motion contracts, actor markers, system sets, [RON and ID helpers](../engine/game_core/src/content.rs). | ID validation. Check all consumers of a changed type. |
+| [game_world](../sandbox/game_world/src/lib.rs) | `Area::load`, validation and `WorldPlugin`. See [area definitions](CONTENT_SYSTEM.md). | Invalid geometry, [headless load and unload](../sandbox/game_world/tests/sandbox.rs). |
+| [game_input](../engine/game_input/src/lib.rs) | `DesktopInputPlugin`, [bindings](../engine/game_input/src/bindings.rs), [debug routing](../engine/game_input/src/debug.rs). | Physical keys, stick dead zone, pointer release and optional debug handoff. |
+| [game_player](../sandbox/game_player/src/lib.rs) | `PlayerPlugin`, bounds, `spawn_guest`, walking, riding, parking and teleport. | Steering and movement without devices or physics. App tests cover the combined controller. |
+| [game_camera](../engine/game_camera/src/lib.rs) | `OrbitPlugin`, view yaw, presets, sight line and camera recovery. | Configuration and zoom. See [framing example](../sandbox/game_app/examples/camera_framing.rs). |
+| [game_physics](../engine/game_physics/src/lib.rs) | Avian body creation, [settings](../engine/game_physics/src/settings.rs), [capsule and sled clearance](../engine/game_physics/src/controller.rs), [queries](../engine/game_physics/src/queries.rs) and [collider overlay](../engine/game_physics/src/debug.rs). | [Contacts](../engine/game_physics/src/contacts.rs) and [fixed-step drop tests](../engine/game_physics/tests/drop.rs). |
+| [game_rendering](../engine/game_rendering/src/lib.rs) | Presentation, lighting, fog and main camera creation. See the visual modules below. | Material, quality and avatar tests plus [desktop probes](DEVELOPMENT.md#graphics-quality-probes). |
+| [game_network](../sandbox/game_network/src/lib.rs) | Invitation format and authorization, [Iroh worker](../sandbox/game_network/src/transport.rs), [lobby, input and snapshot data](../sandbox/game_network/src/gameplay.rs). No ECS dependency. | [Two-process tests](../sandbox/game_network/tests/two_process.rs) and [network verification](DEVELOPMENT.md#network-verification). |
 
 ## Presentation and diagnostics
 
 | Task | Entry point |
 | --- | --- |
-| Material definitions, image references, fallback and reload | [material.rs](../crates/game_rendering/src/material.rs) and [asset pipeline](ASSET_PIPELINE.md) |
-| Scene scale, MSAA, texture sampling, shadows and post-processing | [quality.rs](../crates/game_rendering/src/quality.rs) and [window.ron](../config/window.ron) |
-| Avatar gait, riding pose and sled geometry | [avatar.rs](../crates/game_rendering/src/avatar.rs) |
-| Procedural grass geometry and culling | [grass.rs](../crates/game_rendering/src/grass.rs) |
-| Custom WGSL preview | [shader_preview.rs](../crates/game_rendering/src/shader_preview.rs) and [preview.wgsl](../assets/shaders/preview.wgsl) |
-| GPU timestamps, opaque commands and triangle counts | [gpu_time.rs](../crates/game_rendering/src/gpu_time.rs) and [draws.rs](../crates/game_rendering/src/gpu_time/draws.rs) under `gpu-timing` |
-| F1–F5, free flight, inspection and memory | [debug.rs](../crates/game_app/src/debug.rs), [console.rs](../crates/game_app/src/debug/console.rs) and [memory.rs](../crates/game_app/src/debug/memory.rs) |
-| CPU profiling | [profiler.rs](../crates/game_app/src/profiler.rs) filters ECS spans by the `game_` prefix. [profile-systems](DEVELOPMENT.md#cpu-profiling) enables debug tools. |
+| Material definitions, image references, fallback and reload | [material.rs](../engine/game_rendering/src/material.rs) and [asset pipeline](ASSET_PIPELINE.md) |
+| Scene scale, MSAA, texture sampling, shadows and post-processing | [quality.rs](../engine/game_rendering/src/quality.rs) and [window.ron](../config/window.ron) |
+| Avatar gait, riding pose and sled geometry | [avatar.rs](../engine/game_rendering/src/avatar.rs) |
+| Procedural grass geometry and culling | [grass.rs](../engine/game_rendering/src/grass.rs) |
+| Custom WGSL preview | [shader_preview.rs](../engine/game_rendering/src/shader_preview.rs) and [preview.wgsl](../assets/shaders/preview.wgsl) |
+| GPU timestamps, opaque commands and triangle counts | [gpu_time.rs](../engine/game_rendering/src/gpu_time.rs) and [draws.rs](../engine/game_rendering/src/gpu_time/draws.rs) under `gpu-timing` |
+| F1–F5, free flight, inspection and memory | [debug.rs](../sandbox/game_app/src/debug.rs), [console.rs](../sandbox/game_app/src/debug/console.rs) and [memory.rs](../sandbox/game_app/src/debug/memory.rs) |
+| CPU profiling | [profiler.rs](../sandbox/game_app/src/profiler.rs) filters ECS spans by the `game_` prefix. [profile-systems](DEVELOPMENT.md#cpu-profiling) enables debug tools. |
 
 ## Movement and camera tuning
 
@@ -67,6 +67,6 @@ The area supplies the mounted start. game_input maps controls to actions and gam
 
 Start in the package that owns the state. Use a plugin when the behavior needs independent registration. A crate makes sense when it keeps dependencies isolated or gives the feature its own testable boundary.
 
-The current workspace discovers `crates/*`. A Bevy adapter inherits the workspace version and enables only the needed features. A plain Rust library can omit Bevy, as `game_network` does. Only `game_app` combines features. Other packages can depend locally only on `game_core`. Put composition tests under [game_app/tests](../crates/game_app/tests/) or beside private app systems.
+The workspace discovers `engine/*` and `sandbox/*`. Place engine adapters in `engine/` and Winter Valley rules and composition in `sandbox/`. A Bevy adapter inherits the workspace version and enables only the needed features. A plain Rust library can omit Bevy, as `game_network` does. Only `game_app` combines features. Other packages can depend locally only on `game_core`. Put composition tests under [game_app/tests](../sandbox/game_app/tests/) or beside private app systems.
 
 Review any lockfile diff, update this map and run the [checks](DEVELOPMENT.md#full-verification). Revisit the [dependency check](../tools/check-architecture.ps1) and CI together when introducing another application or a new presentation package.

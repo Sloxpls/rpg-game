@@ -1,11 +1,11 @@
 # Working in rpg-game
 
-Read [README.md](README.md), [Architecture](docs/ARCHITECTURE.md), [Modules](docs/MODULES.md) and the relevant Cargo manifests before editing. Check the source, tests and config for current behavior. Use [ENGINE_MIGRATION_PLAN.md](ENGINE_MIGRATION_PLAN.md) as design guidance. Its proposed paths and game concepts are future work. The current desktop entry point is `crates/game_app/src/main.rs`.
+Read [README.md](README.md), [Architecture](docs/ARCHITECTURE.md), [Modules](docs/MODULES.md) and the relevant Cargo manifests before editing. Check the source, tests and config for current behavior. Use [ENGINE_MIGRATION_PLAN.md](ENGINE_MIGRATION_PLAN.md) as design guidance. The workspace groups engine candidates under `engine/` and sandbox packages under `sandbox/`. The desktop entry point is [sandbox/game_app/src/main.rs](sandbox/game_app/src/main.rs).
 
 ## Scope and approvals
 
 - Use [ROADMAP.md](docs/ROADMAP.md) as the single checklist. Follow “How we work” for selection, approval, blockers and verification. Keep setup and review tasks separate from implementation progress. Start only the approved checkpoint or related batch.
-- Keep layout changes separate from changes to behavior, public contracts, simulation timing or dependencies. For M1.01 preserve package names, source bytes, content roots, launcher commands, CI coverage and the headless build. See [decision 013](docs/decisions/013-engine-boundaries.md).
+- Keep layout changes separate from changes to behavior, public contracts, simulation timing or dependencies. Preserve the two-level package layout, root content paths, launcher commands, CI coverage and headless build. See [decision 013](docs/decisions/013-engine-boundaries.md).
 - Confirm new gameplay requirements with the owner. Keep [GAME_DESIGN.md](docs/GAME_DESIGN.md) undefined until approved. Treat the two game directions as proposed tests of reuse.
 
 ## Shared repository workflow

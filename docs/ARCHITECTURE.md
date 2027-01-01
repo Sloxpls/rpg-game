@@ -1,6 +1,6 @@
 # Sandbox architecture
 
-[Winter Valley](../README.md) runs as one Bevy application. This document describes the current code. See the [package move](../ENGINE_MIGRATION_PLAN.md#step-2-package-move) for proposed paths and [decision 013](decisions/013-engine-boundaries.md) for the later split.
+[Winter Valley](../README.md) runs as one Bevy application. The [engine packages](../engine/) hold shared contracts and adapters. The [sandbox packages](../sandbox/) own the desktop app, player, world and network prototype. The [package map](../ENGINE_MIGRATION_PLAN.md#step-2-package-move) identifies the sandbox assumptions still present in the engine. See [decision 013](decisions/013-engine-boundaries.md) for the planned separation.
 
 ## Dependency direction
 
@@ -12,9 +12,9 @@ game_app
   └─ game_network                            (no local dependencies)
 ```
 
-Arrows represent Cargo dependencies. [game_app](../crates/game_app/src/main.rs) composes plugins and connects features that cannot import each other. For example, the app reads the desired camera sight line from `game_camera`, queries `game_physics` and returns an obstruction distance. Camera tests can omit both Avian and rendering.
+Arrows represent Cargo dependencies. [game_app](../sandbox/game_app/src/main.rs) composes plugins and connects features that cannot import each other. For example, the app reads the desired camera sight line from `game_camera`, queries `game_physics` and returns an obstruction distance. Camera tests can omit both Avian and rendering.
 
-[game_core](../crates/game_core/src/lib.rs) holds the shared components, resources, states and scheduling sets plus RON helpers. It also contains sandbox-specific contracts, including `Phase::Sandbox`, `Snowmobile`, `SnowmobileStart` and `NetworkPlay`. The [dependency check](../tools/check-architecture.ps1) enforces package edges and headless dependency limits. It cannot tell whether a shared type belongs to a game.
+[game_core](../engine/game_core/src/lib.rs) holds the shared components, resources, states and scheduling sets plus RON helpers. It also contains sandbox-specific contracts, including `Phase::Sandbox`, `Snowmobile`, `SnowmobileStart` and `NetworkPlay`. The [dependency check](../tools/check-architecture.ps1) enforces package edges and headless dependency limits. It cannot tell whether a shared type belongs to a game.
 
 ## Who owns each update
 
@@ -38,7 +38,7 @@ Shape, body and material descriptors are independent. An invisible collider need
 
 1. **Startup.** `build_app` loads window settings and calls `build_area` with `winter` and `assets`. The desktop menu sets `Phase::Menu` and gates the `ReadActions` set. Without that menu, `WorldPlugin` advances the initial `Loading` state to `Sandbox`. Entering the sandbox spawns the loaded area.
 2. **PreUpdate.** After Bevy device input, the app handles cursor capture and Escape before `ReadActions`. Desktop input samples controls, then optional debug routing can consume them. Orbit reads the result and publishes steering references. The physics adapter attaches bodies to eligible boxes.
-3. **Fixed simulation.** [PhysicsSettings](../crates/game_physics/src/settings.rs) configures the fixed clock and downward gravity. The shipped values are 60 Hz and 9.81 m/s². Avian advances rigid bodies and the adapter reports trigger changes in `FixedPostUpdate`. A frame can contain zero or several fixed steps.
+3. **Fixed simulation.** [PhysicsSettings](../engine/game_physics/src/settings.rs) configures the fixed clock and downward gravity. The shipped values are 60 Hz and 9.81 m/s². Avian advances rigid bodies and the adapter reports trigger changes in `FixedPostUpdate`. A frame can contain zero or several fixed steps.
 4. **Update.** In network play the app synchronizes participants, samples guest input and interpolates replicas before `SpawnPlayer`. Newly walkable geometry supplies the local spawn. The controller attaches non-replica capsules between `SpawnPlayer` and `SteerPlayer`. Steering computes displacement using virtual frame time. Resize, sled clearance and capsule movement run in order after steering. Without the controller, steering applies bounded horizontal movement directly. The renderer builds visual geometry from descriptors.
 5. **PostUpdate.** The host publishes player poses to its worker. Chase computes the desired camera position, the app checks `CheckSightLine`, then orbit resolves the obstruction. The avatar and sled follow the resulting actor poses. Camera and avatar work finish before transform propagation.
 6. **Exit.** `DespawnOnExit` removes scoped area and player entities. Their visual children follow. The sled model has its own exit marker. The network adapter clears `NetworkPlay` and guest samples. Returning to the menu drops the session, clears actions and unpauses virtual time. Re-entry uses the loaded area again.
@@ -51,11 +51,11 @@ During F4 free flight the debug input adapter takes the action sample and leaves
 
 ### Riding and walking
 
-The [player plugin](../crates/game_player/src/lib.rs) interprets `SnowmobileStart` only in singleplayer. `Snowmobile` lives on the player. A missing parked transform means mounted. Dismounting records a pose, clears steering velocity and requests a step to the side. Remounting requires proximity. The [controller](../crates/game_physics/src/controller.rs) shortens travel for the sled's reach before sweeping the same capsule used for walking. The [avatar plugin](../crates/game_rendering/src/avatar.rs) builds and positions the visible machine. This provides a baseline for later vehicle comparisons. It does not simulate a chassis, suspension, traction or a parked rigid body.
+The [player plugin](../sandbox/game_player/src/lib.rs) interprets `SnowmobileStart` only in singleplayer. `Snowmobile` lives on the player. A missing parked transform means mounted. Dismounting records a pose, clears steering velocity and requests a step to the side. Remounting requires proximity. The [controller](../engine/game_physics/src/controller.rs) shortens travel for the sled's reach before sweeping the same capsule used for walking. The [avatar plugin](../engine/game_rendering/src/avatar.rs) builds and positions the visible machine. This provides a baseline for later vehicle comparisons. It does not simulate a chassis, suspension, traction or a parked rigid body.
 
 ### Private sessions
 
-Singleplayer starts no endpoint. Hosting or joining starts the Iroh and Tokio worker. `game_app` owns the clipboard, menu, session handoff and mapping from authenticated session IDs to entities. [game_network](../crates/game_network/src/lib.rs) owns invitation validation, admission, bounded lobby state and datagrams. The ECS adapter exchanges bounded samples through short mutex guards.
+Singleplayer starts no endpoint. Hosting or joining starts the Iroh and Tokio worker. `game_app` owns the clipboard, menu, session handoff and mapping from authenticated session IDs to entities. [game_network](../sandbox/game_network/src/lib.rs) owns invitation validation, admission, bounded lobby state and datagrams. The ECS adapter exchanges bounded samples through short mutex guards.
 
 - The host simulates its local walker and authenticated guests. Guest actors on the host carry `RemotePlayer` and `RemoteControl`. They use the normal steering and capsule systems.
 - On a guest, all walkers including the local one are `Replica` actors. Steering and controller attachment skip them. The first pose snaps into place and later poses blend toward the latest sample. The camera follows the player without `RemotePlayer`.

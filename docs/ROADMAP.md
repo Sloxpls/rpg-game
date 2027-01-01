@@ -1,8 +1,8 @@
 # Engine and games roadmap
 
-**M0 · Architecture review recorded.** [The audit and proposed move](../ENGINE_MIGRATION_PLAN.md) cover the nine packages at `28cfc59`. All still live in `crates/`. This review changes guidance only.
+**M1.01 · Package move verified.** Five packages now live in `engine/` and four in `sandbox/`. The [package map](../ENGINE_MIGRATION_PLAN.md#step-2-package-move) describes what each package still owns. Winter Valley remains the playable sandbox.
 
-**Next proposed batch — M1.01, move packages without changing behavior.** Await owner approval. Do not start by refactoring the controller, replacing Iroh or creating two empty games. MP.04 still needs two-network testing. Its result does not gate the package move.
+**Next proposed batch — M1.02, isolate riding from walking.** Await owner approval. Start with a walking test that omits sled state and use the winter drive as the riding baseline. MP.04 remains open for public relay and two-network testing.
 
 [Architecture](ARCHITECTURE.md) · [Module map](MODULES.md) · [Development checks](DEVELOPMENT.md#full-verification) · [Decision 013](decisions/013-engine-boundaries.md) · [Existing checkpoints](#existing-checkpoints)
 
@@ -18,8 +18,8 @@
 
 | Milestone | Outcome | Status and related work |
 | --- | --- | --- |
-| M0 | [Audit](../ENGINE_MIGRATION_PLAN.md#step-1-audit) and [boundary proposal](decisions/013-engine-boundaries.md) | Review only. No packages moved. |
-| M1 | [Workspace and consumer boundaries](#m1-workspace-and-consumer-boundaries) | M1.01 proposed next. Preserve phases 0–4, graphics through 5.27 and walking co-op. |
+| M0 | [Audit](../ENGINE_MIGRATION_PLAN.md#step-1-audit) and [boundary proposal](decisions/013-engine-boundaries.md) | Review complete. |
+| M1 | [Workspace and consumer boundaries](#m1-workspace-and-consumer-boundaries) | M1.01 verified. M1.02 proposed next. Preserve phases 0–4, graphics through 5.27 and walking co-op. |
 | M2 | [Physics validation](#m2-through-m5-simulation) | Extend phase 3 with measurements and missing cases. |
 | M3 | Reusable mechanics | Compare with current winter driving. Requires M2 evidence. |
 | M4 | Object definitions and characters | Build from 4, 6, 7 and 11. |
@@ -31,9 +31,13 @@
 
 ## M1 workspace and consumer boundaries
 
-- [ ] **M1.01** Move the existing packages according to the [move map](../ENGINE_MIGRATION_PLAN.md#step-2-package-move). Preserve source bytes, package names, 14 local edges, features, lockfile, fixtures and launch commands. Compare metadata and all [acceptance checks](../ENGINE_MIGRATION_PLAN.md#acceptance) before and after the move. No new game entry points in this batch.
+- [x] **M1.01** Move the existing packages according to the [move map](../ENGINE_MIGRATION_PLAN.md#step-2-package-move). Preserve source bytes, package names, 14 local edges, features, lockfile, fixtures and launch commands. Compare metadata and all [acceptance checks](../ENGINE_MIGRATION_PLAN.md#acceptance) before and after the move. No new game entry points in this batch.
 - [ ] **M1.02** Isolate sandbox policy in separately reviewed pieces. Start with riding. Prove walking without sled state and unchanged winter steering, braking, obstacle clearance, parking, remounting and re-entry. Keep menu state, game-specific bindings, roster policy and concrete visuals with the consumer. Verify per-mode ownership in [Architecture](ARCHITECTURE.md).
 - [ ] **M1.03** Prove independent composition. Launch minimal RPG and snowmobile consumers separately with their own startup and content selection. Neither may depend on the other or the sandbox. Retain the sandbox, test an invalid dependency edge and demonstrate simulation without desktop plugins. Update the checker and CI alongside new composition roots.
+
+**M1.01 verification on Windows against `f96d0b8`.** All 44 Rust files, the lockfile, configuration, content and assets matched by hash. After normalizing paths, Cargo reported the same nine packages, 14 targets, 14 local dependencies and features. Workspace, architecture, headless and feature checks passed before and after the move. Both runs passed 73 regular tests and all ten desktop probes run separately, including local host and guest windows. Both launchers worked.
+
+All nine winter positions and parked states, 30 camera measurements and six framing images matched exactly. Live overlays and session startup varied with timing. The public-relay diagnostic stays separate under MP.04.
 
 ## M2 through M5 simulation
 

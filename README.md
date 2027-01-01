@@ -1,8 +1,8 @@
 # Winter Valley · Rust game sandbox
 
-Winter Valley is a playable test bed for character movement, snowmobile driving, rendering and private walking co-op. The project is working toward a modular Bevy engine for a fantasy RPG and a snowmobile game. Today, one desktop app runs the sandbox. The two game designs and the folder move are proposals.
+Winter Valley is a playable test bed for character movement, snowmobile driving, rendering and private walking co-op. The project is working toward a modular Bevy engine for a fantasy RPG and a snowmobile game. Today, one desktop app runs the sandbox. The two game designs remain proposals.
 
-**For contributors** · [Current architecture](docs/ARCHITECTURE.md) · [Where to make changes](docs/MODULES.md) · [Migration proposal](ENGINE_MIGRATION_PLAN.md) · [Roadmap](docs/ROADMAP.md)
+**For contributors** · [Current architecture](docs/ARCHITECTURE.md) · [Where to make changes](docs/MODULES.md) · [Engine migration](ENGINE_MIGRATION_PLAN.md) · [Roadmap](docs/ROADMAP.md)
 
 ## Run the sandbox
 
@@ -42,7 +42,8 @@ Scroll up to move closer and down to see more of the landscape. The camera start
 
 | Location | Purpose |
 | --- | --- |
-| [crates/](crates/) | Nine Cargo packages. [game_app](crates/game_app/src/main.rs) composes the desktop plugins. |
+| [engine/](engine/) | Five packages for shared contracts, camera, input, physics and rendering. Some [sandbox-specific behavior](ENGINE_MIGRATION_PLAN.md#step-2-package-move) still lives here. |
+| [sandbox/](sandbox/) | [game_app](sandbox/game_app/src/main.rs) composes the desktop plugins. The other three packages implement player movement, world loading and private sessions. |
 | [config/](config/) | Window, controls, movement, camera and physics settings read at startup. |
 | [content/areas/](content/areas/) | [Area definitions](docs/CONTENT_SYSTEM.md) for winter, meadow and test. |
 | [assets/](assets/) | [Materials, textures and shaders](docs/ASSET_PIPELINE.md) resolved by rendering. |

@@ -1,6 +1,6 @@
 # 013 · Separate the sandbox from reusable engine code in stages
 
-**Proposed for M1.** The workspace at `28cfc59` still uses `crates/*`. [Decision 002](002-feature-boundaries.md) and the existing dependency check continue to apply.
+**Accepted for M1.01.** The workspace now uses `engine/*` and `sandbox/*`. Further separation in M1.02 and M1.03 remains proposed. [Decision 002](002-feature-boundaries.md) and the existing dependency check continue to apply.
 
 ## Why split in stages
 
@@ -8,7 +8,7 @@ The sandbox already proves that physics, world loading and movement can run with
 
 The two candidate games need different rules. A fantasy character should be able to walk on a slope without importing a snowmobile, and a vehicle test should run without the Winter Valley menu or a network session.
 
-## Proposed sequence
+## Migration sequence
 
 1. **Move packages first.** Keep one Cargo workspace, the existing names and two directory levels per package. Group the five infrastructure candidates under `engine/` and four sandbox packages under `sandbox/` as shown in the [move map](../../ENGINE_MIGRATION_PLAN.md#step-2-package-move). Keep the existing dependency edges, features, tests and data roots. This is the entire scope of M1.01.
 2. **Remove sandbox assumptions separately.** Start with mounted movement. Keep the existing behavior under test. Let the sandbox choose when to mount and how to steer. Pass the required clearance to physics and the resulting pose to presentation without making either adapter import sandbox types. Preserve a walking-only composition as a regression case. Repeat for lifecycle, camera targeting, bindings and content ownership. Change a shared contract only with its producers, consumers and tests.
@@ -27,7 +27,7 @@ RPG, snowmobile game, sandbox  →  optional shared gameplay  →  engine
 RPG, snowmobile game, sandbox  ────────────────────────────→  engine
 ```
 
-These arrows describe the intended dependency direction. The [current graph](../ARCHITECTURE.md#dependency-direction) remains in force during M1.01.
+These arrows describe the intended dependency direction. M1.01 preserved the [current graph](../ARCHITECTURE.md#dependency-direction).
 
 ## Costs and alternatives
 
