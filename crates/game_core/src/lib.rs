@@ -35,6 +35,10 @@ pub struct Player;
 #[derive(Component, Default)]
 pub struct Snowmobile {
     pub parked: Option<Transform>,
+    /// Signed front ski angle in radians, positive to the right.
+    pub ski_angle: f32,
+    pub reverse: bool,
+    pub shift_hold: f32,
 }
 
 #[derive(Component)]
@@ -60,6 +64,8 @@ pub struct Actions {
     pub slow: bool,
     pub jump: bool,
     pub toggle_ride: bool,
+    /// Held gear selector. The vehicle owns timing and latching.
+    pub reverse: bool,
     pub brake: bool,
     pub crouch: bool,
     pub orbit_held: bool,

@@ -858,20 +858,24 @@ fn winter_drive() {
                 }
                 356 => {
                     keys.release(KeyCode::KeyE);
-                    keys.press(KeyCode::KeyS);
+                    keys.press(KeyCode::KeyR);
+                }
+                420 => {
+                    keys.release(KeyCode::KeyR);
+                    keys.press(KeyCode::KeyW);
                     keys.press(KeyCode::KeyD);
                 }
-                400 => {
+                464 => {
                     keys.release(KeyCode::KeyD);
-                    keys.release(KeyCode::KeyS);
+                    keys.release(KeyCode::KeyW);
                 }
-                410 | 450 => {
+                474 | 514 => {
                     keys.press(KeyCode::KeyC);
                 }
-                411 | 451 => {
+                475 | 515 => {
                     keys.release(KeyCode::KeyC);
                 }
-                485 => {
+                549 => {
                     keys.press(KeyCode::F2);
                 }
                 _ => (),
@@ -887,7 +891,10 @@ fn winter_drive() {
          mut commands: Commands,
          mut exit: MessageWriter<AppExit>| {
             *frame += 1;
-            if matches!(*frame, 50 | 130 | 170 | 280 | 345 | 405 | 445 | 480 | 510) {
+            if matches!(
+                *frame,
+                50 | 130 | 170 | 280 | 345 | 390 | 418 | 455 | 469 | 509 | 544 | 574
+            ) {
                 let (pose, sled) = riders.single().unwrap();
                 println!(
                     "{} {:?} parked={}",
@@ -901,12 +908,17 @@ fn winter_drive() {
                 match *frame {
                     170 => assert!(pose.translation.y > 2.7),
                     280 => assert!((-46.9..-46.6).contains(&pose.translation.z)),
+                    390 => assert!(!sled.reverse),
+                    418 => assert!(sled.reverse),
+                    455 => assert!(sled.ski_angle > 0.3),
                     345 => assert!(sled.parked.is_some()),
-                    405 => assert!(sled.parked.is_none() && pose.translation.x.abs() > 0.4),
+                    469 => assert!(
+                        sled.reverse && sled.parked.is_none() && pose.translation.x.abs() > 0.4
+                    ),
                     _ => (),
                 }
             }
-            if *frame == 535 {
+            if *frame == 599 {
                 exit.write(AppExit::Success);
             }
         },

@@ -15,7 +15,13 @@ pub struct Bindings {
     pub(super) preset: KeyCode,
     #[serde(default = "ride_key")]
     pub(super) ride: KeyCode,
+    #[serde(default = "reverse_key")]
+    pub(super) reverse: KeyCode,
     pub(super) dead_zone: f32,
+}
+
+fn reverse_key() -> KeyCode {
+    KeyCode::KeyR
 }
 
 fn ride_key() -> KeyCode {
@@ -36,6 +42,7 @@ impl Default for Bindings {
             crouch: vec![ControlLeft, ControlRight],
             preset: KeyC,
             ride: ride_key(),
+            reverse: reverse_key(),
             dead_zone: 0.18,
         }
     }
@@ -61,6 +68,7 @@ impl Bindings {
             self.jump,
             self.preset,
             self.ride,
+            self.reverse,
         ]
         .iter()
         .chain(&self.sprint)

@@ -1,13 +1,22 @@
 use bevy::prelude::*;
 use game_core::{GroundContact, Locomotion, Player, Snowmobile};
 
+mod sled;
+
 pub struct AvatarPlugin;
 
 impl Plugin for AvatarPlugin {
     fn build(&self, app: &mut App) {
         app.add_systems(
             PostUpdate,
-            (avatar, build_sled, position_sled, animate)
+            (
+                avatar,
+                sled::build_sled,
+                sled::position_sled,
+                sled::animate_parts,
+                sled::spray,
+                animate,
+            )
                 .chain()
                 .before(TransformSystems::Propagate),
         );
@@ -170,82 +179,6 @@ fn animate(
                     pose.translation.y = 0.81 - 0.52 * gait.bend - swing * swing * 0.10;
                 }
             }
-        }
-    }
-}
-
-#[derive(Component)]
-struct SledModel(Entity);
-
-fn build_sled(
-    mut commands: Commands,
-    riders: Query<Entity, Added<Snowmobile>>,
-    mut meshes: ResMut<Assets<Mesh>>,
-    mut materials: ResMut<Assets<StandardMaterial>>,
-) {
-    for rider in &riders {
-        let body = commands
-            .spawn((
-                SledModel(rider),
-                DespawnOnExit(game_core::Phase::Sandbox),
-                Transform::default(),
-                Visibility::default(),
-            ))
-            .id();
-        let charcoal = materials.add(Color::srgb(0.055, 0.085, 0.13));
-        let red = materials.add(Color::srgb(0.92, 0.075, 0.04));
-        let alloy = materials.add(Color::srgb(0.47, 0.58, 0.67));
-        let glass = materials.add(Color::srgb(0.09, 0.28, 0.39));
-        let lamp = materials.add(StandardMaterial {
-            emissive: LinearRgba::rgb(3., 0.04, 0.01),
-            ..default()
-        });
-        let cube = meshes.add(Cuboid::new(1., 1., 1.));
-        let mut part = |size: [f32; 3], at: [f32; 3], pitch, color: &Handle<StandardMaterial>| {
-            commands.spawn((
-                ChildOf(body),
-                Mesh3d(cube.clone()),
-                MeshMaterial3d(color.clone()),
-                Transform::from_translation(at.into())
-                    .with_scale(size.into())
-                    .with_rotation(Quat::from_rotation_x(pitch)),
-            ));
-        };
-        part([0.52, 0.34, 1.55], [0., 0.21, 0.38], 0., &charcoal);
-        for i in 0..8 {
-            part(
-                [0.56, 0.055, 0.06],
-                [0., 0.065, -0.28 + i as f32 * 0.19],
-                0.,
-                &alloy,
-            );
-        }
-        part([0.86, 0.18, 2.1], [0., 0.44, 0.03], 0., &red);
-        part([0.52, 0.25, 1.1], [0., 0.63, 0.29], 0., &charcoal);
-        part([0.76, 0.44, 0.95], [0., 0.68, -0.77], -0.18, &red);
-        part([0.64, 0.4, 0.08], [0., 1.01, -0.77], 0.42, &glass);
-        part([0.88, 0.07, 0.08], [0., 1., -0.51], 0., &charcoal);
-        part([0.42, 0.1, 0.08], [0., 0.51, 1.1], 0., &lamp);
-        for x in [-0.51, 0.51] {
-            part([0.14, 0.08, 1.38], [x, 0.07, -0.79], 0., &charcoal);
-            part([0.14, 0.08, 0.34], [x, 0.14, -1.59], 0.52, &red);
-            part([0.08, 0.44, 0.09], [x, 0.28, -0.74], 0.28, &alloy);
-            part([0.33, 0.1, 0.13], [x * 0.8, 0.43, -0.74], 0., &charcoal);
-            part([0.15, 0.12, 0.26], [x * 0.75, 0.41, -0.52], 0., &charcoal);
-        }
-    }
-}
-
-fn position_sled(
-    riders: Query<(&Transform, &Snowmobile, Option<&GroundContact>)>,
-    mut models: Query<(&SledModel, &mut Transform), Without<Snowmobile>>,
-) {
-    for (model, mut pose) in &mut models {
-        if let Ok((rider, sled, contact)) = riders.get(model.0) {
-            *pose = sled.parked.unwrap_or_else(|| {
-                let up = contact.and_then(|c| c.normal).unwrap_or(Vec3::Y);
-                (*rider).with_rotation(Quat::from_rotation_arc(Vec3::Y, up) * rider.rotation)
-            });
         }
     }
 }

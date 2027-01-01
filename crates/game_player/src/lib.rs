@@ -2,10 +2,13 @@
 use bevy::prelude::*;
 use game_core::{Actions, BoxSize, Phase, Player, ViewYaw, Walkable, read_ron};
 use serde::Deserialize;
+mod snowmobile;
 
 #[derive(Resource, Clone, Copy, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Movement {
+    #[serde(default)]
+    snowmobile: snowmobile::DriveProfile,
     slow_speed: f32,
     jump_speed: f32,
     air_control: f32,
@@ -22,6 +25,10 @@ pub struct PlayerPlugin(Movement);
 impl PlayerPlugin {
     pub fn load(path: &str) -> Result<Self, String> {
         let config: Movement = read_ron(path)?;
+        config
+            .snowmobile
+            .validate()
+            .map_err(|e| format!("{path}: snowmobile.{e}"))?;
         if ![
             config.walk_speed,
             config.slow_speed,
@@ -158,14 +165,14 @@ fn walk(
     let dt = time.delta_secs();
     for (mut transform, bounds, mut steering, request, contact, machine) in &mut players {
         let mut step_off = Vec2::ZERO;
-        let riding = machine.is_some_and(|mut sled| {
+        let mounted = machine.and_then(|mut sled| {
             if actions.toggle_ride
                 && dt > 0.
                 && contact.is_none_or(|c| c.normal.is_some() && !c.crouched)
             {
                 match sled.parked {
                     Some(parked) if parked.translation.distance(transform.translation) > 2. => {
-                        return false;
+                        return None;
                     }
                     Some(_) => sled.parked = None,
                     None => {
@@ -177,8 +184,11 @@ fn walk(
                     }
                 }
                 steering.velocity = Vec2::ZERO;
+                sled.ski_angle = 0.;
+                sled.reverse = false;
+                sled.shift_hold = 0.;
             }
-            sled.parked.is_none()
+            sled.parked.is_none().then_some(sled)
         });
         let speed = if actions.slow || actions.crouch || contact.is_some_and(|c| c.crouched) {
             settings.slow_speed
@@ -186,14 +196,22 @@ fn walk(
             speed
         };
         let aiming = actions.orbit_held && dt > 0.;
-        let dir = if riding {
-            let throttle = (actions.drive - input.y).clamp(-1., 1.);
-            let turn = (actions.turn + input.x).clamp(-1., 1.);
+        let riding = mounted.is_some();
+        let mut drive_response = None;
+        let dir = if let Some(mut sled) = mounted {
             let mouse = if aiming { manual.0 } else { 0. };
+            let output = settings.snowmobile.drive(
+                &mut sled,
+                &actions,
+                mouse,
+                dt,
+                steering.velocity.dot(transform.forward().xz()),
+            );
             transform.rotation =
-                (Quat::from_rotation_y(mouse - turn * 1.85 * dt) * transform.rotation).normalize();
+                (Quat::from_rotation_y(output.yaw) * transform.rotation).normalize();
             steering.facing = transform.rotation;
-            transform.rotation * Vec3::NEG_Z * throttle
+            drive_response = Some(output.response);
+            transform.rotation * Vec3::NEG_Z * output.speed
         } else if actions.drive != 0. || actions.turn != 0. || aiming {
             let keyboard = -actions.turn * settings.turn_degrees_per_second.to_radians() * dt;
             let mouse = if aiming { manual.0 } else { 0. };
@@ -216,36 +234,18 @@ fn walk(
             stick_dir
         };
         let start = transform.translation.xz();
-        let speed = if riding {
-            if actions.brake {
-                0.
-            } else if actions.drive - input.y < 0. {
-                6.
-            } else {
-                16.
-            }
-        } else {
-            speed
-        };
-        let response = if riding {
-            if actions.brake {
-                0.09
-            } else if dir == Vec3::ZERO {
-                0.7
-            } else {
-                0.38
-            }
-        } else if dir == Vec3::ZERO {
+        let target = if riding { dir.xz() } else { dir.xz() * speed };
+        let response = drive_response.unwrap_or(if dir == Vec3::ZERO {
             settings.steering_time * 0.55
         } else {
             settings.steering_time
-        };
+        });
         let response = if contact.is_some_and(|c| c.normal.is_none()) {
             response / settings.air_control
         } else {
             response
         };
-        let next = start + step_off + steering.advance(dir.xz() * speed, dt, response);
+        let next = start + step_off + steering.advance(target, dt, response);
         let end = next.clamp(bounds.min, bounds.max);
         if end.x != next.x {
             steering.velocity.x = 0.;
@@ -298,6 +298,7 @@ mod tests {
         app.add_plugins((
             MinimalPlugins,
             PlayerPlugin(Movement {
+                snowmobile: default(),
                 slow_speed: 2.,
                 jump_speed: 5.,
                 air_control: 0.2,

@@ -69,3 +69,7 @@ The controller section of physics.ron limits slopes to 45 degrees, steps to 0.25
 ## Snowmobile
 
 The area supplies the mounted start. game_input maps controls to actions and game_player handles riding, braking and parking. game_physics sweeps the existing controller and checks clearance in the direction of travel. game_rendering poses the rider and draws the sled. A parked sled has no separate physics body.
+
+- Edit the `snowmobile` block in `config/movement.ron` and restart. Speeds are in m/s, response times in seconds (smaller means quicker), ski travel in degrees and turn rate in radians/s. The defaults preserve the previous speeds of 16 m/s forward and 6 m/s in reverse.
+- `game_input` reads the held `reverse` binding from `config/controls.ron`. The timer, direction, braking and steering response live in `game_player/src/snowmobile.rs`. Parking clears the gear and timer. Select a gear once per press after one second of game time.
+- `game_rendering/src/avatar/sled.rs` owns the ski pivots, tread loop, reverse lamps and a fixed pool of 40 snow particles per sled. Tread travel uses signed displacement after collision resolution. The skis and tread are visual parts without individual contact bodies. Keep future suspension contacts in `game_physics` and their visuals in the rig.

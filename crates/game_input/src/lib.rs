@@ -64,6 +64,7 @@ fn read_controls(
         drive: -keyboard.y,
         jump: keys.just_pressed(bindings.jump),
         toggle_ride: keys.just_pressed(bindings.ride),
+        reverse: keys.pressed(bindings.reverse),
         brake: keys.pressed(bindings.jump),
         slow: keys.pressed(bindings.slow),
         crouch: bindings.crouch.iter().any(|key| keys.pressed(*key)),
@@ -88,6 +89,7 @@ mod tests {
         let mut keys = app.world_mut().resource_mut::<ButtonInput<KeyCode>>();
         keys.press(KeyCode::KeyW);
         keys.press(KeyCode::KeyD);
+        keys.press(KeyCode::KeyR);
         keys.press(KeyCode::ShiftRight);
         keys.press(KeyCode::Space);
         keys.press(KeyCode::ControlLeft);
@@ -119,6 +121,7 @@ mod tests {
         assert!(!app.world().resource::<Actions>().orbit_held);
         assert_eq!(app.world().resource::<Actions>().zoom, 0.);
         assert!(!app.world().resource::<Actions>().jump);
+        assert!(app.world().resource::<Actions>().reverse);
         app.world_mut()
             .resource_mut::<ButtonInput<KeyCode>>()
             .reset_all();
