@@ -215,7 +215,9 @@ impl Rig {
         self.phase = (self.phase + travel).rem_euclid(LOOP);
         self.speed = travel / dt;
         if self.speed.abs() > 0.45 || sled.slip.abs() > 2. {
-            self.carry += (travel.abs() + sled.slip.abs() * dt) * FLAKES_PER_METRE;
+            self.carry += (travel.abs() + sled.slip.abs() * dt)
+                * FLAKES_PER_METRE
+                * (0.3 + sled.sink * 12.).min(3.);
             self.emitted = (self.carry.floor() as u32).min(POOL);
             self.carry = self.carry.fract();
             self.seed = self.seed.wrapping_add(self.emitted);
@@ -313,6 +315,7 @@ fn track_follows_ground_travel_only_and_warning_flashes() {
     let mut rig = Rig::default();
     let mut sled = Snowmobile::ridden_by(Entity::PLACEHOLDER);
     sled.grounded = true;
+    sled.sink = 0.06;
     let mut pose = Transform::default();
     rig.advance(&pose, &sled, 0.1);
     pose.translation.z = -1.;

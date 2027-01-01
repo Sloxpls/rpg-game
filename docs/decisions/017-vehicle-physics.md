@@ -1,6 +1,6 @@
 # 017 · Simulate the snowmobile as a rigid machine on sprung contact points
 
-**Accepted by the owner on 2027-01-01.** The machine is implemented in step V0.1.4a. Snow depth follows in V0.1.4b and V0.1.4c.
+**Accepted by the owner on 2027-01-01.** The machine is implemented in step V0.1.4a. Snow depth and ice are implemented in step V0.1.4b. Tracks and getting stuck follow in V0.1.4c.
 
 ## Why
 
@@ -17,6 +17,12 @@ Riding used the walking capsule and tilted the model to fit the ground. Without 
 
 [config/snowmobile.ron](../../config/snowmobile.ron) holds all tuning. `game_app` connects `Snowmobile` to the engine, so `game_player` still runs without physics and the engine knows nothing about snowmobiles.
 
+## Snow and ice
+
+The consumer can supply a `GroundCover` lookup that returns loose depth and slickness for any point. Winter Valley calculates both from the world seed, so all players agree without sending or saving anything.
+
+Terrain geometry and collision stay at the snow surface. Each runner sinks below it by up to 0.28 m, and speed lifts the machine again. Sinking adds resistance and lowers grip. Deeper snow than that is therefore not harder to drive in. People on foot do not sink yet.
+
 ## Alternatives
 
 - **Separate ski and track bodies joined by joints.** Closer to the real mechanics, but joints between light and heavy parts need small steps and can become unstable at speed. The contact model gives the same suspension travel and grip with one body.
@@ -28,4 +34,3 @@ Riding used the walking capsule and tilted the model to fit the ground. Without 
 - Acceleration, braking and turning take realistic distances. Full speed is 25 m/s instead of 16 m/s.
 - A parked machine becomes immovable at rest, so it stays in place where no terrain is loaded.
 - Mounting puts an overturned machine back on its track.
-- Ice, packed snow and powder have the same grip until V0.1.4b.

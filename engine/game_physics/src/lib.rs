@@ -14,7 +14,9 @@ mod settings;
 mod vehicle;
 pub use queries::{Hit, SceneQuery};
 pub use settings::PhysicsSettings;
-pub use vehicle::{DriveVehicles, Vehicle, VehicleControl, VehiclePlugin, VehicleState};
+pub use vehicle::{
+    DriveVehicles, Ground, GroundCover, Vehicle, VehicleControl, VehiclePlugin, VehicleState,
+};
 
 #[derive(PhysicsLayer, Clone, Copy, Debug, Default)]
 enum Layer {

@@ -6,7 +6,7 @@
 
 **M1.05 and M1.06 · Engine and transport independence verified.** Each app supplies its own scene environment and session protocol ID. Adding a game needs no change to the engine or the shared transport.
 
-**Version 0.1 of Winter Valley is the active list.** [V0.1.1](#version-01) is verified. [V0.1.2](#version-01) is verified. [V0.1.3](#version-01) is verified locally. [V0.1.4](#version-01) is verified locally. [V0.1.4a](#version-01) is verified locally. [V0.1.5](#version-01) was verified locally in parallel. V0.1.4b is next and requires owner approval. The engine milestones below support it and are chosen when a step needs them.
+**Version 0.1 of Winter Valley is the active list.** [V0.1.1](#version-01) is verified. [V0.1.2](#version-01) is verified. [V0.1.3](#version-01) is verified locally. [V0.1.4](#version-01) is verified locally. [V0.1.4a](#version-01) and [V0.1.4b](#version-01) are verified locally. [V0.1.5](#version-01) was verified locally in parallel. V0.1.4c is next and requires owner approval. The engine milestones below support it and are chosen when a step needs them.
 
 [Architecture](ARCHITECTURE.md) · [Module map](MODULES.md) · [Development checks](DEVELOPMENT.md#full-verification) · [Decision 013](decisions/013-engine-boundaries.md) · [Existing checkpoints](#existing-checkpoints)
 
@@ -28,7 +28,7 @@ The goal is a complete loop for two players over the internet. Each drives to th
 - [x] **V0.1.3a** Improve the look of Winter Valley with light, sky, snow, ice, trees and softer shapes. Requested by the owner. Keep the terrain shape and collision unchanged.
 - [x] **V0.1.4** Add a lasting player identity, items with individual properties and a versioned world save that includes the seed. Keep a departing guest's belongings. Covers MP.13 and the needed parts of phase 14.
 - [x] **V0.1.4a** Simulate the snowmobile as a machine with weight, suspension, side grip and a driven track. Test slopes, jumps, walls, long turns and real terrain.
-- [ ] **V0.1.4b** Give ice, packed snow and powder their own grip and resistance. Add a snow depth to the whole world that machines sink into.
+- [x] **V0.1.4b** Give ice, packed snow and powder their own grip and resistance. Add a snow depth to the whole world that machines sink into.
 - [ ] **V0.1.4c** Leave visible tracks that pack the snow and change later driving. Allow getting stuck.
 - [ ] **V0.1.4d** Share changed snow between players and store it in the world save.
 - [x] **V0.1.5** Give lakes an identity and depth, drill holes and catch one species. Make the bite and hook setting feel immediate.
@@ -45,6 +45,8 @@ The goal is a complete loop for two players over the internet. Each drives to th
 **V0.1.4 verification.** Local Windows tests restored the original guest's auger after restarting the host and connecting a different profile in the same slot. The guest wrote no world file. Tests also cover a non-default terrain seed, individual weight and condition, version 1 migration, autosave, locking and recovery. See [decision 016](decisions/016-world-saves.md). Persistent IDs cover players and items. Other entities and player positions remain open.
 
 **V0.1.4a verification.** On Windows, 132 workspace tests and the architecture, headless, feature and lint checks passed. Engine tests cover settling and holding on slopes, acceleration, braking, long turns at four speeds, a jump, a wall, a slope that is too steep, parking without terrain and smooth motion at 240 FPS. Eight machines crossed the streamed terrain for 20 seconds at full throttle without sinking or flying off. The slow-connection multiplayer game, the winter drive and both multiplayer window probes passed. The feel has not been judged by a person yet. Two separate networks and packet loss were not tested with this build.
+
+**V0.1.4b verification.** On Windows, 140 workspace tests and the architecture, headless, feature and lint checks passed. On flat ground the shipped machine reaches 12.2 m/s in two seconds on packed snow, 4.0 on bare ice and 3.5 in deep snow. Top speeds are 24, 23 and 14 m/s. It stops from top speed in 47 m on packed snow and 91 m on ice. Tests also cover recovery from a slide on ice, a slope in deep snow and the spread of snow over the map. Captures of packed snow, deep snow and ice were inspected. The winter drive and both multiplayer window probes passed. The feel has not been judged by a person yet.
 
 **V0.1.5 verification.** On Windows, 123 workspace tests passed. Two local games shared one drilled hole and landed separate perch. Tests cover lake identity, depth, missing gear, range, early and late strikes, duplicate commands and pack capacity. The 1280 x 720 fishing probe showed the bite and a 443 g catch. Both multiplayer window probes and the winter drive passed. Holes last for the session. Perch use the existing saved item weight to derive length. Separate networks and public relays were not tested.
 

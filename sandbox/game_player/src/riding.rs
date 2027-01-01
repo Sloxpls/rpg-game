@@ -32,6 +32,8 @@ pub struct Snowmobile {
     pub speed: f32,
     pub slip: f32,
     pub skis: [f32; 2],
+    /// Metres the track has sunk into loose snow.
+    pub sink: f32,
     /// Whether the machine touches the ground.
     pub grounded: bool,
     pub(super) shift_hold: f32,

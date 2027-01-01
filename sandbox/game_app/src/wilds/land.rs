@@ -56,6 +56,49 @@ pub(super) fn bottom(seed: u32, p: Vec2) -> f32 {
     terrain * smooth((p.length() - 14.) / 115.)
 }
 
+/// Broad, soft patches of drifted and wind-polished surface, from 0 to 1.
+pub fn polish(p: Vec2) -> f32 {
+    noise(p / 19., 31) * 0.6 + noise(p / 7., 32) * 0.4
+}
+/// How much ice shows through the thin snow on a lake.
+pub fn bare_ice(p: Vec2) -> f32 {
+    ((polish(p) - 0.44) / 0.22).clamp(0., 1.)
+}
+
+/// Depth in metres of loose snow. Deep in woodland and drifts, thin where the wind blows.
+pub fn loose_snow(seed: u32, p: Vec2, h: f32) -> f32 {
+    if h <= ICE {
+        return 0.;
+    }
+    let drift = seeded_noise(seed, p / 48., 6) * 0.65 + seeded_noise(seed, p / 15., 7) * 0.35;
+    let sheltered = match biome(seed, p, h) {
+        Biome::Fell | Biome::Lake => 0.,
+        _ => 0.16,
+    };
+    let windy = smooth((h - 5.) / 22.) * 0.22;
+    let depth = smooth((drift + sheltered - windy - 0.44) / 0.3) * 0.9;
+    // Packed where everyone starts.
+    depth * smooth((p.length() - 20.) / 30.)
+}
+
+/// What a machine drives on at a contact point.
+pub fn ground(seed: u32, point: Vec3) -> game_physics::Ground {
+    let p = point.xz();
+    let h = height(seed, p);
+    if point.y > h + 0.3 {
+        // A rock or a trunk rather than the snow around it.
+        return default();
+    }
+    game_physics::Ground {
+        loose: loose_snow(seed, p, h),
+        slick: if h <= ICE {
+            0.6 + 0.4 * bare_ice(p)
+        } else {
+            0.
+        },
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Biome {
     Fell,
@@ -155,6 +198,32 @@ mod tests {
         let first = height(DEFAULT_SEED, p);
         assert_ne!(first, height(121212, p));
         assert_eq!(height(DEFAULT_SEED, p), first);
+    }
+    #[test]
+    fn snow_varies_from_packed_to_deep_and_ice_is_slick() {
+        let seed = DEFAULT_SEED;
+        let (mut packed, mut deep, mut land) = (0, 0, 0);
+        for x in -100..100 {
+            for z in -100..100 {
+                let p = Vec2::new(x as f32, z as f32) * 9.;
+                let h = height(seed, p);
+                let here = ground(seed, p.extend(h).xzy());
+                assert!((0. ..=0.9).contains(&here.loose));
+                if h <= ICE {
+                    assert!(here.loose == 0. && here.slick >= 0.6);
+                } else {
+                    assert_eq!(here.slick, 0.);
+                    land += 1;
+                    packed += usize::from(here.loose < 0.1);
+                    deep += usize::from(here.loose > 0.4);
+                }
+            }
+        }
+        println!("packed {packed}, deep {deep} of {land}");
+        assert!(packed * 5 > land && deep * 6 > land);
+        assert_eq!(ground(seed, Vec3::ZERO), default());
+        // The top of a rock is firm even in deep snow.
+        assert_eq!(ground(seed, Vec3::new(90., 300., 400.)), default());
     }
     #[test]
     fn explore_all_habitats_and_keep_the_spawn_clear() {

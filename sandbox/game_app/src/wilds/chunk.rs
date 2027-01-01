@@ -271,6 +271,17 @@ impl Geometry {
                 }
             })
             .collect();
+        let snow: Vec<_> = g
+            .points
+            .iter()
+            .map(|p| {
+                if solid {
+                    0.
+                } else {
+                    loose_snow(seed, origin + p.xz(), p.y)
+                }
+            })
+            .collect();
         for z in 0..N {
             for x in 0..N {
                 let a = (z * (N + 1) + x) as u32;
@@ -280,19 +291,20 @@ impl Geometry {
                     let tints = face.map(|i| {
                         let p = g.points[i as usize];
                         let at = origin + p.xz();
-                        // Broad, soft patches of drifted and wind-polished surface.
-                        let t = noise(at / 19., 31) * 0.6 + noise(at / 7., 32) * 0.4;
                         if ice {
                             // Snow drifts in from the shore and hides the edge of the grid.
                             let shore = shores[i as usize];
-                            let bare = ((t - 0.44) / 0.22).clamp(0., 1.) * (1. - shore);
+                            let bare = bare_ice(at) * (1. - shore);
                             mix(
                                 mix([0.82, 0.90, 0.98], [0.17, 0.42, 0.56], bare),
                                 [1.24, 1.16, 1.14],
                                 shore,
                             )
                         } else {
-                            mix([0.80, 0.865, 0.95], [0.93, 0.95, 0.98], t)
+                            // Packed snow is greyer and deep snow is white.
+                            let deep = (snow[i as usize] / 0.6).min(1.);
+                            let t = polish(at) * 0.3 + deep * 0.7;
+                            mix([0.60, 0.72, 0.88], [0.97, 0.98, 1.], t)
                         }
                     });
                     g.faces.push(face);

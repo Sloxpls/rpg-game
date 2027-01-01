@@ -109,6 +109,8 @@ pub(super) fn play(
         sled.reverse = pose.reverse;
         sled.grounded = pose.grounded;
         (sled.speed, sled.slip, sled.skis) = default();
+        // Poses do not carry the sinking. Show the spray of ordinary snow.
+        sled.sink = 0.06;
     }
 }
 

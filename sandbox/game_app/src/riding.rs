@@ -55,6 +55,7 @@ fn report(mut machines: Query<(&VehicleState, &mut Snowmobile), Without<External
         sled.grounded = state.contacts > 0;
         sled.speed = state.speed;
         sled.slip = state.belt_speed - if sled.grounded { state.speed } else { 0. };
+        sled.sink = state.sink.iter().copied().fold(0., f32::max);
         // The model lists the left and right ski first.
         sled.skis = [0, 1].map(|ski| state.runners.get(ski).copied().unwrap_or(0.));
     }

@@ -322,3 +322,92 @@ fn motion_is_smooth_between_physics_steps() {
         last = now;
     }
 }
+
+impl Rig {
+    fn on(ground: Ground, pitch: f32) -> Self {
+        let mut rig = Self::new(pitch, 0.);
+        rig.app.insert_resource(GroundCover::new(move |_| ground));
+        rig.run(3., default());
+        rig
+    }
+}
+const FIRM: Ground = Ground {
+    loose: 0.,
+    slick: 0.,
+};
+const ICE: Ground = Ground {
+    loose: 0.,
+    slick: 1.,
+};
+const DEEP: Ground = Ground {
+    loose: 0.9,
+    slick: 0.,
+};
+
+#[test]
+fn ice_and_deep_snow_change_pulling_away_stopping_and_top_speed() {
+    let run = |ground| {
+        let mut rig = Rig::on(ground, 0.);
+        let rest = rig.pose().translation.y;
+        rig.run(2., throttle(1.));
+        let two = rig.state().speed;
+        rig.run(12., throttle(1.));
+        let (top, riding) = (rig.state().speed, rig.pose().translation.y);
+        let from = rig.pose().translation;
+        let mut steps = 0;
+        while rig.state().speed > 0.2 && steps < 400 {
+            rig.run(0.05, BRAKE);
+            steps += 1;
+        }
+        let stop = rig.pose().translation.distance(from);
+        println!(
+            "{ground:?}: rest {rest:.2} m, 2 s {two:.1} m/s, top {top:.1} at {riding:.2} m, stops in {stop:.0} m"
+        );
+        (rest, two, top, riding, stop)
+    };
+    let (firm, ice, deep) = (run(FIRM), run(ICE), run(DEEP));
+    assert!(firm.0.abs() < 0.04 && ice.0.abs() < 0.04);
+    assert!((-0.34..-0.2).contains(&deep.0));
+    // Speed lifts the machine on top of deep snow.
+    assert!(deep.3 > deep.0 + 0.1);
+    assert!(ice.1 < firm.1 * 0.6 && deep.1 < firm.1 * 0.7);
+    assert!(deep.2 > 8. && deep.2 < firm.2 - 1.);
+    assert!(ice.4 > firm.4 * 1.8 && deep.4 < firm.4 * 1.2);
+}
+
+#[test]
+fn turning_on_ice_is_wider_but_recoverable() {
+    let path = |ground| {
+        let mut rig = Rig::on(ground, 0.);
+        rig.run(4., throttle(0.6));
+        let heading = rig.pose().forward();
+        let velocity = |rig: &Rig| rig.app.world().get::<LinearVelocity>(rig.id).unwrap().0;
+        let turn = VehicleControl {
+            steer: 0.25,
+            lean: 1.,
+            ..throttle(0.3)
+        };
+        rig.run(1.5, turn);
+        let moved = heading.angle_between(velocity(&rig));
+        // Releasing everything straightens the machine out.
+        rig.run(2.5, default());
+        let slide = rig.pose().forward().angle_between(velocity(&rig));
+        println!("{ground:?}: turned {moved:.2} rad, slides {slide:.2} rad after");
+        (moved, slide)
+    };
+    let (firm, ice) = (path(FIRM), path(ICE));
+    assert!(ice.0 < firm.0 * 0.8 && ice.0 > 0.05);
+    assert!(ice.1 < 0.3, "{ice:?}");
+}
+
+#[test]
+fn a_steep_slope_needs_speed_in_deep_snow() {
+    let climb = |ground| {
+        let mut rig = Rig::on(ground, 18.);
+        rig.run(4., throttle(1.));
+        rig.state().speed
+    };
+    let (firm, deep) = (climb(FIRM), climb(DEEP));
+    println!("18 degrees: firm {firm:.1} m/s, deep {deep:.1} m/s");
+    assert!(deep < firm * 0.4, "{firm} {deep}");
+}
