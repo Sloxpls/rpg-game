@@ -528,3 +528,74 @@ fn returning_profile_restores_gear_after_host_restart() {
     assert!(!dir.join("client").exists());
     std::fs::remove_dir_all(dir).unwrap();
 }
+
+#[test]
+fn shared_ice_hole_and_independent_catches() {
+    use crate::gear::{
+        fishing::Line,
+        model::{Action, Catalog},
+    };
+    use game_network::HOST_ID;
+    let (mut h, mut g) = connect();
+    let id = g.world().resource::<NetworkPlay>().local_id;
+    until(&mut h, &mut g, |h, g| {
+        !poses(g)[1].3 && h.world().resource::<Camp>().members.contains_key(&id)
+    });
+    press_ride(&mut h);
+    press_ride(&mut g);
+    until(&mut h, &mut g, |h, g| {
+        poses(g)[1].3 && machines(h).iter().all(|m| m.1.is_none())
+    });
+    let at = Vec3::new(72., -4., -86.);
+    move_player(&mut h, HOST_ID, at);
+    move_player(&mut h, id, at + Vec3::X * 1.5);
+    let defs = Catalog::load("../../content/items.ron").unwrap();
+    {
+        let mut c = h.world_mut().resource_mut::<Camp>();
+        for (player, items) in [(HOST_ID, vec![2, 3, 4]), (id, vec![8, 5])] {
+            for item in items {
+                let seq = c.members[&player].ack + 1;
+                assert!(c.apply(&defs, player, LOCKER, Action::Take(item).request(seq)));
+            }
+        }
+    }
+    until(&mut h, &mut g, |_, g| {
+        poses(g)[1].1.distance(at + Vec3::X * 1.5) < 1.
+    });
+    tap(&mut h, KeyCode::KeyF);
+    until(&mut h, &mut g, |_, g| {
+        g.world().resource::<Camp>().holes.len() == 1
+    });
+    tap(&mut h, KeyCode::KeyF);
+    tap(&mut g, KeyCode::KeyF);
+    until(&mut h, &mut g, |_, g| {
+        matches!(
+            g.world().resource::<Camp>().members[&id].line,
+            Line::Waiting(..)
+        )
+    });
+    tap(&mut g, KeyCode::KeyJ);
+    until(&mut h, &mut g, |_, g| {
+        matches!(
+            g.world().resource::<Camp>().members[&id].line,
+            Line::Bite(..)
+        )
+    });
+    tap(&mut g, KeyCode::KeyF);
+    until(&mut h, &mut g, |h, _| {
+        matches!(
+            h.world().resource::<Camp>().members[&HOST_ID].line,
+            Line::Bite(..)
+        )
+    });
+    tap(&mut h, KeyCode::KeyF);
+    until(&mut h, &mut g, |_, g| {
+        g.world()
+            .resource::<Camp>()
+            .members
+            .values()
+            .all(|m| matches!(m.line, Line::Landed(_)))
+    });
+    assert_eq!(*h.world().resource::<Camp>(), *g.world().resource::<Camp>());
+    assert_eq!(h.world().resource::<Camp>().next, 11);
+}

@@ -20,6 +20,8 @@ pub struct Definition {
     pub stack: u16,
     #[serde(default)]
     pub variable_weight: bool,
+    #[serde(default)]
+    pub perch: Option<super::fishing::Perch>,
 }
 #[derive(Resource)]
 pub struct Catalog(pub BTreeMap<Item, Definition>);
@@ -39,6 +41,13 @@ impl Catalog {
             }
         }
         let catalog = Self(defs);
+        if !catalog
+            .0
+            .get(&5)
+            .is_some_and(|d| d.variable_weight && d.perch.is_some_and(|p| p.valid()))
+        {
+            return Err(format!("{path}: invalid perch settings for item 5"));
+        }
         if !(1..=4).all(|id| catalog.0.contains_key(&id)) || !Camp::fresh(&catalog).valid(&catalog)
         {
             return Err(format!("{path}: invalid starting supplies"));
@@ -90,7 +99,13 @@ impl Bag {
         }
         counts.len() <= SLOTS && self.grams() <= u64::from(limit)
     }
-    fn insert(&mut self, defs: &Catalog, limit: u32, id: Serial, unit: Instance) -> bool {
+    pub(super) fn insert(
+        &mut self,
+        defs: &Catalog,
+        limit: u32,
+        id: Serial,
+        unit: Instance,
+    ) -> bool {
         if !(1..=MAX_SERIAL).contains(&id) || self.0.contains_key(&id) {
             return false;
         }
@@ -141,10 +156,12 @@ pub enum Action {
     Gather,
     Store(Serial),
     Take(Serial),
+    Fish(super::fishing::Input),
 }
 impl Action {
     pub fn request(self, seq: u32) -> u64 {
         let op = match self {
+            Self::Fish(input) => input as u64,
             Self::Gather => 1,
             Self::Store(id) => 2 | (u64::from(id) << 8),
             Self::Take(id) => 3 | (u64::from(id) << 8),
@@ -158,9 +175,13 @@ pub struct Member {
     pub pack: Bag,
     pub ack: u32,
     pub success: bool,
+    #[serde(default)]
+    pub line: super::fishing::Line,
 }
 #[derive(Resource, Clone, PartialEq, Debug, Serialize, Deserialize)]
 pub struct Camp {
+    #[serde(default)]
+    pub holes: Vec<super::fishing::Hole>,
     pub seed: u32,
     pub next: Serial,
     pub logs: u8,
@@ -171,10 +192,11 @@ impl Camp {
     pub fn fresh(defs: &Catalog) -> Self {
         let mut chest = Bag::default();
         for id in 2..=8 {
-            let kind = id.min(4) as Item;
+            let kind = if id == 8 { 3 } else { id.min(4) as Item };
             chest.0.insert(id, Instance::new(kind, defs.0[&kind].grams));
         }
         Self {
+            holes: vec![],
             seed: crate::wilds::DEFAULT_SEED,
             next: 9,
             logs: 12,
@@ -183,7 +205,8 @@ impl Camp {
         }
     }
     pub fn valid(&self, defs: &Catalog) -> bool {
-        self.logs <= 12
+        super::fishing::valid(self)
+            && self.logs <= 12
             && unique(
                 std::iter::once(&self.chest).chain(self.members.values().map(|m| &m.pack)),
                 self.next,

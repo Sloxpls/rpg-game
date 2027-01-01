@@ -41,6 +41,10 @@ fn seeded_noise(seed: u32, p: Vec2, channel: u32) -> f32 {
 }
 
 pub fn height(seed: u32, p: Vec2) -> f32 {
+    bottom(seed, p).max(ICE)
+}
+
+pub(super) fn bottom(seed: u32, p: Vec2) -> f32 {
     let hills = 42. * (seeded_noise(seed, p / 185., 1) - 0.40)
         + 10. * (seeded_noise(seed, p / 66., 2) - 0.5)
         + 1.65 * (seeded_noise(seed, p / 21., 3) - 0.5);
@@ -49,7 +53,7 @@ pub fn height(seed: u32, p: Vec2) -> f32 {
     let shore = lake + 9. * (seeded_noise(seed, p / 26., 4) - 0.5);
     let basin = (shore - 42.) * 0.24 + ICE;
     let terrain = hills.min(basin);
-    (terrain * smooth((p.length() - 14.) / 115.)).max(ICE)
+    terrain * smooth((p.length() - 14.) / 115.)
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

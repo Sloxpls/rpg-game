@@ -71,7 +71,7 @@ pub(super) fn draw(
     panel: Res<Panel>,
     players: LocalWalker,
     machines: Snowmobiles,
-    mut hud: Query<&mut Text, With<Hint>>,
+    mut hud: Query<(&mut Text, &mut BackgroundColor), With<Hint>>,
     mut logs: Query<(&Log, &mut Visibility)>,
 ) {
     if camp.is_changed() {
@@ -86,7 +86,7 @@ pub(super) fn draw(
     let Ok((player, pose, id)) = players.single() else {
         return;
     };
-    let Ok(mut text) = hud.single_mut() else {
+    let Ok((mut text, mut background)) = hud.single_mut() else {
         return;
     };
     let Some(me) = camp.members.get(&id.map_or(HOST_ID, |p| p.0)) else {
@@ -128,6 +128,9 @@ pub(super) fn draw(
                 "\n{select} {label}   {}  #{id}    {} g   {}%",
                 defs.0[&unit.kind].name, unit.grams, unit.condition
             );
+            if unit.kind == 5 {
+                let _ = write!(line, "   {:.1} cm", fishing::length_cm(unit.grams));
+            }
         }
         if !list.is_empty() {
             let _ = write!(
@@ -156,11 +159,66 @@ pub(super) fn draw(
         }
         _ => {}
     }
-    if (at.is_some() || panel.open) && !panel.notice.is_empty() {
+    let mut fishing_here = false;
+    if !panel.open
+        && !machines.carries(player)
+        && let Some(hint) = fishing::hint(&camp, me, pose.translation)
+    {
+        fishing_here = true;
+        let _ = write!(line, "\n{hint}");
+    }
+    if (at.is_some() || panel.open || fishing_here) && !panel.notice.is_empty() {
         let _ = write!(line, "\n{}", panel.notice);
     }
     if panel.save_error {
         line.push_str("\nSave unavailable. Original file preserved.");
     }
+    background.set_if_neq(BackgroundColor(
+        if !panel.open && matches!(me.line, fishing::Line::Bite(..)) {
+            Color::srgb(0.65, 0.16, 0.015)
+        } else {
+            Color::srgba(0.02, 0.07, 0.10, 0.91)
+        },
+    ));
     text.set_if_neq(Text::new(line));
+}
+
+#[derive(Component)]
+pub(super) struct IceHole;
+
+type HoleKit = (
+    Handle<Mesh>,
+    Handle<StandardMaterial>,
+    Handle<StandardMaterial>,
+);
+pub(super) fn holes(
+    mut commands: Commands,
+    camp: Res<Camp>,
+    existing: Query<(), With<IceHole>>,
+    mut meshes: ResMut<Assets<Mesh>>,
+    mut materials: ResMut<Assets<StandardMaterial>>,
+    mut kit: Local<Option<HoleKit>>,
+) {
+    // Holes are append-only for one session. All markers share one mesh and two materials.
+    for hole in camp.holes.iter().skip(existing.iter().len()) {
+        let (disc, rim, water) = kit.get_or_insert_with(|| {
+            (
+                meshes.add(Cylinder::new(1., 0.018)),
+                materials.add(Color::srgb(0.87, 0.96, 1.)),
+                materials.add(Color::srgb(0.015, 0.065, 0.095)),
+            )
+        });
+        let p = crate::wilds::lakes::surface(hole.point.into());
+        let mark = |radius: f32, y: f32, mat: &Handle<StandardMaterial>| {
+            (
+                DespawnOnExit(Phase::Sandbox),
+                Mesh3d(disc.clone()),
+                MeshMaterial3d(mat.clone()),
+                Transform::from_translation(p + Vec3::Y * y)
+                    .with_scale(Vec3::new(radius, 1., radius)),
+            )
+        };
+        commands.spawn((IceHole, mark(0.22, 0.008, rim)));
+        commands.spawn(mark(0.155, 0.023, water));
+    }
 }

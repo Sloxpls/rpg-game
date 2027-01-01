@@ -6,7 +6,7 @@
 
 **M1.05 and M1.06 · Engine and transport independence verified.** Each app supplies its own scene environment and session protocol ID. Adding a game needs no change to the engine or the shared transport.
 
-**Version 0.1 of Winter Valley is the active list.** [V0.1.1](#version-01) is verified. [V0.1.2](#version-01) is verified. [V0.1.3](#version-01) is verified locally. [V0.1.4](#version-01) is verified locally. [V0.1.4a](#version-01) is verified locally. The owner moved realistic driving ahead of fishing, so V0.1.4b is next and requires owner approval. The engine milestones below support it and are chosen when a step needs them.
+**Version 0.1 of Winter Valley is the active list.** [V0.1.1](#version-01) is verified. [V0.1.2](#version-01) is verified. [V0.1.3](#version-01) is verified locally. [V0.1.4](#version-01) is verified locally. [V0.1.4a](#version-01) is verified locally. [V0.1.5](#version-01) was verified locally in parallel. V0.1.4b is next and requires owner approval. The engine milestones below support it and are chosen when a step needs them.
 
 [Architecture](ARCHITECTURE.md) · [Module map](MODULES.md) · [Development checks](DEVELOPMENT.md#full-verification) · [Decision 013](decisions/013-engine-boundaries.md) · [Existing checkpoints](#existing-checkpoints)
 
@@ -31,7 +31,7 @@ The goal is a complete loop for two players over the internet. Each drives to th
 - [ ] **V0.1.4b** Give ice, packed snow and powder their own grip and resistance. Add a snow depth to the whole world that machines sink into.
 - [ ] **V0.1.4c** Leave visible tracks that pack the snow and change later driving. Allow getting stuck.
 - [ ] **V0.1.4d** Share changed snow between players and store it in the world save.
-- [ ] **V0.1.5** Give lakes an identity and depth, drill holes and catch one species. Make the bite and hook setting feel immediate.
+- [x] **V0.1.5** Give lakes an identity and depth, drill holes and catch one species. Make the bite and hook setting feel immediate.
 - [ ] **V0.1.6** Add two more species, a village and a shop with fixed prices.
 
 **V0.1.1 verification.** On Windows, 100 workspace tests and the architecture, headless and lint checks passed. New tests cover 64 KiB of state, a late guest, 600 ordered commands from two guests and an oversized command that disconnects only its sender. Both local multiplayer window probes and the winter drive passed. The forced public-relay test also passed with both processes on one computer. Two separate networks were not tested with this build. At this step multiplayer equipment lasted only for the session.
@@ -46,6 +46,8 @@ The goal is a complete loop for two players over the internet. Each drives to th
 
 **V0.1.4a verification.** On Windows, 132 workspace tests and the architecture, headless, feature and lint checks passed. Engine tests cover settling and holding on slopes, acceleration, braking, long turns at four speeds, a jump, a wall, a slope that is too steep, parking without terrain and smooth motion at 240 FPS. Eight machines crossed the streamed terrain for 20 seconds at full throttle without sinking or flying off. The slow-connection multiplayer game, the winter drive and both multiplayer window probes passed. The feel has not been judged by a person yet. Two separate networks and packet loss were not tested with this build.
 
+**V0.1.5 verification.** On Windows, 123 workspace tests passed. Two local games shared one drilled hole and landed separate perch. Tests cover lake identity, depth, missing gear, range, early and late strikes, duplicate commands and pack capacity. The 1280 x 720 fishing probe showed the bite and a 443 g catch. Both multiplayer window probes and the winter drive passed. Holes last for the session. Perch use the existing saved item weight to derive length. Separate networks and public relays were not tested.
+
 ## Phase index
 
 | Milestone | Outcome | Status and related work |
@@ -58,7 +60,7 @@ The goal is a complete loop for two players over the internet. Each drives to th
 | M5 | Terrain and traction | 6.02–6.04 unlock 1.12. See 9 and 16 for test scenes. |
 | M6 | [Presentation and shared gameplay](#m6-through-m9-products-and-tools) | Select from 5, 7–13 as real game slices need them. |
 | M7 | Saves and networked simulation | 14 and [MP](#phase-mp). MP.13 verified locally for seed, equipment and woodpile. MP.04 remains open before MP.09–10. |
-| M8 | [Independent game slices](#game-directions) | Proposed use cases. Design approval required for each. |
+| M8 | [Independent game slices](#game-directions) | Winter Valley V0.1.5 verified locally through ice fishing. Trade and upgrades remain open. Design approval required for each slice. |
 | M9 | Optimization and tooling | 2, 5.28, 15 and 16. Measure throughout development. |
 
 ## M1 workspace and consumer boundaries
@@ -116,7 +118,7 @@ Explore a small area, pick up and equip an item, cast a projectile, defeat one o
 
 ### Snowmobile game
 
-Mount, cross a hill, lose and recover grip on ice, reach a lake, fish, carry the catch to town, sell it and buy an upgrade. The game defines the route, machine tuning, fishing rules, catch values and upgrades. Reuse validated physical parts and the same interaction and storage facilities where they fit. Winter Valley currently exercises only the driving and on-foot portions.
+Mount, cross a hill, lose and recover grip on ice, reach a lake, fish, carry the catch to town, sell it and buy an upgrade. The game defines the route, machine tuning, fishing rules, catch values and upgrades. Reuse validated physical parts and the same interaction and storage facilities where they fit. Winter Valley currently exercises driving, walking, drilling and perch fishing.
 
 ## Existing checkpoints
 

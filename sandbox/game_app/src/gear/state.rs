@@ -166,6 +166,7 @@ impl Store {
         Ok((
             store,
             Camp {
+                holes: vec![],
                 logs: world.logs,
                 seed: world.seed,
                 next: world.next,

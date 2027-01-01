@@ -1,5 +1,6 @@
 //! Runtime composition for the playable Winter Valley world.
 mod chunk;
+pub(crate) mod lakes;
 mod land;
 mod map;
 mod sky;

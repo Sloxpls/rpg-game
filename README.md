@@ -45,6 +45,14 @@ Iroh tries direct encrypted connectivity or uses its default public relays. No V
 
 Press **I** to open the backpack. Near the woodpile or supply cache at the start, press **E** to collect or open it, or **F** when a parked sled is within reach. In the cache, select with the arrow keys and press Enter to move one item. Each item has an individual number, weight and condition. Use Up and Down to scroll.
 
+### Ice fishing
+
+Take the hand auger, ice rod and one jig from the supply cache. New worlds have two rods, so a second angler only needs a rod and jig. Older saves keep their original supplies. Try the lake east of camp near X 72, Z -86. Park and walk onto flat ice until the depth appears.
+
+- Press **F** to drill, then **F** near a hole to lower the jig. Anyone can use a drilled hole.
+- Tap **J** once per drop to attract perch sooner. Watch the lower left corner for the orange **BITE** cue and press **F** within 1.4 seconds. Striking early or late misses the fish. Walk away to stop.
+- Each perch takes space in the backpack. Its saved weight determines the displayed length. Holes last until the host leaves the world.
+
 ### Winter Valley saves
 
 Singleplayer uses `saves/winter-solo.ron`. The first run imports an existing `saves/winter-gear.ron` and leaves the original intact. Host Game uses a separate `saves/winter-host.ron`. The game saves the terrain seed, woodpile, supply cache and backpacks after equipment changes. Player and sled positions reset. New worlds use the original terrain seed.

@@ -1,6 +1,8 @@
 //! Winter Valley equipment and contextual interaction.
+pub(crate) mod fishing;
 pub(crate) mod model;
 mod state;
+mod tackle;
 mod view;
 
 use crate::multiplayer::{EQUIPMENT, EquipmentCommands};
@@ -19,7 +21,7 @@ impl Plugin for GearPlugin {
         if !cfg!(test) {
             app.insert_resource(SaveFolder("saves".into()));
         }
-        app.add_systems(OnEnter(Phase::Sandbox), (begin, view::spawn))
+        app.add_systems(OnEnter(Phase::Sandbox), (begin, view::spawn, tackle::spawn))
             .add_systems(
                 PreUpdate,
                 input
@@ -28,7 +30,9 @@ impl Plugin for GearPlugin {
             )
             .add_systems(
                 PostUpdate,
-                (sync, view::draw).chain().run_if(in_state(Phase::Sandbox)),
+                (sync, view::draw, view::holes, tackle::animate)
+                    .chain()
+                    .run_if(in_state(Phase::Sandbox)),
             )
             .add_systems(OnExit(Phase::Sandbox), end);
     }
@@ -43,6 +47,7 @@ struct Request {
 }
 #[derive(Default, Resource)]
 struct Panel {
+    lakes: crate::wilds::lakes::Lakes,
     open: bool,
     row: usize,
     notice: String,
@@ -167,22 +172,35 @@ fn input(
             }
         }
     }
+    let jig = keys.just_pressed(KeyCode::KeyJ);
+    if !panel.open
+        && !machines.carries(player)
+        && at.is_none()
+        && (keys.just_pressed(KeyCode::KeyF) || jig)
+    {
+        action = fishing::input(&camp, me, pose.translation, jig).map(Action::Fish);
+    }
     if let Some(action) = action
         && request.command == 0
     {
         request.command = action.request(me.ack.saturating_add(1));
-        panel.notice = "Waiting...".into();
+        panel.notice = match action {
+            Action::Fish(fishing::Input::Strike) => "Setting hook...",
+            Action::Fish(fishing::Input::Jig) => "Jigging...",
+            _ => "Waiting...",
+        }
+        .into();
     }
 }
 
 fn sync(
     mut camp: ResMut<Camp>,
     defs: Res<Catalog>,
-    mut request: ResMut<Request>,
-    mut panel: ResMut<Panel>,
+    (mut request, mut panel): (ResMut<Request>, ResMut<Panel>),
     (net, mut received): (Option<Res<NetworkPlay>>, ResMut<EquipmentCommands>),
-    menu: Res<crate::menu::Selection>,
-    players: Query<(&Transform, Option<&SessionPlayer>), With<game_core::Player>>,
+    (menu, time): (Res<crate::menu::Selection>, Res<Time>),
+    players: Query<(Entity, &Transform, Option<&SessionPlayer>), With<game_core::Player>>,
+    machines: Snowmobiles,
 ) {
     let local = net.as_ref().map_or(HOST_ID, |n| n.local_id);
     let session = menu.session.as_ref();
@@ -211,15 +229,40 @@ fn sync(
         }
         let peers = session.map(|s| s.peer_identities()).unwrap_or_default();
         let mut changed = panel.store.reconcile(&mut camp, peers);
+        let position = |id| {
+            players
+                .iter()
+                .find(|(_, _, player)| player.map_or(HOST_ID, |p| p.0) == id)
+                .filter(|(e, _, _)| !machines.carries(*e))
+                .map_or(Vec3::INFINITY, |(_, pose, _)| pose.translation)
+        };
+        let now = time.elapsed_secs_f64();
+        let Camp {
+            members,
+            holes,
+            seed,
+            ..
+        } = &mut *camp;
+        // Holes stay in drilling order. Finish the current survey before starting another.
+        if let Some(hole) = holes.iter_mut().find(|h| h.lake.is_none())
+            && let Some(lake) = panel.lakes.survey(*seed, hole.point.into())
+        {
+            hole.lake = Some(lake);
+            changed = true;
+        }
+        for (&id, m) in members {
+            changed |= fishing::advance(m, holes, position(id), now, defs.0[&5].perch.unwrap());
+        }
         for (id, command) in commands {
             // Without an actor the player is out of reach, and the request is refused.
-            let at = players
-                .iter()
-                .find(|(_, player)| player.map_or(HOST_ID, |p| p.0) == id)
-                .map_or(Vec3::INFINITY, |(pose, _)| pose.translation);
+            let at = position(id);
             changed = true;
-            let ok = camp.apply(&defs, id, at, command);
-            panel.store.dirty |= ok;
+            let dirty = if (4..=7).contains(&(command as u32)) {
+                camp.fish(&defs, id, at, command, now)
+            } else {
+                camp.apply(&defs, id, at, command)
+            };
+            panel.store.dirty |= dirty;
         }
         if panel.store.dirty
             && !panel.save_error
@@ -239,7 +282,13 @@ fn sync(
         && let Some(m) = camp.members.get(&local)
         && m.ack >= (request.command >> 32) as u32
     {
-        panel.notice = if m.success {
+        panel.notice = if (4..=7).contains(&(request.command as u32)) {
+            if m.success || matches!(m.line, fishing::Line::Full) {
+                ""
+            } else {
+                "Check gear and distance"
+            }
+        } else if m.success {
             "Item moved"
         } else {
             "Full, unavailable or out of reach"
@@ -291,3 +340,6 @@ mod tests {
         std::fs::remove_file(path).unwrap();
     }
 }
+
+#[cfg(all(test, feature = "debug-tools"))]
+mod probe;
