@@ -24,6 +24,6 @@ After verification, review and stage only the intended changes. Review the stage
 
 ## Verification and steering
 
-Read the matching `tools/codex/skills/rpg-<topic>/SKILL.md` for checkpoint, ECS, controls, physics, content, rendering or diagnostics work. Treat `tools/codex/skills/` as the source. When changing a skill, keep the tracked `.agents/skills/` (Codex) and `.claude/skills/` (Claude Code) copies identical to it. See [Development](docs/DEVELOPMENT.md) for the Windows Cargo cache and exact commands.
+Read the matching `tools/codex/skills/rpg-<topic>/SKILL.md` for checkpoint, ECS, controls, physics, content, rendering or diagnostics work. Treat `tools/codex/skills/` as the source. When changing a skill, keep the tracked `.agents/skills/` (Codex) and `.claude/skills/` (Claude Code) copies identical to it by running `./tools/sync-skills.ps1`. CI rejects mismatched copies. See [Development](docs/DEVELOPMENT.md) for the Windows Cargo cache and exact commands.
 
 Add regression tests for changed behavior. Prefer headless Bevy App tests for lifecycle and system ordering. Exercise malformed content. Use [focused checks](docs/DEVELOPMENT.md#focused-checks) for routine work. Run [full verification](docs/DEVELOPMENT.md#full-verification) for cross-cutting changes, dependency or feature changes, milestone sign-off and releases. Keep CI coverage intact. Smoke-test visible changes and report exact failures and skipped checks. Update related docs and record significant tradeoffs under `docs/decisions/`. Never claim verification without executing it.

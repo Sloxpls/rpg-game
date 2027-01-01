@@ -78,9 +78,12 @@ For visible changes, exercise the affected path using the [controls](../README.m
 From the project root in PowerShell, run the dependency check and the independent headless build. The check reads Cargo metadata and the active dependency tree. A workspace build alone can hide dependencies through Cargo feature unification.
 
 ```powershell
+./tools/sync-skills.ps1 -Check
 ./tools/check-architecture.ps1 -TestHeadless
 cargo check --locked -p game_app --no-default-features
 ```
+
+The [skill sync script](../tools/sync-skills.ps1) keeps the Codex and Claude Code skill copies identical to `tools/codex/skills/`. Run it without `-Check` after editing a skill.
 
 The [architecture script](../tools/check-architecture.ps1) checks local package edges, Avian ownership and headless dependency trees. It also checks that the rule rejects forbidden sample edges. With `-TestHeadless` it runs the workspace packages that omit the desktop and renderer, then each game independently with desktop features disabled. CI uses the same selection. The final command verifies the sandbox desktop build without debug tools. It still enables rendering.
 
