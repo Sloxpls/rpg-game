@@ -1,6 +1,6 @@
 # Game design
 
-**Winter Valley is the main game.** It is an open, procedurally generated hunting and fishing game in a Nordic winter, for singleplayer and private multiplayer. The owner approved this direction on 2027-01-01. Exact numbers and rules still need approval when each step is proposed. [Version 0.1](ROADMAP.md#version-01) is the current goal.
+**Winter Valley is the main game.** It is an open, procedurally generated hunting and fishing game in a Nordic winter, for singleplayer and private multiplayer. The owner approved this direction on 2027-01-01. Exact numbers and rules still need approval when each step is proposed. [Version 0.1](ROADMAP-HISTORY.md#version-01) is verified locally. The [roadmap](ROADMAP.md) lists what comes next.
 
 Ice fishing and snowmobile driving matter most. Give them the most depth and the best feel. Scrap Mechanic, SnowRunner, The Hunter: Call of the Wild, Fishing Planet, My Summer Car, The Long Dark and Valheim are inspirations. Keep the game original.
 
