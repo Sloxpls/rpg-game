@@ -3,10 +3,9 @@ use super::trail::{AREA, Field, Trails};
 use crate::gear::WorldFile;
 use bevy::prelude::*;
 use flate2::{Compression, read::ZlibDecoder, write::ZlibEncoder};
+use game_storage::{OnDamage, Reject, SaveFile};
 use std::{
-    fs,
-    io::{self, ErrorKind, Read, Write},
-    path::{Path, PathBuf},
+    io::{self, Read, Write},
     thread::JoinHandle,
 };
 
@@ -37,29 +36,16 @@ fn number(from: &mut impl Read) -> io::Result<u32> {
     Ok(u32::from_le_bytes(bytes))
 }
 
-enum Content {
-    Snow(Field),
-    Missing,
-    /// Unreadable or from another world.
-    Foreign,
-    /// Written by a newer version of the game.
-    Newer,
-}
-
-fn load(path: &Path, seed: u32) -> io::Result<Content> {
-    let raw = match fs::read(path) {
-        Err(error) if error.kind() == ErrorKind::NotFound => return Ok(Content::Missing),
-        raw => raw?,
-    };
+fn parse(raw: &[u8], seed: u32) -> Result<Field, Reject> {
+    let damaged = |why: &str| Reject::Damaged(why.into());
     let Some((header, packed)) = raw.split_first_chunk::<8>() else {
-        return Ok(Content::Foreign);
+        return Err(damaged("no header"));
     };
     if header != HEADER {
-        let newer = header[..7] == HEADER[..7];
-        return Ok(if newer {
-            Content::Newer
+        return Err(if header[..7] == HEADER[..7] {
+            Reject::Unsupported("the file is from a newer version".into())
         } else {
-            Content::Foreign
+            damaged("not a snow file")
         });
     }
     // Damage shows as a decoding error or a wrong checksum at the end.
@@ -75,13 +61,13 @@ fn load(path: &Path, seed: u32) -> io::Result<Content> {
         }
         Ok((data.read(&mut [0])? == 0).then_some(field))
     };
-    Ok(match read() {
-        Ok(Some(field)) => Content::Snow(field),
-        _ => Content::Foreign,
-    })
+    match read() {
+        Ok(Some(field)) => Ok(field),
+        _ => Err(damaged("broken or from another world")),
+    }
 }
 
-fn store(trails: &Trails, path: &Path) -> io::Result<()> {
+fn store(trails: &Trails, file: &SaveFile) -> io::Result<()> {
     // Changes made from here on belong to the next save, even if this one includes some.
     trails.write().set_unsaved(false);
     let write = || -> io::Result<()> {
@@ -104,15 +90,7 @@ fn store(trails: &Trails, path: &Path) -> io::Result<()> {
                 write_quad(&mut data, quad, cells)?;
             }
         }
-        let temp = path.with_extension("snow.tmp");
-        let mut file = fs::File::create(&temp)?;
-        file.write_all(&data.finish()?)?;
-        file.sync_all()?;
-        drop(file);
-        if path.exists() {
-            fs::rename(path, path.with_extension("snow.bak"))?;
-        }
-        fs::rename(temp, path)
+        file.write(&data.finish()?)
     };
     write().inspect_err(|_| trails.write().set_unsaved(true))
 }
@@ -120,7 +98,7 @@ fn store(trails: &Trails, path: &Path) -> io::Result<()> {
 #[derive(Resource)]
 pub struct Archive {
     /// None when the existing file must stay as it is.
-    path: Option<PathBuf>,
+    file: Option<SaveFile>,
     trails: Trails,
     timer: f32,
     job: Option<JoinHandle<io::Result<()>>>,
@@ -129,16 +107,16 @@ pub struct Archive {
 impl Archive {
     /// Read the snow that belongs to this world.
     pub fn open(world: &WorldFile, trails: &Trails) -> Self {
-        let path = world.path.with_extension("snow");
-        let path = match restore(&path, world.fresh, trails) {
-            Ok(()) => Some(path),
+        let file = SaveFile::new(world.path.with_extension("snow"), OnDamage::StartOver);
+        let file = match restore(&file, world.fresh, trails) {
+            Ok(()) => Some(file),
             Err(error) => {
                 warn!("Snow tracks will not be saved: {error}");
                 None
             }
         };
         Self {
-            path,
+            file,
             trails: trails.clone(),
             timer: 0.,
             job: None,
@@ -155,31 +133,19 @@ impl Archive {
     }
 }
 
-fn restore(path: &Path, fresh: bool, trails: &Trails) -> io::Result<()> {
-    let backup = path.with_extension("snow.bak");
+fn restore(file: &SaveFile, fresh: bool, trails: &Trails) -> Result<(), String> {
     let seed = trails.read().seed();
-    for file in [path, &backup] {
-        let content = if fresh && file.exists() {
-            Content::Foreign
-        } else {
-            load(file, seed)?
-        };
-        match content {
-            Content::Snow(mut field) => {
-                // The visible chunks are built after this and read everything.
-                field.take_changed();
-                field.set_unsaved(file != path);
-                *trails.write() = field;
-                return Ok(());
-            }
-            Content::Missing => {}
-            Content::Foreign => {
-                let aside = file.with_added_extension("old");
-                warn!("Keeping unusable snow tracks as {}", aside.display());
-                fs::rename(file, aside)?;
-            }
-            Content::Newer => return Err(io::Error::other("the file is from a newer version")),
-        }
+    let mut aside = if fresh { file.retire()? } else { vec![] };
+    let loaded = file.load(|raw| parse(raw, seed))?;
+    aside.extend(loaded.aside);
+    for path in aside {
+        warn!("Keeping unusable snow tracks as {}", path.display());
+    }
+    if let Some(mut field) = loaded.value {
+        // The visible chunks are built after this and read everything.
+        field.take_changed();
+        field.set_unsaved(loaded.from_backup);
+        *trails.write() = field;
     }
     Ok(())
 }
@@ -194,21 +160,21 @@ pub fn regularly(time: Res<Time>, archive: Option<ResMut<Archive>>) {
     if archive.timer < INTERVAL || archive.job.is_some() || !archive.trails.read().unsaved() {
         return;
     }
-    let Some(path) = archive.path.clone() else {
+    let Some(file) = archive.file.clone() else {
         return;
     };
     archive.timer = 0.;
     let trails = archive.trails.clone();
-    archive.job = Some(std::thread::spawn(move || store(&trails, &path)));
+    archive.job = Some(std::thread::spawn(move || store(&trails, &file)));
 }
 
 /// Save what is left before the world closes.
 pub fn finish(archive: Option<ResMut<Archive>>) {
     let Some(mut archive) = archive else { return };
     archive.collect();
-    if let Some(path) = &archive.path
+    if let Some(file) = &archive.file
         && archive.trails.read().unsaved()
-        && let Err(error) = store(&archive.trails, path)
+        && let Err(error) = store(&archive.trails, file)
     {
         warn!("Cannot save snow tracks: {error}");
     }
@@ -218,6 +184,7 @@ pub fn finish(archive: Option<ResMut<Archive>>) {
 mod tests {
     use super::*;
     use crate::wilds::land::DEFAULT_SEED;
+    use std::{fs, path::Path};
 
     fn world(dir: &Path, fresh: bool) -> WorldFile {
         WorldFile {

@@ -1,13 +1,9 @@
 //! Persistent identities stay on the host. Session numbers only appear on the wire.
 use super::{model::*, sled::Sled};
 use game_network::HOST_ID;
+use game_storage::{OnDamage, Reject, SaveFile, SaveLock};
 use serde::{Deserialize, Serialize};
-use std::{
-    collections::BTreeMap,
-    fs,
-    io::Write,
-    path::{Path, PathBuf},
-};
+use std::{collections::BTreeMap, path::Path};
 
 const VERSION: u8 = 6;
 const OWNER: &str = "owner";
@@ -100,8 +96,8 @@ impl World {
 
 #[derive(Default)]
 pub(super) struct Store {
-    path: Option<PathBuf>,
-    lock: Option<fs::File>,
+    file: Option<SaveFile>,
+    lock: Option<SaveLock>,
     offline: BTreeMap<String, Bag>,
     online: BTreeMap<u64, String>,
     /// Everyone seen in this session, and the owner of each machine in it.
@@ -118,33 +114,14 @@ pub(super) struct Store {
     pub worn: bool,
 }
 
-fn read(path: &Path) -> Result<Option<String>, String> {
-    match fs::read_to_string(path) {
-        Ok(raw) => Ok(Some(raw)),
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
-        Err(e) => Err(e.to_string()),
-    }
-}
 impl Store {
     pub fn open(
         path: &Path,
         legacy: Option<&Path>,
         defs: &Catalog,
     ) -> Result<(Self, Camp), String> {
-        let parent = path.parent().ok_or("Missing save folder")?;
-        fs::create_dir_all(parent).map_err(|e| e.to_string())?;
-        let lock = fs::OpenOptions::new()
-            .create(true)
-            .truncate(false)
-            .write(true)
-            .open(path.with_extension("lock"))
-            .map_err(|e| e.to_string())?;
-        lock.try_lock().map_err(|_| "World is already open")?;
-        let mut store = Self {
-            path: Some(path.to_owned()),
-            lock: Some(lock),
-            ..Default::default()
-        };
+        let lock = SaveLock::acquire(path)?;
+        let file = SaveFile::new(path, OnDamage::Refuse);
         let parse = |raw: &str| -> Result<World, String> {
             let mut world: World = ron::from_str(raw).map_err(|e| e.to_string())?;
             if world.version == 2 {
@@ -167,41 +144,39 @@ impl Store {
             }
             Ok(world)
         };
-        let backup = path.with_extension("ron.bak");
-        let world = match read(path) {
-            Ok(Some(raw)) => {
-                #[derive(Deserialize)]
-                struct Header {
-                    version: u8,
-                }
-                if ron::from_str::<Header>(&raw).is_ok_and(|h| !matches!(h.version, 2..=VERSION)) {
-                    return Err("Unsupported world version".into());
-                }
-                match parse(&raw) {
-                    Ok(w) => w,
-                    Err(e) => {
-                        let recovered = parse(&read(&backup)?.ok_or(e)?)?;
-                        // Preserve the damaged primary separately before any replacement.
-                        fs::copy(path, path.with_extension("ron.damaged"))
-                            .map_err(|e| e.to_string())?;
-                        store.recovered = true;
-                        store.dirty = true;
-                        recovered
-                    }
-                }
+        let loaded = file.load(|raw| {
+            #[derive(Deserialize)]
+            struct Header {
+                version: u8,
             }
-            Err(e) => return Err(e),
-            Ok(None) => {
-                store.dirty = true;
-                if let Some(raw) = read(&backup)? {
-                    parse(&raw)?
-                } else if let Some(raw) = legacy.map(read).transpose()?.flatten() {
-                    World::migrate(&raw, defs)?
-                } else {
-                    store.fresh = true;
-                    return Ok((store, Camp::fresh(defs)));
-                }
+            let raw = str::from_utf8(raw).map_err(|e| Reject::Damaged(e.to_string()))?;
+            if ron::from_str::<Header>(raw).is_ok_and(|h| !matches!(h.version, 2..=VERSION)) {
+                return Err(Reject::Unsupported("Unsupported world version".into()));
             }
+            parse(raw).map_err(Reject::Damaged)
+        })?;
+        let mut store = Self {
+            file: Some(file),
+            lock: Some(lock),
+            recovered: !loaded.aside.is_empty(),
+            dirty: loaded.from_backup || loaded.value.is_none(),
+            ..Default::default()
+        };
+        let old = || -> Result<Option<World>, String> {
+            let raw = legacy.map(game_storage::read).transpose();
+            let Some(raw) = raw.map_err(|e| e.to_string())?.flatten() else {
+                return Ok(None);
+            };
+            let raw = String::from_utf8(raw).map_err(|e| e.to_string())?;
+            World::migrate(&raw, defs).map(Some)
+        };
+        let world = match loaded.value {
+            Some(world) => Some(world),
+            None => old()?,
+        };
+        let Some(world) = world else {
+            store.fresh = true;
+            return Ok((store, Camp::fresh(defs)));
         };
         if !world.valid(defs) {
             return Err("Invalid world save".into());
@@ -281,7 +256,7 @@ impl Store {
     }
 
     pub fn flush(&mut self, camp: &Camp, defs: &Catalog) -> Result<(), String> {
-        let Some(path) = &self.path else {
+        let Some(file) = &self.file else {
             return Ok(());
         };
         if !self.dirty {
@@ -311,20 +286,7 @@ impl Store {
             return Err("Invalid world state".into());
         }
         let raw = ron::to_string(&world).map_err(|e| e.to_string())?;
-        let temp = path.with_extension("ron.tmp");
-        let write = || -> std::io::Result<()> {
-            let mut file = fs::File::create(&temp)?;
-            file.write_all(raw.as_bytes())?;
-            file.sync_all()?;
-            drop(file);
-            if path.exists() && !self.recovered {
-                let stage = path.with_extension("ron.bak.tmp");
-                fs::copy(path, &stage)?;
-                fs::rename(stage, path.with_extension("ron.bak"))?;
-            }
-            fs::rename(temp, path)
-        };
-        write().map_err(|e| e.to_string())?;
+        file.write(raw.as_bytes()).map_err(|e| e.to_string())?;
         self.recovered = false;
         self.dirty = false;
         self.worn = false;
@@ -345,6 +307,7 @@ pub fn decode(bytes: &[u8], defs: &Catalog) -> Option<Camp> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::{fs, path::PathBuf};
     fn defs() -> Catalog {
         Catalog::load("../../content/items.ron").unwrap()
     }

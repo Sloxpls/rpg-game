@@ -109,7 +109,7 @@ Scroll up to move closer and down to see more of the landscape. The camera start
 
 | Location | Purpose |
 | --- | --- |
-| [engine/](engine/) | Five packages for shared contracts, camera, input, physics and rendering. Some [sandbox-specific behavior](ENGINE_MIGRATION_PLAN.md#step-2-package-move) still lives here. |
+| [engine/](engine/) | Six packages for shared contracts, camera, input, physics, rendering and save files. Some [sandbox-specific behavior](ENGINE_MIGRATION_PLAN.md#step-2-package-move) still lives here. |
 | [sandbox/](sandbox/) | [game_app](sandbox/game_app/src/main.rs) composes the desktop plugins. The other packages implement Winter Valley player movement and world loading. |
 | [shared/](shared/) | Common private-session transport and prototype lobby and replication code. |
 | [games/](games/) | Independent RPG and snowmobile packages with their own scenes, camera settings and materials. |

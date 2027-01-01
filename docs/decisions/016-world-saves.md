@@ -12,4 +12,6 @@ The low command byte encodes the source container and destination slot for a dra
 
 Singleplayer and hosted games have separate files. An exclusive file lock prevents concurrent writers. Saves are small and synchronous on change. Revisit frame time as offline packs grow. A synced temporary file replaces the primary after staging its previous version as a backup. Loading checks the version, item properties, capacities and unique numbers. An unreadable world without a usable recovery path disables saving for that session.
 
+The file handling lives in `game_storage` in the engine, which the [pressed snow](018-shared-snow.md) also uses. The game parses the bytes and chooses what happens without a usable backup. The world refuses to open, and the snow starts over. A damaged world is renamed to `.ron.damaged` when its backup takes over.
+
 The gear tests cover legacy migration, recovery, locking and item properties. The multiplayer restart test moves an auger, reconnects another profile to the same slot and then restores the original guest. Clients use isolated directories to check that joining never writes a world.
