@@ -2,7 +2,7 @@
 
 Run from the workspace root. [game_app](../sandbox/game_app/src/main.rs) resolves `assets/` to an absolute path for both Bevy's asset plugin and the [presentation plugin](../engine/game_rendering/src/lib.rs). Keep these roots aligned. [Area data](CONTENT_SYSTEM.md) carries material IDs. The [material loader](../engine/game_rendering/src/material.rs) turns them into visual resources.
 
-The winter course uses [snow](../assets/materials/snow.ron) and [slate](../assets/materials/slate.ron) color textures plus a solid marker material. The meadow uses a solid grass material and procedural grass geometry. The avatar and sled are built in [avatar.rs](../sandbox/game_app/src/avatar.rs). No imported character or vehicle model is required.
+The winter course uses [snow](../assets/materials/snow.ron) and [slate](../assets/materials/slate.ron) color textures plus a solid marker material. The meadow uses a solid grass material and procedural grass geometry. The avatar and fallback sled are procedural. The default sled uses an exported model.
 
 Winter Valley uses the [workspace asset directory](../assets/). The [RPG](../games/rpg/assets/) and [snowmobile](../games/snowmobile/assets/) prototypes each use a local material palette with the same renderer. Keep physical surface properties separate from appearance.
 
@@ -78,6 +78,32 @@ The effective alpha is the scalar opacity times the texture's linear alpha chann
 Add `depth_map_texture: Some("stone_depth")` and optionally `parallax_depth_scale: 0.03` to a textured material definition. The existing linear texture directory is reused. Bevy samples the red channel; invert a conventional white-high height map before use, so black is the top and white is the deepest recess. Use a matching base color and preferably a tangent-space normal map with the same UV layout. Shallow, smoothly beveled details on planar surfaces work best. The scale is relative to UV extent, not metres. The experiment uses Bevy's parallax occlusion method with its default 16 maximum layers (angle-dependent); relief mapping was evaluated separately, not exposed as another production shader variant.
 
 Parallax changes the texture lookup, not vertex positions, silhouettes, collision, shadows or the actual depth buffer. Very oblique views, face edges and intersecting surfaces can show stretching or discontinuities, and depth-dependent effects such as SSAO can disagree with the apparent surface. Prefer normal-only or geometric detail when these limitations matter. Do not use a material depth map for navigable terrain: the paired terrain mesh and collision work belongs to 6.02–6.04. See [decision 010](decisions/010-surface-depth.md).
+
+## Blender snowmobiles
+
+Winter Valley reads [sled_visual.ron](../config/sled_visual.ron) at startup. The default `Some("spitfire_340")` selects scene 0 in `assets/models/spitfire_340.glb`. Use `None` for the procedural model. All machines on this client use the same local selection. Git LFS supplies the runtime model. Players do not need Blender.
+
+Save the Blender scene, then run this from the repository root in PowerShell, supplying your local source path.
+
+```powershell
+./tools/export-sled.ps1 -Source 'C:\workspace\Winter-Valley-Snowmobiles\Spitfire-340.blend'
+```
+
+The script finds Blender on PATH or in the standard Windows installation folder. Pass `-Blender` for another executable. It exports only the named root and its descendants to a temporary GLB, then replaces the target after a successful export. The source scene is left untouched. Restart the game to load the result.
+
+For another compatible model, pass `-Model trail_340 -Root 'Trail 340'` and select `Some("trail_340")` in the RON file. Model IDs accept lowercase ASCII letters, digits and underscores. Use metres, +Y forward and +Z up in Blender. Place the root empty at ground level with identity rotation and scale. The exporter zeros its position and converts to -Z forward and +Y up. Keep studio cameras and lights outside this hierarchy.
+
+Use direct children with origins on their steering or axle pivots. A prefix separated by ` | ` is optional.
+
+| Node | Game motion |
+| --- | --- |
+| `Ski.L`, `Ski.R` | Steering and local suspension travel |
+| `Handlebar` | Steering |
+| `Idlers 01` through `Idlers 06` | Axle rotation from travel and slip. The first pair is required. |
+
+The supplied Spitfire uses a 1.24 visual scale and a 0.19 m forward offset to fit the existing rider and machine. These settings affect appearance only. Other models need compatible proportions and pivot conventions. The imported belt is static. Remote machines use the steering and pose available in the existing protocol. The procedural rig stays visible until a drawable scene with the required pivots is ready. Missing or invalid assets retain it.
+
+Run `cargo test --locked -p game_app --bin game_app sled_model_probe -- --ignored` with the stock configuration. In a separate process set `RPG_MISSING_SLED=1` for the missing-file probe and clear it afterward. Compare `target/sled-model.png` and `target/sled-fallback.png`.
 
 ## Other assets
 

@@ -4,6 +4,7 @@ use game_player::{PlaceSnowmobiles, Snowmobile};
 
 mod shape;
 mod sled;
+pub use sled::SledVisual;
 
 pub struct AvatarPlugin;
 
@@ -16,6 +17,7 @@ impl Plugin for AvatarPlugin {
                 sled::build_sled,
                 sled::advance_rig,
                 sled::animate_parts,
+                sled::drive,
                 sled::spray,
                 animate,
             )
@@ -154,7 +156,7 @@ type Walker<'a> = (&'a Transform, &'a mut Gait, Option<&'a GroundContact>);
 fn animate(
     time: Res<Time>,
     mut walkers: Query<Walker, Without<Joint>>,
-    machines: Query<(&Snowmobile, &Transform), Without<Joint>>,
+    machines: Query<(&Snowmobile, &Transform, Has<sled::Imported>), Without<Joint>>,
     mut joints: Query<(&Joint, &ChildOf, &mut Transform)>,
 ) {
     for (transform, mut gait, contact) in &mut walkers {
@@ -173,22 +175,33 @@ fn animate(
                 Joint::Limb(sign, height) if *height < 1. => 0.15 * sign,
                 Joint::Limb(sign, _) => -0.36 * sign,
             };
+            pose.scale = Vec3::ONE;
             (pose.translation.x, pose.translation.z) = (x, 0.);
-            if let Some((sled, machine)) = machines
+            if let Some((sled, machine, imported)) = machines
                 .iter()
-                .find(|(sled, _)| sled.rider == Some(parent.parent()))
+                .find(|(sled, _, _)| sled.rider == Some(parent.parent()))
             {
-                let (y, angle) = match joint {
-                    Joint::Torso => (0.77, -0.22),
-                    Joint::Limb(_, height) if *height < 1. => (0.77, 0.87),
-                    Joint::Limb(..) => (1.3, 1.06),
+                // The Spitfire has a longer saddle, lower boards and a closer grip.
+                let (pivot, angle, spread) = match joint {
+                    Joint::Torso if imported => (Vec3::new(0., 0.77, 0.37), 0.14, 0.),
+                    Joint::Limb(sign, height) if *height < 1. && imported => {
+                        // Shorten the straight leg to approximate a bent knee above the board.
+                        pose.scale.y = 0.8;
+                        (Vec3::new(0.265 * sign, 0.77, 0.37), 0.60, -0.29 * sign)
+                    }
+                    Joint::Limb(sign, _) if imported => {
+                        (Vec3::new(-0.25 * sign, 1.30, 0.29), 0.98, 0.30 * sign)
+                    }
+                    Joint::Torso => (Vec3::new(x, 0.77, 0.), -0.22, 0.),
+                    Joint::Limb(_, height) if *height < 1. => (Vec3::new(x, 0.77, 0.), 0.87, 0.),
+                    Joint::Limb(..) => (Vec3::new(x, 1.3, 0.), 1.06, 0.),
                 };
                 // The rider follows the machine's tilt and leans into the turn.
                 let tilt = body.rotation.inverse()
                     * machine.rotation
                     * Quat::from_rotation_z(-sled.ski_angle * 0.4);
-                pose.translation = tilt * Vec3::new(x, y, 0.);
-                pose.rotation = tilt * Quat::from_rotation_x(angle);
+                pose.translation = tilt * pivot;
+                pose.rotation = tilt * Quat::from_rotation_y(spread) * Quat::from_rotation_x(angle);
                 continue;
             }
             let swing = gait.stride.sin() * gait.swing;

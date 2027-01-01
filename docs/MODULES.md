@@ -74,7 +74,7 @@ The area supplies the mounted start. The app spawns a ridden `Snowmobile` entity
 
 - Edit [snowmobile.ron](../config/snowmobile.ron) and restart to change mass, springs, dampers, grip, engine, brake, rider balance and how the machine copes with ice and deep snow. Units are kg, N, W, metres and seconds. The `snowmobile` block in `config/movement.ron` holds only the ski angle, steering response and mouse steering.
 - `sandbox/game_app/src/controls.rs` reads the held `reverse` binding from `config/controls.ron`. The timer, direction, braking and steering response live in `sandbox/game_player/src/snowmobile.rs`. Parking clears the gear and timer. Select a gear once per press after one second of game time.
-- `sandbox/game_app/src/avatar/sled.rs` owns the ski pivots, tread loop, reverse lamps and a fixed pool of 40 snow particles per sled. Tread travel uses signed displacement plus track slip. The skis follow the ground height that the simulation reports. Keep suspension contacts in `game_physics` and their visuals in the rig. Machines driven on another computer show no slip or ski movement, because poses do not carry it.
+- `sandbox/game_app/src/avatar/sled.rs` owns the ski pivots, tread loop, reverse lamps and a fixed pool of 40 snow particles per sled. Tread travel uses signed displacement plus track slip. The skis follow the ground height that the simulation reports. Keep suspension contacts in `game_physics` and their visuals in the rig. Remote poses carry steering but omit slip and individual suspension heights. [Model binding](../sandbox/game_app/src/avatar/sled/model.rs) animates each imported rig and removes its procedural fallback once ready. See [Blender export](ASSET_PIPELINE.md#blender-snowmobiles).
 
 ## Adding a feature
 

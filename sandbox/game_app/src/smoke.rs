@@ -936,3 +936,65 @@ fn winter_drive() {
     );
     assert_eq!(app.run(), AppExit::Success);
 }
+
+/// Exercise the real asynchronous GLB path and the procedural replacement in separate processes.
+#[test]
+#[ignore = "requires a desktop GPU"]
+fn sled_model_probe() {
+    std::env::set_current_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/../..")).unwrap();
+    let mut app = build_app(false).unwrap();
+    menu::add_pointer_test(&mut app);
+    let missing = std::env::var_os("RPG_MISSING_SLED").is_some();
+    if missing {
+        app.insert_resource(
+            ron::from_str::<game_app::avatar::SledVisual>(
+                r#"(model:Some("missing_sled_fixture"),scale:1.,forward:0.)"#,
+            )
+            .unwrap(),
+        );
+    }
+    app.add_systems(
+        Last,
+        move |mut frame: Local<u32>,
+              machines: Query<(Entity, &Transform), With<game_player::Snowmobile>>,
+              mut camera: Single<&mut GlobalTransform, With<game_core::MainCamera>>,
+              parts: Query<(&Name, &InheritedVisibility)>,
+              meshes: Query<(&ChildOf, &InheritedVisibility), With<Mesh3d>>,
+              mut commands: Commands,
+              mut exit: MessageWriter<AppExit>| {
+            *frame += 1;
+            if *frame < 50 {
+                return;
+            }
+            let (owner, pose) = machines.single().unwrap();
+            let center = pose.translation + Vec3::Y * 0.76;
+            **camera = Transform::from_translation(center + Vec3::new(-2.95, 0.84, -2.62))
+                .looking_at(center, Vec3::Y)
+                .into();
+            if *frame == 100 {
+                for part in ["Ski.L", "Ski.R", "Handlebar", "Idlers 01"] {
+                    assert_eq!(
+                        parts
+                            .iter()
+                            .filter(|(name, v)| v.get() && name.as_str().ends_with(part))
+                            .count(),
+                        usize::from(!missing),
+                        "{part}"
+                    );
+                }
+                assert_eq!(
+                    meshes.iter().any(|(p, v)| p.parent() == owner && v.get()),
+                    missing
+                );
+                let name = if missing { "fallback" } else { "model" };
+                commands
+                    .spawn(Screenshot::primary_window())
+                    .observe(save_to_disk(format!("target/sled-{name}.png")));
+            }
+            if *frame == 120 {
+                exit.write(AppExit::Success);
+            }
+        },
+    );
+    assert_eq!(app.run(), AppExit::Success);
+}
