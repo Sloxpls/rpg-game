@@ -9,7 +9,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-const VERSION: u8 = 5;
+const VERSION: u8 = 6;
 const OWNER: &str = "owner";
 
 #[derive(Serialize, Deserialize)]
@@ -50,7 +50,7 @@ impl World {
             let mut bag = Bag::default();
             for (kind, n) in old.0 {
                 let def = defs.0.get(&kind).ok_or("Unknown legacy item")?;
-                if n == 0 || n > def.stack {
+                if !(1..=99).contains(&n) {
                     return Err("Invalid legacy count".into());
                 }
                 for _ in 0..n {
@@ -58,7 +58,7 @@ impl World {
                     next += 1;
                 }
             }
-            bag.arrange(PACK)?;
+            bag.arrange(defs, PACK)?;
             Ok(bag)
         };
         let pack = convert(old.pack)?;
@@ -148,9 +148,9 @@ impl Store {
         let parse = |raw: &str| -> Result<World, String> {
             let mut world: World = ron::from_str(raw).map_err(|e| e.to_string())?;
             if world.version == 2 {
-                world.chest.arrange(CHEST)?;
+                world.chest.arrange(defs, CHEST)?;
                 for bag in world.packs.values_mut() {
-                    bag.arrange(PACK)?;
+                    bag.arrange(defs, PACK)?;
                 }
                 world.version = 3;
             }
@@ -158,8 +158,8 @@ impl Store {
                 supply(&mut world.chest, &mut world.next, defs);
                 world.version = 4;
             }
-            if world.version == 4 {
-                // Nobody had money yet.
+            if matches!(world.version, 4 | 5) {
+                // Nobody had money before version 5, and packs held less before version 6.
                 world.version = VERSION;
             }
             if !world.valid(defs) {

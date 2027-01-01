@@ -208,7 +208,7 @@ pub(super) fn draw(
             ChildOf(root),
             label(
                 pos(5.96, -0.59),
-                format!("{:.2} / 12 kg", me.pack.grams() as f32 / 1000.),
+                format!("{:.2} / {} kg", me.pack.grams() as f32 / 1000., PACK / 1000),
                 s * 0.25,
                 mint,
             ),

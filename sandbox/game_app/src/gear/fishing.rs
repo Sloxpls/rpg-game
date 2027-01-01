@@ -331,7 +331,10 @@ pub fn hint(c: &Camp, defs: &Catalog, m: &Member, at: Vec3) -> Option<String> {
             ));
         }
         Line::Missed => "Missed!    F   Lower jig again",
-        Line::Full => "Backpack full",
+        Line::Full if (0..SLOTS).all(|slot| m.pack.first(slot).is_some()) => {
+            "No free slot. The fish got away"
+        }
+        Line::Full => "Too heavy for your backpack. The fish got away",
         Line::Landed(kind, g) => {
             let caught = &defs.0[&kind];
             let length = caught.fish.as_ref().map_or(0., |f| f.length_cm(g));

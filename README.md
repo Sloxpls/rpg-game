@@ -49,7 +49,7 @@ Press **I** to open the backpack. Near the woodpile or supply cache at the start
 
 - **I** releases the cursor and opens 27 backpack slots. **I** or **Esc** returns to the game.
 - Drag an icon onto another slot to move or swap it. Jigs and firewood stack. Dragging moves a whole stack. **Shift-click** by the supply cache transfers one item. Hover to inspect the item, condition and weight.
-- The backpack and hotbar share the 12 kg limit. The cache holds 60 kg. Return to the same host to recover your slot assignments.
+- The backpack and hotbar share a 30 kg limit. Only weight and free slots limit what you can carry. The cache holds 60 kg. Return to the same host to recover your slot assignments.
 
 ### Ice fishing
 
@@ -87,7 +87,7 @@ Singleplayer uses `saves/winter-solo.ron`. The first run imports an existing `sa
 
 Tracks in the snow are kept in `winter-solo.snow` and `winter-host.snow` beside those files. They are saved every 30 seconds while someone drives and when you leave the world. Everyone in a session sees the same tracks, also players who join late. Delete the `.snow` and `.snow.bak` files while the game is closed to get untouched snow back.
 
-Both players need the updated game. Version 1 and 2 saves receive slots automatically. Once saved as version 5, use the updated build to open the world. Return to the same host with the same Windows account on the same PC to recover your gear. The host keeps your pack while you are away. Your private guest identity lives in `%LOCALAPPDATA%\WinterValley\player.key`. Keep it private and back it up before moving computers. Losing it gives you a new identity.
+Both players need the updated game. Version 1 and 2 saves receive slots automatically. Once saved as version 6, use the updated build to open the world. Return to the same host with the same Windows account on the same PC to recover your gear. The host keeps your pack while you are away. Your private guest identity lives in `%LOCALAPPDATA%\WinterValley\player.key`. Keep it private and back it up before moving computers. Losing it gives you a new identity.
 
 A successful replacement keeps the previous save as `.ron.bak`. If recovery succeeds, the damaged file is copied to `.ron.damaged`. If **Save unavailable** appears, progress in that session will not persist. Close other copies of the game and check the save files before continuing.
 

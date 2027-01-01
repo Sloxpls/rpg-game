@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 
 pub type Item = u16;
 pub const WOOD: Item = 1;
-pub const PACK: u32 = 12000;
+pub const PACK: u32 = 30000;
 pub const CHEST: u32 = 60000;
 pub const SLOTS: u8 = 36;
 pub const PILE: Vec3 = Vec3::new(1.5, 0., -5.);
@@ -20,6 +20,7 @@ pub struct Definition {
     pub id: Item,
     pub name: String,
     pub grams: u32,
+    /// How many share one slot.
     pub stack: u16,
     #[serde(default)]
     pub variable_weight: bool,
@@ -41,6 +42,7 @@ impl Catalog {
                 || row.name.trim().is_empty()
                 || !(1..=CHEST).contains(&row.grams)
                 || row.stack == 0
+                || (row.variable_weight && row.stack > 1)
                 || row
                     .buy
                     .is_some_and(|price| !(1..=super::shop::PURSE).contains(&price))
@@ -113,22 +115,15 @@ impl Bag {
         self.0.values().map(|v| u64::from(v.grams)).sum()
     }
     pub(super) fn valid(&self, defs: &Catalog, limit: u32) -> bool {
-        let mut counts = BTreeMap::<Item, usize>::new();
         for v in self.0.values() {
             let Some(d) = defs.0.get(&v.kind) else {
                 return false;
             };
-            let count = counts.entry(v.kind).or_default();
-            *count += 1;
-            if *count > usize::from(d.stack)
-                || v.grams == 0
-                || v.condition > 100
-                || (!d.variable_weight && v.grams != d.grams)
-            {
+            if v.grams == 0 || v.condition > 100 || (!d.variable_weight && v.grams != d.grams) {
                 return false;
             }
         }
-        self.slots_valid() && self.grams() <= u64::from(limit)
+        self.slots_valid(defs) && self.grams() <= u64::from(limit)
     }
     pub(super) fn insert(
         &mut self,
@@ -140,7 +135,7 @@ impl Bag {
         if !(1..=MAX_SERIAL).contains(&id) || self.0.contains_key(&id) {
             return false;
         }
-        let Some(slot) = self.free_slot(unit.kind, limit) else {
+        let Some(slot) = self.free_slot(defs, unit.kind, limit) else {
             return false;
         };
         self.0.insert(id, Instance { slot, ..unit });
@@ -275,7 +270,7 @@ impl Camp {
             chest.0.insert(
                 id,
                 Instance {
-                    slot: chest.free_slot(kind, CHEST).unwrap(),
+                    slot: chest.free_slot(defs, kind, CHEST).unwrap(),
                     ..unit
                 },
             );

@@ -153,14 +153,16 @@ mod tests {
         assert!(!c.trade(&defs, 1, AT, Action::Sell(next).request(9)));
         // A full backpack or an empty purse costs nothing.
         c.members.get_mut(&1).unwrap().money = PURSE;
-        for seq in 10..13 {
+        for seq in 10..20 {
             c.trade(&defs, 1, AT, Action::Buy(6).request(seq));
         }
         let m = &c.members[&1];
-        assert_eq!(m.pack.0.values().filter(|u| u.kind == 6).count(), 2);
-        assert_eq!(m.money, PURSE - 2 * defs.price(6).unwrap());
+        assert_eq!(m.pack.0.values().filter(|u| u.kind == 6).count(), 6);
+        assert_eq!(m.money, PURSE - 6 * defs.price(6).unwrap());
+        let why = c.explain(&defs, m, Action::Buy(6).request(0) as u32);
+        assert!(why.starts_with("Too heavy. That weighs 4.50 kg"), "{why}");
         c.members.get_mut(&1).unwrap().money = price - 1;
-        assert!(!c.trade(&defs, 1, AT, Action::Buy(4).request(13)));
+        assert!(!c.trade(&defs, 1, AT, Action::Buy(4).request(20)));
         assert_eq!(c.members[&1].money, price - 1);
         assert!(c.valid(&defs));
     }

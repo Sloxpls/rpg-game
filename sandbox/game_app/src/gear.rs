@@ -49,6 +49,7 @@ impl Plugin for GearPlugin {
             .add_systems(
                 PreUpdate,
                 input
+                    .in_set(game_core::ClaimActions)
                     .after(game_core::ReadActions)
                     .run_if(in_state(Phase::Sandbox)),
             )
@@ -416,6 +417,7 @@ fn sync(
         && let Some(m) = camp.members.get(&local)
         && m.ack >= (request.command >> 32) as u32
     {
+        let refusal = camp.explain(&defs, m, request.command as u32);
         panel.notice = if (4..=7).contains(&(request.command as u32)) {
             if m.success || matches!(m.line, fishing::Line::Full) {
                 ""
@@ -433,13 +435,13 @@ fn sync(
             match (m.success, request.command as u8) {
                 (true, BUY) => "Bought",
                 (true, _) => "Sold",
-                (false, BUY) => "No room in the backpack for that",
+                (false, BUY) => refusal.as_str(),
                 (false, _) => "The shop did not buy that",
             }
         } else if m.success {
             "Item moved"
         } else {
-            "Full, unavailable or out of reach"
+            refusal.as_str()
         }
         .into();
         *request = Request::default();
@@ -464,12 +466,23 @@ mod tests {
         assert!(c.apply(&defs, 1, LOCKER, Action::Take(2).request(2)));
         assert!(!c.apply(&defs, 2, LOCKER, Action::Take(2).request(1)));
         assert!(c.apply(&defs, 1, LOCKER, Action::Store(2).request(3)));
+        // Leave room for exactly eight logs.
+        let heavy = Instance::new(9, PACK - 12000);
+        let serial = c.next;
+        c.next += 1;
+        let pack = &mut c.members.get_mut(&1).unwrap().pack;
+        assert!(pack.insert(&defs, PACK, serial, heavy));
         for i in 4..=11 {
             assert!(c.apply(&defs, 1, PILE, Action::Gather.request(i)));
             assert!(!c.apply(&defs, 1, PILE, Action::Gather.request(i)));
         }
         assert_eq!(c.logs, 4);
         assert!(!c.apply(&defs, 1, PILE, Action::Gather.request(12)));
+        let why = c.explain(&defs, &c.members[&1], Action::Gather.request(12) as u32);
+        assert_eq!(
+            why,
+            "Too heavy. That weighs 1.50 kg and there is room for 0.00 kg"
+        );
         assert!(!c.apply(&defs, 1, LOCKER, Action::Take(2).request(13)));
         assert_eq!(c.chest.0[&2].kind, 2);
         assert_eq!(c.members[&1].pack.grams(), u64::from(PACK));

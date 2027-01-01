@@ -1,6 +1,8 @@
 //! Third-person orbit math. The rendering plugin supplies a tagged camera transform.
 use bevy::prelude::*;
-use game_core::{Actions, Carried, MainCamera, ReadActions, VerticalFov, ViewYaw, read_ron};
+use game_core::{
+    Actions, Carried, ClaimActions, MainCamera, ReadActions, VerticalFov, ViewYaw, read_ron,
+};
 use serde::Deserialize;
 
 #[derive(Clone, Copy, Deserialize)]
@@ -160,7 +162,7 @@ impl Plugin for OrbitPlugin {
             .init_resource::<Actions>()
             .init_resource::<ViewYaw>()
             .init_resource::<game_core::ManualYawDelta>()
-            .add_systems(PreUpdate, turn.after(ReadActions))
+            .add_systems(PreUpdate, turn.after(ReadActions).after(ClaimActions))
             .init_resource::<SightLine>()
             .configure_sets(
                 PostUpdate,
@@ -310,6 +312,30 @@ mod tests {
                 .err()
                 .unwrap();
             assert!(error.contains("camera.ron: presets[1]"));
+        }
+    }
+
+    #[test]
+    fn claimed_scrolling_never_reaches_the_camera() {
+        // Without a fixed order this depends on how the systems happen to be scheduled.
+        for first in [true, false] {
+            let mut app = App::new();
+            let claim = |mut actions: ResMut<Actions>| actions.zoom = 0.;
+            let orbit = || OrbitPlugin::load("../../config/camera.ron").unwrap();
+            app.add_plugins(MinimalPlugins);
+            if first {
+                app.add_plugins(orbit());
+            }
+            app.add_systems(PreUpdate, claim.in_set(ClaimActions).after(ReadActions));
+            if !first {
+                app.add_plugins(orbit());
+            }
+            let before = app.world().resource::<Chase>().requested_distance;
+            for _ in 0..20 {
+                app.world_mut().resource_mut::<Actions>().zoom = 1.;
+                app.update();
+            }
+            assert_eq!(app.world().resource::<Chase>().requested_distance, before);
         }
     }
 
