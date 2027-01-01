@@ -1,0 +1,8 @@
+(
+    title: "RPG Courtyard  |  W/S walk  A/D turn  Shift run  Space jump",
+    width: 1280, height: 720,
+    mode: windowed,
+    vsync: true,
+    fps_limit: 0,
+    graphics: (render_percent: 100, msaa: 4, shadow_size: 2048),
+)

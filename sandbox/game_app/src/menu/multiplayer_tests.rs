@@ -143,6 +143,64 @@ fn connect_pair(mut host: App, mut guest: App) -> (App, App) {
     (host, guest)
 }
 
+#[cfg(feature = "debug-tools")]
+#[test]
+fn time_changes_reach_the_host_existing_guests_and_late_guests() {
+    use crate::{multiplayer::TIME_SET, wilds::sky};
+    use bevy::time::Virtual;
+
+    let (mut host, mut guest) = connect();
+    assert!(sky::request_hour(host.world_mut(), 15).unwrap());
+    let near = |app: &App, seconds| {
+        sky::elapsed(app.world()).abs_diff(Duration::from_secs(seconds))
+            < Duration::from_millis(500)
+    };
+    until(&mut host, &mut guest, |h, g| near(h, 1350) && near(g, 1350));
+
+    let session = guest
+        .world()
+        .resource::<Selection>()
+        .session
+        .as_ref()
+        .unwrap();
+    assert!(session.send_command(vec![TIME_SET, 24]));
+    assert!(session.send_command(vec![TIME_SET, 1, 2]));
+    for _ in 0..10 {
+        tick(&mut host, &mut guest);
+    }
+    assert!(near(&host, 1350));
+
+    guest.world_mut().resource_mut::<Time<Virtual>>().pause();
+    let before = sky::elapsed(guest.world());
+    tick(&mut host, &mut guest);
+    assert!(sky::elapsed(guest.world()) > before);
+    assert!(!sky::request_hour(guest.world_mut(), 0).unwrap());
+    until(&mut host, &mut guest, |h, g| near(h, 2250) && near(g, 2250));
+
+    let code = host
+        .world()
+        .resource::<Selection>()
+        .session
+        .as_ref()
+        .unwrap()
+        .invite_code()
+        .unwrap();
+    let mut late = app();
+    {
+        let mut menu = late.world_mut().resource_mut::<Selection>();
+        menu.show(Screen::Join);
+        menu.join_code(&code);
+    }
+    until(&mut host, &mut late, |h, late| {
+        guest.update();
+        late.world().resource::<State<Phase>>().get() == &Phase::Sandbox
+            && sky::elapsed(h.world()).abs_diff(sky::elapsed(late.world()))
+                < Duration::from_millis(150)
+            && sky::elapsed(h.world()).abs_diff(sky::elapsed(guest.world()))
+                < Duration::from_millis(150)
+    });
+}
+
 /// Every machine as its position and the session ID of its driver, in a stable order.
 fn machines(app: &mut App) -> Vec<(Vec3, Option<u64>)> {
     let world = app.world_mut();
@@ -471,7 +529,13 @@ fn each_driver_simulates_its_own_machine_across_a_slow_connection() {
 
 #[test]
 fn returning_profile_restores_gear_after_host_restart() {
-    use crate::gear::SaveFolder;
+    use crate::{
+        gear::{
+            SaveFolder,
+            model::{Catalog, Instance},
+        },
+        wilds::village,
+    };
     let dir = std::env::temp_dir().join(format!(
         "wv-rejoin-{}-{}",
         std::process::id(),
@@ -545,14 +609,67 @@ fn returning_profile_restores_gear_after_host_restart() {
             .0
             .contains_key(&2)
     });
+    // Sell a catch in the village and buy a jig from the shelf.
+    let defs = Catalog::load("../../content/items.ron").unwrap();
+    let counter = village::counter(h.world().resource::<Camp>().seed);
+    move_player(&mut h, id, counter);
+    until(&mut h, &mut g, |_, g| poses(g)[1].1.distance(counter) < 1.5);
+    {
+        let mut camp = h.world_mut().resource_mut::<Camp>();
+        let serial = camp.next;
+        camp.next += 1;
+        let pike = Instance {
+            slot: 20,
+            ..Instance::new(9, 4000)
+        };
+        let m = camp.members.get_mut(&id).unwrap();
+        m.pack.0.insert(serial, pike);
+        m.money = 1;
+    }
+    tap(&mut g, KeyCode::KeyF);
+    let money = |g: &App| g.world().resource::<Camp>().members[&id].money;
+    g.world_mut()
+        .get_mut::<Window>(window)
+        .unwrap()
+        .set_cursor_position(None);
+    let worth = defs.worth(Instance::new(9, 4000)).unwrap();
+    let shelf = defs.stock().0[&4].slot;
+    // The host's idling machine makes it send the state now and then.
+    until(&mut h, &mut g, |_, g| money(g) == 1);
+    tap(&mut g, KeyCode::Enter);
+    until(&mut h, &mut g, |_, g| money(g) == worth + 1);
+    g.world_mut()
+        .get_mut::<Window>(window)
+        .unwrap()
+        .set_cursor_position(Some(layout.pos(36 + shelf) + Vec2::splat(layout.cell / 2.)));
+    g.world_mut()
+        .resource_mut::<ButtonInput<KeyCode>>()
+        .press(KeyCode::ShiftLeft);
+    g.world_mut()
+        .resource_mut::<ButtonInput<MouseButton>>()
+        .press(MouseButton::Left);
+    g.update();
+    g.world_mut()
+        .resource_mut::<ButtonInput<KeyCode>>()
+        .reset_all();
+    g.world_mut()
+        .resource_mut::<ButtonInput<MouseButton>>()
+        .reset_all();
+    let left = worth + 1 - defs.price(4).unwrap();
+    until(&mut h, &mut g, |_, g| money(g) == left);
+    tap(&mut g, KeyCode::KeyI);
     stop(h, g);
     let (h, g, id) = start("bob.key");
+    assert_eq!(g.world().resource::<Camp>().members[&id].money, 0);
     assert!(g.world().resource::<Camp>().members[&id].pack.0.is_empty());
     assert!(!g.world().resource::<Camp>().chest.0.contains_key(&2));
     stop(h, g);
     let (h, g, id) = start("alice.key");
     let auger = g.world().resource::<Camp>().members[&id].pack.0[&2];
     assert_eq!((auger.kind, auger.slot), (2, 8));
+    let me = &g.world().resource::<Camp>().members[&id];
+    assert_eq!(me.money, left);
+    assert!(me.pack.0.values().any(|unit| unit.kind == 4));
     stop(h, g);
     assert!(!dir.join("client").exists());
     std::fs::remove_dir_all(dir).unwrap();
@@ -623,10 +740,10 @@ fn shared_ice_hole_and_independent_catches() {
             .resource::<Camp>()
             .members
             .values()
-            .all(|m| matches!(m.line, Line::Landed(_)))
+            .all(|m| matches!(m.line, Line::Landed(..)))
     });
     assert_eq!(*h.world().resource::<Camp>(), *g.world().resource::<Camp>());
-    assert_eq!(h.world().resource::<Camp>().next, 11);
+    assert_eq!(h.world().resource::<Camp>().next, 17);
 }
 
 #[test]
@@ -716,5 +833,152 @@ fn pressed_snow_is_shared_reaches_late_guests_and_survives_a_restart() {
     for guest in ["client", "late"] {
         assert!(!dir.join(guest).exists());
     }
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn fuel_and_wear_follow_the_driver_and_stay_with_each_owner() {
+    use crate::gear::{SaveFolder, sled::WHOLE};
+    let dir = std::env::temp_dir().join(format!("wv-fuel-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let start = || {
+        let (mut host, mut guest) = (app(), app());
+        host.insert_resource(SaveFolder(dir.join("server")));
+        guest.world_mut().resource_mut::<Selection>().profile = Some(dir.join("guest.key"));
+        let (mut h, mut g) = connect_pair(host, guest);
+        until(&mut h, &mut g, |_, g| {
+            !poses(g)[1].3 && g.world().resource::<Camp>().sleds.len() == 2
+        });
+        (h, g)
+    };
+    // The machine that the guest rides, as a number and its values on one computer.
+    let ridden = |app: &mut App| {
+        let id = guest_machine(app);
+        (id, app.world().resource::<Camp>().sleds[&id])
+    };
+    let (mut h, mut g) = start();
+    let (id, new) = ridden(&mut g);
+    guest_drive(&mut g, 1.);
+    until(&mut h, &mut g, |h, g| {
+        let fuel = |app: &mut App| ridden(app).1.fuel;
+        fuel(h) < new.fuel - 20 && fuel(g) < new.fuel
+    });
+    guest_drive(&mut g, 0.);
+    // An empty tank stops the guest's engine, although only the host decides the value.
+    let worn = crate::gear::sled::Sled {
+        fuel: 0,
+        belt: 7000,
+        body: WHOLE / 2,
+    };
+    h.world_mut().resource_mut::<Camp>().sleds.insert(id, worn);
+    until(&mut h, &mut g, |_, g| ridden(g).1 == worn);
+    g.world_mut().resource_mut::<RideActions>().brake = true;
+    for _ in 0..120 {
+        tick(&mut h, &mut g);
+    }
+    g.world_mut().resource_mut::<RideActions>().brake = false;
+    let at = poses(&mut g)[1].1;
+    guest_drive(&mut g, 1.);
+    for _ in 0..60 {
+        tick(&mut h, &mut g);
+    }
+    assert!(poses(&mut g)[1].1.distance(at) < 0.3);
+    guest_drive(&mut g, 0.);
+    tap(&mut g, KeyCode::Escape);
+    until(&mut h, &mut g, |h, _| poses(h).len() == 1);
+    tap(&mut h, KeyCode::Escape);
+
+    // The worn machine waits for its owner, and the host's own is still nearly new.
+    let (mut h, mut g) = start();
+    let (id, sled) = ridden(&mut g);
+    assert_eq!(sled, worn);
+    let camp = h.world().resource::<Camp>();
+    let other = camp
+        .sleds
+        .iter()
+        .find(|(other, _)| **other != id)
+        .unwrap()
+        .1;
+    assert!(other.fuel > new.fuel * 9 / 10 && other.body == WHOLE);
+    tap(&mut g, KeyCode::Escape);
+    tap(&mut h, KeyCode::Escape);
+    drop((h, g));
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+fn guest_machine(app: &mut App) -> u8 {
+    let world = app.world_mut();
+    let riders: Vec<_> = world
+        .query::<(&crate::multiplayer::SessionVehicle, &Snowmobile)>()
+        .iter(world)
+        .filter_map(|(vehicle, sled)| Some((vehicle.id, sled.rider?)))
+        .collect();
+    riders
+        .into_iter()
+        .find(|(_, rider)| world.get::<SessionPlayer>(*rider).is_some_and(|p| p.0 != 1))
+        .unwrap()
+        .0
+}
+fn guest_drive(app: &mut App, drive: f32) {
+    app.world_mut().resource_mut::<Actions>().drive = drive;
+}
+
+#[test]
+fn rejoining_a_running_game_never_adds_a_machine() {
+    let dir = std::env::temp_dir().join(format!("wv-again-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let guest = || {
+        let mut guest = app();
+        guest.world_mut().resource_mut::<Selection>().profile = Some(dir.join("guest.key"));
+        guest
+    };
+    let (mut h, mut g) = connect_pair(app(), guest());
+    until(&mut h, &mut g, |h, g| {
+        !poses(g)[1].3 && machines(h).len() == 2 && machines(g).len() == 2
+    });
+    let id = guest_machine(&mut g);
+    for round in 0..3 {
+        // Burn some fuel, then leave while riding, on foot, or by closing the game.
+        guest_drive(&mut g, 1.);
+        let fuel = |app: &App| app.world().resource::<Camp>().sleds[&id].fuel;
+        let before = fuel(&h);
+        until(&mut h, &mut g, |h, _| fuel(h) + 5 < before);
+        guest_drive(&mut g, 0.);
+        if round == 1 {
+            press_ride(&mut g);
+            until(&mut h, &mut g, |h, g| {
+                poses(g)[1].3 && machines(h)[usize::from(id) - 1].1.is_none()
+            });
+        }
+        let burnt = fuel(&h);
+        if round < 2 {
+            tap(&mut g, KeyCode::Escape);
+        }
+        drop(g);
+        g = guest();
+        until(&mut h, &mut g, |h, _| poses(h).len() == 1);
+        assert_eq!(machines(&mut h).len(), 2);
+        let code = {
+            let session = h.world().resource::<Selection>().session.as_ref();
+            session.unwrap().invite_code().unwrap()
+        };
+        {
+            let mut menu = g.world_mut().resource_mut::<Selection>();
+            menu.show(Screen::Join);
+            menu.join_code(&code);
+        }
+        until(&mut h, &mut g, |h, g| {
+            poses(h).len() == 2 && poses(g).len() == 2 && !poses(g)[1].3
+        });
+        until(&mut h, &mut g, |_, g| {
+            g.world().resource::<Camp>().sleds.len() == 2 && machines(g).len() == 2
+        });
+        assert_eq!(machines(&mut h).len(), 2);
+        assert_eq!(guest_machine(&mut g), id);
+        // The same machine, with the fuel that was left.
+        let left = fuel(&h);
+        assert!(left <= burnt && left + 200 > burnt, "{left} {burnt}");
+    }
+    drop((h, g));
     std::fs::remove_dir_all(dir).unwrap();
 }

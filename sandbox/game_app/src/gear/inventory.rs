@@ -61,11 +61,12 @@ impl Layout {
         })
     }
 }
-pub(super) fn item(me: &Member, c: &Camp, n: u8) -> Option<(Serial, Instance)> {
+/// `other` is the supply cache or the shop's shelf.
+pub(super) fn item(me: &Member, other: &Bag, n: u8) -> Option<(Serial, Instance)> {
     if n < SLOTS {
         me.pack.first(n)
     } else {
-        c.chest.first(n - SLOTS)
+        other.first(n - SLOTS)
     }
 }
 
@@ -73,7 +74,7 @@ impl Controls {
     fn mouse(
         &mut self,
         me: &Member,
-        c: &Camp,
+        other: &Bag,
         buttons: &ButtonInput<MouseButton>,
         shift: bool,
     ) -> Option<Action> {
@@ -83,7 +84,7 @@ impl Controls {
             if n < 9 {
                 self.selected = n
             }
-            let (id, _) = item(me, c, n)?;
+            let (id, _) = item(me, other, n)?;
             if shift {
                 return Some(if n < SLOTS {
                     Action::Store(id)
@@ -96,7 +97,7 @@ impl Controls {
         if buttons.just_released(MouseButton::Left) {
             let (from, id) = self.drag.take()?;
             let to = self.hover?;
-            if from != to && item(me, c, from).is_some_and(|(current, _)| current == id) {
+            if from != to && item(me, other, from).is_some_and(|(current, _)| current == id) {
                 return Some(Action::Move(id, to, from >= SLOTS));
             }
         }
@@ -115,9 +116,11 @@ pub(super) fn read(
     keys: &ButtonInput<KeyCode>,
     panel: &mut Panel,
     me: &Member,
-    c: &Camp,
-    chest: bool,
+    other: Option<&Bag>,
 ) -> Option<Action> {
+    let chest = other.is_some();
+    let none = Bag::default();
+    let other = other.unwrap_or(&none);
     let (windows, mouse, mut actions) = devices;
     let ui = &mut panel.ui;
     let numbers = [
@@ -158,7 +161,7 @@ pub(super) fn read(
         ui.hover = Layout::new(w.size(), true, chest).hit(p);
         let shift =
             chest && (keys.pressed(KeyCode::ShiftLeft) || keys.pressed(KeyCode::ShiftRight));
-        return ui.mouse(me, c, &mouse, shift);
+        return ui.mouse(me, other, &mouse, shift);
     }
     ui.drag = None;
     None
@@ -191,19 +194,19 @@ mod tests {
                 button.reset_all();
                 button.press(key);
                 ui.hover = Some(from);
-                let mut action = ui.mouse(&c.members[&1], &c, &button, to.is_none());
+                let mut action = ui.mouse(&c.members[&1], &c.chest, &button, to.is_none());
                 if let Some(dest) = to {
                     assert!(action.is_none());
                     button.clear();
                     button.release(key);
                     ui.hover = Some(dest);
-                    action = ui.mouse(&c.members[&1], &c, &button, false);
+                    action = ui.mouse(&c.members[&1], &c.chest, &button, false);
                 }
                 assert!(c.apply(&defs, 1, LOCKER, action.unwrap().request(i as u32 + 1)));
                 assert!(c.valid(&defs));
             }
             assert!(c.members[&1].pack.0.is_empty());
-            assert_eq!(c.chest.0.len(), 7);
+            assert_eq!(c.chest.0.len(), 13);
         }
     }
 }

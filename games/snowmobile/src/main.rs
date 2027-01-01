@@ -1,6 +1,7 @@
 use bevy::prelude::*;
 use game_camera::{CameraTarget, CheckSightLine, OrbitPlugin, SightLine};
 use game_core::{ReadActions, SpawnPlayer};
+use game_rendering::display::DisplayPlugin;
 use game_sessions::{Controls, LobbyMenuPlugin, LocalActor, SessionPhase, StartMode};
 use game_snowmobile::CoursePlugin;
 
@@ -17,21 +18,20 @@ fn main() -> AppExit {
 fn run() -> Result<AppExit, String> {
     let assets = concat!(env!("CARGO_MANIFEST_DIR"), "/assets");
     let orbit = OrbitPlugin::load(concat!(env!("CARGO_MANIFEST_DIR"), "/config/camera.ron"))?;
+    let display = DisplayPlugin::load(concat!(env!("CARGO_MANIFEST_DIR"), "/config/window.ron"))?;
     let mut app = App::new();
     app.insert_resource(StartMode::parse(std::env::args_os().skip(1))?);
     app.add_plugins(
         DefaultPlugins
-            .set(AssetPlugin { file_path: assets.into(), ..default() })
-            .set(WindowPlugin {
-                primary_window: Some(Window {
-                    title: "Snowmobile Test Course  |  W/S throttle and reverse  A/D steer  Space brake".into(),
-                    resolution: (1280, 720).into(),
-                    ..default()
-                }),
+            .set(AssetPlugin {
+                file_path: assets.into(),
                 ..default()
-            }),
+            })
+            .set(display.window(true))
+            .set(display.image_plugin()),
     )
     .add_plugins((
+        display,
         CoursePlugin,
         LobbyMenuPlugin("Snowmobile Test Course"),
         orbit,
@@ -39,7 +39,13 @@ fn run() -> Result<AppExit, String> {
     ))
     .insert_resource(environment())
     .add_systems(Update, select_target.after(SpawnPlayer))
-    .add_systems(PreUpdate, read_keys.in_set(ReadActions).after(bevy::input::InputSystems).run_if(in_state(SessionPhase::Playing)))
+    .add_systems(
+        PreUpdate,
+        read_keys
+            .in_set(ReadActions)
+            .after(bevy::input::InputSystems)
+            .run_if(in_state(SessionPhase::Playing)),
+    )
     .add_systems(PostUpdate, clear_camera.in_set(CheckSightLine));
     Ok(app.run())
 }
@@ -80,4 +86,14 @@ fn read_keys(keys: Res<ButtonInput<KeyCode>>, mut input: ResMut<Controls>) {
         brake: keys.pressed(KeyCode::Space),
         ..default()
     };
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn window_settings_are_valid() {
+        DisplayPlugin::load("config/window.ron").unwrap();
+    }
 }

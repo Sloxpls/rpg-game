@@ -270,6 +270,9 @@ pub struct VehicleState {
     ruts: Vec<f32>,
     /// Depth of the hole that the spinning belt has dug.
     pub trench: f32,
+    /// Change of velocity in m/s during the last step. Hard impacts stand out.
+    pub knock: f32,
+    velocity: Option<Vec3>,
     /// The last smoothed pose, and a pose that something else has set since.
     shown: Option<Transform>,
     moved: Option<Transform>,
@@ -540,6 +543,7 @@ fn choose_body(
             state.runners.clear();
             state.pressed.clear();
         }
+        (state.knock, state.velocity) = (0., None);
         if wanted == RigidBody::Static {
             // The rider has had time to tramp down the snow around the track.
             state.trench = 0.;
@@ -583,6 +587,11 @@ fn drive(
             continue;
         }
         let (origin, rotation) = (body.position(), body.rotation());
+        let velocity = body.linear_velocity();
+        state.knock = state
+            .velocity
+            .replace(velocity)
+            .map_or(0., |before| before.distance(velocity));
         let (up, forward) = (rotation * Vec3::Y, rotation * Vec3::NEG_Z);
         let Ok(down) = Dir3::new(-up) else { continue };
         state.runners.clear();

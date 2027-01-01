@@ -43,27 +43,53 @@ Iroh tries direct encrypted connectivity or uses its default public relays. No V
 
 ## Winter course
 
+Winter Valley starts at sunrise. The sun crosses the sky over 30 minutes of play, then the stars appear and the moon crosses over the next 15 minutes. The cycle repeats, with changing light and haze at dawn and dusk. In multiplayer, everyone follows the host’s sky clock, including players who join after sunrise.
+
+The snowmobile headlight comes on when you mount. It lights the ground ahead at a stop or crawl, reaches farther as you drive faster, and returns to low beam in reverse. Stepping off switches it off.
+
 Press **I** to open the backpack. Near the woodpile or supply cache at the start, press **E** to collect or open it, or **F** when a parked sled is within reach. The nine numbered slots are always available. Press **1–9** or turn the **mouse wheel** to select a tool. Hold **Left Alt** while scrolling to zoom the camera.
 
 - **I** releases the cursor and opens 27 backpack slots. **I** or **Esc** returns to the game.
 - Drag an icon onto another slot to move or swap it. Jigs and firewood stack. Dragging moves a whole stack. **Shift-click** by the supply cache transfers one item. Hover to inspect the item, condition and weight.
-- The backpack and hotbar share the 12 kg limit. The cache holds 60 kg. Return to the same host to recover your slot assignments.
+- The backpack and hotbar share a 30 kg limit. Only weight and free slots limit what you can carry. The cache holds 60 kg. Return to the same host to recover your slot assignments.
 
 ### Ice fishing
 
-Take the hand auger, ice rod and one jig from the supply cache. New worlds have two rods, so a second angler only needs a rod and jig. Older saves keep their original supplies. Try the lake east of camp near X 72, Z -86. Park and walk onto flat ice until the depth appears.
+Take the hand auger, ice rod and one jig from the supply cache. New worlds have two rods, so a second angler only needs a rod and jig. Older saves keep their number of rods. The shop sells more. Try the lake east of camp near X 72, Z -86. Park and walk onto flat ice until the depth appears.
 
 - Select the hand auger and **left-click** on the ice when the green ring appears. Move more than 1.6 m from existing holes into at least 0.3 m of water. Select the ice rod and **left-click** to lower the jig and again to strike. **F** still chooses the action for you. Anyone can use a drilled hole.
-- Tap **J** once per drop to attract perch sooner. Watch the lower left corner for the orange **BITE** cue and press **F** within 1.4 seconds. Striking early or late misses the fish. Walk away to stop.
-- Each perch takes space in the backpack. Its saved weight determines the displayed length. Holes last until the host leaves the world.
+- Tap **J** once per drop to attract fish sooner. Watch the lower left corner for the orange **BITE** cue and press **F** at once. You have 1.0 to 1.4 seconds, depending on the species. Striking early or late misses the fish.
+- Depth decides what bites. Pike hunt in the shallows down to about 3.5 m and pull hard. Perch give quick taps between 1.5 and 7 m. Whitefish nibble faintly below 6 m. Strays are possible. All three live in the first lake.
+- Walk away to stop.
+- Most fish are small. Each fish takes space in the backpack. Its saved weight determines the displayed length. Holes last until the host leaves the world.
+
+### Village and shop
+
+The village lies 1.1 km north of the start, past the first lake. The map (**M**) marks it in purple and shows its distance and direction. Walk up to the counter of the yellow house and press **E** (**F** if a sled is within reach).
+
+- The shop buys fish by weight and sells equipment at fixed prices. **Shift-click** or drag an item across to trade one. **Enter** sells all your fish. Hover over a fish to see its value.
+- Each player has their own money, shown at the top of the backpack. It is saved with the world.
+- Adjust prices and fish in [items.ron](content/items.ron).
+
+### Fuel, belts and repairs
+
+The panel in the lower right corner shows speed, fuel, drive belt and engine while you ride or stand beside a sled. It turns orange when something runs low.
+
+- A full tank lasts about 12 minutes at full throttle on packed snow and longer at a gentle pace. An empty tank stops the engine.
+- The belt lasts about an hour at full throttle. A spinning track wears it much faster. A broken belt also stops the sled.
+- Hard crashes damage the sled. Below 50 % it loses power, but it always limps home.
+- At the red drums and workbench by the start, park within nine metres, step off and press **E** (**F** if a sled is within reach) to refuel and repair for free. This also fills the fuel cans in your backpack.
+- Bring spares on long trips. The supply cache has two 5 litre fuel cans, two belts and two tool kits. Step off, select one and **left-click** beside the sled. A tool kit restores half of the engine. Belts and tool kits are used up. The village shop sells more. Older worlds get these spares once, as far as the cache has room.
+
+Every player has their own sled, and its condition is saved with the world. Adjust the numbers in [upkeep.ron](config/upkeep.ron).
 
 ### Winter Valley saves
 
-Singleplayer uses `saves/winter-solo.ron`. The first run imports an existing `saves/winter-gear.ron` and leaves the original intact. Host Game uses a separate `saves/winter-host.ron`. The game saves the terrain seed, woodpile, supply cache and backpacks after equipment changes. Player and sled positions reset. New worlds use the original terrain seed.
+Singleplayer uses `saves/winter-solo.ron`. The first run imports an existing `saves/winter-gear.ron` and leaves the original intact. Host Game uses a separate `saves/winter-host.ron`. The game saves the terrain seed, woodpile, supply cache, backpacks, money and sled condition after equipment changes, and wear every 30 seconds. Player and sled positions reset. New worlds use the original terrain seed.
 
 Tracks in the snow are kept in `winter-solo.snow` and `winter-host.snow` beside those files. They are saved every 30 seconds while someone drives and when you leave the world. Everyone in a session sees the same tracks, also players who join late. Delete the `.snow` and `.snow.bak` files while the game is closed to get untouched snow back.
 
-Both players need the updated game. Version 1 and 2 saves receive slots automatically. Once saved as version 3, use the updated build to open the world. Return to the same host with the same Windows account on the same PC to recover your gear. The host keeps your pack while you are away. Your private guest identity lives in `%LOCALAPPDATA%\WinterValley\player.key`. Keep it private and back it up before moving computers. Losing it gives you a new identity.
+Both players need the updated game. Version 1 and 2 saves receive slots automatically. Once saved as version 6, use the updated build to open the world. Return to the same host with the same Windows account on the same PC to recover your gear. The host keeps your pack while you are away. Your private guest identity lives in `%LOCALAPPDATA%\WinterValley\player.key`. Keep it private and back it up before moving computers. Losing it gives you a new identity.
 
 A successful replacement keeps the previous save as `.ron.bak`. If recovery succeeds, the damaged file is copied to `.ron.damaged`. If **Save unavailable** appears, progress in that session will not persist. Close other copies of the game and check the save files before continuing.
 
@@ -85,7 +111,7 @@ Scroll up to move closer and down to see more of the landscape. The camera start
 
 | Location | Purpose |
 | --- | --- |
-| [engine/](engine/) | Five packages for shared contracts, camera, input, physics and rendering. Some [sandbox-specific behavior](ENGINE_MIGRATION_PLAN.md#step-2-package-move) still lives here. |
+| [engine/](engine/) | Six packages for shared contracts, camera, input, physics, rendering and save files. Some [sandbox-specific behavior](ENGINE_MIGRATION_PLAN.md#step-2-package-move) still lives here. |
 | [sandbox/](sandbox/) | [game_app](sandbox/game_app/src/main.rs) composes the desktop plugins. The other packages implement Winter Valley player movement and world loading. |
 | [shared/](shared/) | Common private-session transport and prototype lobby and replication code. |
 | [games/](games/) | Independent RPG and snowmobile packages with their own scenes, camera settings and materials. |
@@ -121,6 +147,7 @@ Type `help` in the console for a command list. While typing, movement and orbit 
 | `spawn cube`, `spawn pillar` | Drop a dynamic cube or place a static pillar three metres ahead. Both leave with the area. |
 | `speed 0.5` | Set simulation speed from 0.1 to 4. Use 1 for normal speed. |
 | `pause`, `resume` | Freeze or resume virtual time at the selected speed. The HUD and free camera use real time. |
+| `time set 15` | Set the sky to 15:00. Use a whole hour from 0 to 23. Sunrise is 6:00 and sunset is 18:00. In multiplayer any player can set the shared time, and the sky continues at normal speed during a local debug pause. |
 | `resolution 3440 1440` | Select a physical pixel size and switch to windowed mode. |
 | `mode windowed`, `mode borderless`, `mode fullscreen` | Choose a decorated window, a window without borders or fullscreen at the desktop resolution. |
 | `vsync on`, `vsync off` | Request synchronized or low-latency presentation, with driver fallback. |
@@ -130,7 +157,7 @@ Console changes last for this session. Edit [window settings](config/window.ron)
 
 ### Graphics quality
 
-Edit the graphics block in the same file and restart the game. Missing values use the defaults below.
+Edit the graphics block in the same file and restart the game. The prototypes use the same settings in [games/rpg/config/window.ron](games/rpg/config/window.ron) and [games/snowmobile/config/window.ron](games/snowmobile/config/window.ron), except `shader_preview`, which only Winter Valley shows. Missing values use the defaults below.
 
 | Setting | Default | Options |
 |---|---:|---|

@@ -1,4 +1,5 @@
 //! Pure world queries shared by terrain, vegetation, physics and the map.
+use super::village::{EDGE, VILLAGE, YARD};
 use bevy::prelude::*;
 
 pub const SIDE: i32 = 48;
@@ -45,6 +46,16 @@ pub fn height(seed: u32, p: Vec2) -> f32 {
 }
 
 pub(super) fn bottom(seed: u32, p: Vec2) -> f32 {
+    let wild = wilderness(seed, p);
+    let out = p.distance(VILLAGE);
+    if out >= EDGE {
+        return wild;
+    }
+    let level = wilderness(seed, VILLAGE).max(0.);
+    level + (wild - level) * smooth((out - YARD) / (EDGE - YARD))
+}
+
+fn wilderness(seed: u32, p: Vec2) -> f32 {
     let hills = 42. * (seeded_noise(seed, p / 185., 1) - 0.40)
         + 10. * (seeded_noise(seed, p / 66., 2) - 0.5)
         + 1.65 * (seeded_noise(seed, p / 21., 3) - 0.5);
@@ -77,8 +88,8 @@ pub fn loose_snow(seed: u32, p: Vec2, h: f32) -> f32 {
     };
     let windy = smooth((h - 5.) / 22.) * 0.22;
     let depth = smooth((drift + sheltered - windy - 0.44) / 0.3) * 0.9;
-    // Packed where everyone starts.
-    depth * smooth((p.length() - 20.) / 30.)
+    // Packed where everyone starts and in the village.
+    depth * smooth((p.length() - 20.) / 30.) * smooth((p.distance(VILLAGE) - YARD) / 30.)
 }
 
 /// What a machine drives on at a contact point.
@@ -165,7 +176,10 @@ pub fn feature(seed: u32, cell: IVec2) -> Option<Feature> {
         + Vec2::splat(0.18)
         + Vec2::new(seeded_random(seed, cell, 20), seeded_random(seed, cell, 21)) * 0.64)
         * 6.;
-    if p.length_squared() < 18. * 18. || (p.x.abs() < 3. && p.y.abs() < 82.) {
+    if p.length_squared() < 18. * 18.
+        || (p.x.abs() < 3. && p.y.abs() < 82.)
+        || p.distance(VILLAGE) < YARD + 4.
+    {
         return None;
     }
     let y = height(seed, p);

@@ -65,6 +65,10 @@ pub struct Actions {
 #[derive(SystemSet, Debug, Clone, PartialEq, Eq, Hash)]
 pub struct ReadActions;
 
+/// Interfaces take the input meant for them here, after `ReadActions` and before the camera.
+#[derive(SystemSet, Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct ClaimActions;
+
 /// Camera-relative steering reference. Stable while holding a direction during auto-follow.
 #[derive(Resource, Default)]
 pub struct ViewYaw(pub f32);

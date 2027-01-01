@@ -1,7 +1,6 @@
 mod track;
 mod vehicles;
 
-#[cfg(test)]
 pub(super) use vehicles::SessionVehicle;
 
 use bevy::prelude::*;
@@ -19,6 +18,8 @@ use crate::menu::Selection;
 pub(super) const EQUIPMENT: u8 = 1;
 const RIDE: u8 = 2;
 pub(super) const SNOW: u8 = 3;
+pub(super) const SLED: u8 = 4;
+pub(super) const TIME_SET: u8 = 5;
 
 /// Equipment commands received by the host, waiting for the gear rules.
 #[derive(Resource, Default)]
@@ -28,13 +29,19 @@ pub(super) struct EquipmentCommands(pub Vec<(u64, Vec<u8>)>);
 #[derive(Resource, Default)]
 pub(super) struct SnowCommands(pub Vec<(u64, Vec<u8>)>);
 
+/// Fuel and wear reported by drivers, waiting for the gear rules.
+#[derive(Resource, Default)]
+pub(super) struct SledCommands(pub Vec<(u64, Vec<u8>)>);
+
 pub(super) struct MultiplayerPlugin;
 impl Plugin for MultiplayerPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<GuestSample>()
             .init_resource::<EquipmentCommands>()
             .init_resource::<SnowCommands>()
+            .init_resource::<SledCommands>()
             .init_resource::<vehicles::GuestRide>()
+            .init_resource::<vehicles::Visitors>()
             .add_systems(
                 Update,
                 (sync_session, vehicles::request, interpolate, track::play)
@@ -83,7 +90,9 @@ fn cleanup(mut commands: Commands) {
     commands.insert_resource(GuestSample::default());
     commands.insert_resource(EquipmentCommands::default());
     commands.insert_resource(SnowCommands::default());
+    commands.insert_resource(SledCommands::default());
     commands.insert_resource(vehicles::GuestRide::default());
+    commands.insert_resource(vehicles::Visitors::default());
 }
 
 fn actor(world: &mut World, id: u64) -> Option<Entity> {
@@ -113,6 +122,11 @@ fn sync_session(world: &mut World) {
     }
     let inputs = if authoritative {
         session.remote_inputs()
+    } else {
+        Vec::new()
+    };
+    let identities = if authoritative {
+        session.peer_identities()
     } else {
         Vec::new()
     };
@@ -146,6 +160,10 @@ fn sync_session(world: &mut World) {
     }
 
     if authoritative {
+        world
+            .resource_mut::<vehicles::Visitors>()
+            .0
+            .extend(identities);
         for (id, input) in inputs {
             let entity = existing
                 .iter()
@@ -201,10 +219,17 @@ fn sync_session(world: &mut World) {
                     .resource_mut::<SnowCommands>()
                     .0
                     .push((id, message.to_vec())),
+                Some((&SLED, message)) => world
+                    .resource_mut::<SledCommands>()
+                    .0
+                    .push((id, message.to_vec())),
                 Some((&RIDE, message)) => {
                     if let Some(rider) = actor(world, id) {
                         vehicles::command(world, rider, message);
                     }
+                }
+                Some((&TIME_SET, message)) if roster.contains(&id) => {
+                    crate::wilds::sky::accept_hour(world, message);
                 }
                 _ => {}
             }

@@ -16,6 +16,15 @@ After verification, review and stage only the intended changes. Review the stage
 
 ## Engineering boundaries
 
+Decide where new code goes before writing it. Take the first answer that fits.
+
+1. Is it a rule, number, look or item of one game (fish, fuel, prices, village)? Keep it in that game.
+2. Does the engine or `shared/` already do it? Use or extend that. Never copy it into a game.
+3. Could any game use it without knowing this one, and does it isolate a dependency or have two real uses? Put it in `engine/`, or in `shared/` for sessions and networking. The game passes in its own settings.
+4. Otherwise keep it in the game, in its own module with few links to other modules. Move it when a second game needs it.
+
+Save files go through `game_storage`. Move existing code in its own commit, without changing how the game plays.
+
 - Keep one Cargo workspace. `game_app` composes engine and sandbox packages. Apps under `games/` depend locally on engine packages and the shared session adapter. `game_app` can also use the shared transport directly. Keep the transport Bevy-free and shared session code independent of every game. Other engine and sandbox feature packages can depend locally only on `game_core`. Update the architecture check and headless CI selection together when additional composition roots are approved.
 - Keep shared contracts small. Start in the owning module. Extract a crate for a concrete isolation benefit. Share gameplay only after two use cases demonstrate the same requirement. Future games and the sandbox may consume the engine. The engine must remain independent of games, the sandbox and optional gameplay.
 - Keep Avian in `game_physics` and visual asset resolution in `game_rendering`. Keep simulation testable without a window, renderer, audio device, physical input or live session. Translate devices into actions. Keep authoritative motion separate from visual interpolation.

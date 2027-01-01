@@ -17,6 +17,7 @@ pub(super) struct Grid {
     dragging: Option<Serial>,
     pack: Bag,
     chest: Bag,
+    money: u32,
     notice: String,
 }
 #[derive(Component)]
@@ -82,11 +83,11 @@ pub(super) fn draw(
     let Some(me) = camp.members.get(&id.map_or(HOST_ID, |p| p.0)) else {
         return;
     };
-    let layout = Layout::new(
-        window.size(),
-        panel.open,
-        nearby(pose, machines.carries(player)) == Some(Target::Chest),
-    );
+    let at = nearby(pose, machines.carries(player));
+    let other = beside(at, &camp, &defs);
+    let layout = Layout::new(window.size(), panel.open, other.is_some());
+    let shop = at == Some(Target::Shop);
+    let other = other.unwrap_or(&camp.chest);
     let s = layout.cell;
     let (selected, hover, dragging) = (
         panel.ui.selected,
@@ -102,14 +103,19 @@ pub(super) fn draw(
     }
     let describe = || {
         hover
-            .and_then(|n| item(me, &camp, n))
-            .map(|(id, u)| {
-                let mut line = format!(
-                    "{}  #{}   {} g   {}%",
-                    defs.0[&u.kind].name, id, u.grams, u.condition
-                );
-                if u.kind == 5 {
-                    line.push_str(&format!("   {:.1} cm", fishing::length_cm(u.grams)))
+            .and_then(|n| Some((n, item(me, other, n)?)))
+            .map(|(n, (id, u))| {
+                let name = &defs.0[&u.kind].name;
+                if shop && n >= SLOTS {
+                    let price = defs.price(u.kind).unwrap_or(0);
+                    return format!("{name}   {} g   {price} kr", u.grams);
+                }
+                let mut line = format!("{}  #{}   {} g   {}%", name, id, u.grams, u.condition);
+                if let Some(fish) = &defs.0[&u.kind].fish {
+                    line.push_str(&format!("   {:.1} cm", fish.length_cm(u.grams)))
+                }
+                if let Some(worth) = defs.worth(u) {
+                    line.push_str(&format!("   {worth} kr"))
                 }
                 line
             })
@@ -130,7 +136,8 @@ pub(super) fn draw(
         && grid.selected == selected
         && grid.dragging == dragging
         && grid.pack == me.pack
-        && (!layout.chest || grid.chest == camp.chest)
+        && (!layout.chest || grid.chest == *other)
+        && grid.money == me.money
         && (!layout.open || grid.notice == *notice)
     {
         if hover != grid.hover && layout.open {
@@ -150,8 +157,9 @@ pub(super) fn draw(
     grid.dragging = dragging;
     grid.pack.clone_from(&me.pack);
     if layout.chest {
-        grid.chest.clone_from(&camp.chest)
+        grid.chest.clone_from(other)
     }
+    grid.money = me.money;
     grid.notice.clone_from(notice);
     if let Some(old) = grid.root.take() {
         commands.entity(old).despawn();
@@ -194,9 +202,13 @@ pub(super) fn draw(
         ));
         commands.spawn((
             ChildOf(root),
+            label(pos(3.6, -0.59), format!("{} kr", me.money), s * 0.25, gold),
+        ));
+        commands.spawn((
+            ChildOf(root),
             label(
                 pos(5.96, -0.59),
-                format!("{:.2} / 12 kg", me.pack.grams() as f32 / 1000.),
+                format!("{:.2} / {} kg", me.pack.grams() as f32 / 1000., PACK / 1000),
                 s * 0.25,
                 mint,
             ),
@@ -218,13 +230,22 @@ pub(super) fn draw(
         if layout.chest {
             commands.spawn((
                 ChildOf(root),
-                label(pos(0., 3.18), "SUPPLY CACHE", s * 0.29, gold),
+                label(
+                    pos(0., 3.18),
+                    if shop { "SHOP" } else { "SUPPLY CACHE" },
+                    s * 0.29,
+                    gold,
+                ),
             ));
             commands.spawn((
                 ChildOf(root),
                 label(
                     pos(5.96, 3.2),
-                    format!("{:.2} / 60 kg", camp.chest.grams() as f32 / 1000.),
+                    if shop {
+                        format!("Your fish: {} kr", defs.catch(&me.pack))
+                    } else {
+                        format!("{:.2} / 60 kg", camp.chest.grams() as f32 / 1000.)
+                    },
                     s * 0.25,
                     gold,
                 ),
@@ -238,7 +259,9 @@ pub(super) fn draw(
                 ))
                 .id(),
         );
-        let help = if layout.chest {
+        let help = if shop {
+            "Shift+click buys or sells   Enter sells all fish   I / Esc close"
+        } else if layout.chest {
             "Drag to swap   Shift+click moves one   I / Esc close"
         } else {
             "Drag to arrange    1-9 select    I / Esc close"
@@ -279,7 +302,7 @@ pub(super) fn draw(
             rect(p + Vec2::splat(pad), s - 3. - 2. * pad, s - 3. - 2. * pad),
             BackgroundColor(fill),
         ));
-        if let Some((id, u)) = item(me, &camp, n) {
+        if let Some((id, u)) = item(me, other, n) {
             let icon = &icons.0[&u.kind];
             if dragging == Some(id) {
                 commands.spawn((
@@ -296,8 +319,24 @@ pub(super) fn draw(
                     ImageNode::new(icon.clone()),
                 ));
             }
-            let bag = if n < SLOTS { &me.pack } else { &camp.chest };
+            let bag = if n < SLOTS { &me.pack } else { other };
             let count = bag.0.values().filter(|v| v.slot == u.slot).count();
+            if shop && n >= SLOTS {
+                commands.spawn((
+                    ChildOf(root),
+                    rect(p + Vec2::new(0., s * 0.68), s - 3., s * 0.28),
+                    BackgroundColor(ink),
+                ));
+                commands.spawn((
+                    ChildOf(root),
+                    label(
+                        p + Vec2::new(s * 0.08, s * 0.69),
+                        format!("{} kr", defs.price(u.kind).unwrap_or(0)),
+                        s * 0.215,
+                        gold,
+                    ),
+                ));
+            }
             if count > 1 {
                 commands.spawn((
                     ChildOf(root),

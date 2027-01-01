@@ -36,6 +36,8 @@ pub struct Snowmobile {
     pub skis: [f32; 2],
     /// Metres the track has sunk into loose snow.
     pub sink: f32,
+    /// Share of the engine's pull that is missing, from wear or an empty tank.
+    pub weakness: f32,
     /// Whether the machine touches the ground.
     pub grounded: bool,
     pub(super) shift_hold: f32,

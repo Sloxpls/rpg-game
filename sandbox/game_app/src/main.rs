@@ -1,8 +1,7 @@
-mod audio_controls;
+﻿mod audio_controls;
 mod cursor;
 #[cfg(feature = "debug-tools")]
 mod debug;
-mod display;
 mod gear;
 mod menu;
 mod multiplayer;
@@ -21,7 +20,7 @@ use game_audio::AudioEnginePlugin;
 use game_camera::OrbitPlugin;
 use game_physics::SimulationPlugin;
 use game_player::PlayerPlugin;
-use game_rendering::{GrassPlugin, PresentationPlugin};
+use game_rendering::{GrassPlugin, PresentationPlugin, display};
 use game_world::{Area, Phase, WorldPlugin};
 
 fn main() -> AppExit {
@@ -53,6 +52,7 @@ fn build_app(visible: bool) -> Result<App, String> {
         .map_err(|e| context("game_app", "config/window.ron", e))?;
     let mut app = build_area(visible, settings, "assets", "wilderness")?;
     app.insert_resource(gear::model::Catalog::load("content/items.ron")?)
+        .insert_resource(gear::sled::Tuning::load("config/upkeep.ron")?)
         .add_plugins((menu::MenuPlugin, gear::GearPlugin));
     Ok(app)
 }
@@ -77,15 +77,13 @@ fn build_area(
     asset_root: &str,
     id: &str,
 ) -> Result<App, String> {
-    let quality = settings.graphics.quality()?;
     let shader_preview = settings.graphics.shader_preview;
     let area = if id == "wilderness" {
         Area::wilderness()
     } else {
         Area::load(id).map_err(|e| context("game_world", id, e))?
     };
-    let window = settings.window(visible);
-
+    let display = display::DisplayPlugin::new(settings)?;
     // All sandbox content is resolved from the workspace working directory.
     let file_path = std::path::absolute(asset_root)
         .map_err(|e| context("game_app", asset_root, e.to_string()))?
@@ -97,7 +95,7 @@ fn build_area(
     app.insert_resource(game_app::avatar::SledVisual::load("config/sled_visual.ron"));
 
     let presentation = PresentationPlugin::with_asset_root(&file_path);
-    let plugins = DefaultPlugins.set(quality.image_plugin()).set(AssetPlugin {
+    let plugins = DefaultPlugins.set(display.image_plugin()).set(AssetPlugin {
         file_path,
         ..default()
     });
@@ -132,20 +130,14 @@ fn build_area(
         Bindings::load("config/controls.ron")
             .map_err(|e| context("game_input", "config/controls.ron", e))?,
     )
-    .insert_resource(quality)
-    .insert_resource(settings)
     .add_systems(
         PreUpdate,
         cursor::sync
             .after(bevy::input::InputSystems)
             .before(game_core::ReadActions),
     )
-    .add_systems(Last, display::pace)
     .insert_resource(area)
-    .add_plugins(plugins.set(WindowPlugin {
-        primary_window: Some(window),
-        ..default()
-    }))
+    .add_plugins((plugins, display))
     .add_plugins((
         AudioEnginePlugin,
         WorldPlugin,
@@ -208,3 +200,4 @@ mod material_probe;
 
 #[cfg(test)]
 mod tests;
+

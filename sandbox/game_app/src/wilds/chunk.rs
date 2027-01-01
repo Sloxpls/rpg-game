@@ -226,6 +226,89 @@ impl Geometry {
         }
     }
 
+    /// Add a convex shape around the origin of `pose`, with its faces turned outwards.
+    fn hull(&mut self, pose: Transform, points: &[Vec3], faces: &[([u32; 3], Tint)]) {
+        let first = self.points.len() as u32;
+        let middle = points.iter().sum::<Vec3>() / points.len() as f32;
+        self.points.extend(points.iter().map(|&p| pose * p));
+        for &([a, b, c], tint) in faces {
+            let [pa, pb, pc] = [a, b, c].map(|i| points[i as usize]);
+            let out = (pb - pa).cross(pc - pa).dot(pa - middle) > 0.;
+            let face = if out { [a, b, c] } else { [a, c, b] };
+            self.face(face.map(|i| first + i), tint);
+        }
+    }
+
+    /// A box with its centre at `at` in the space of `pose`.
+    pub(super) fn block(&mut self, pose: Transform, at: Vec3, half: Vec3, tint: Tint) {
+        let points: [Vec3; 8] = std::array::from_fn(|i| {
+            let side = |bit: usize| if i & bit == 0 { -1. } else { 1. };
+            at + half * Vec3::new(side(1), side(2), side(4))
+        });
+        let faces = [
+            [0, 1, 2],
+            [1, 2, 3],
+            [4, 5, 6],
+            [5, 6, 7],
+            [0, 1, 4],
+            [1, 4, 5],
+            [2, 3, 6],
+            [3, 6, 7],
+            [0, 2, 4],
+            [2, 4, 6],
+            [1, 3, 5],
+            [3, 5, 7],
+        ];
+        self.hull(pose, &points, &faces.map(|face| (face, tint)));
+    }
+
+    /// A gable roof with its eaves at `half.y` and the ridge along X.
+    pub(super) fn roof(
+        &mut self,
+        pose: Transform,
+        half: Vec3,
+        rise: f32,
+        [cover, gable]: [Tint; 2],
+    ) {
+        let points = [-1., 1.].map(|side| {
+            let x = side * half.x;
+            [
+                Vec3::new(x, half.y, -half.z),
+                Vec3::new(x, half.y, half.z),
+                Vec3::new(x, half.y + rise, 0.),
+            ]
+        });
+        let faces = [
+            ([0, 1, 2], gable),
+            ([3, 4, 5], gable),
+            ([0, 2, 3], cover),
+            ([2, 3, 5], cover),
+            ([1, 2, 4], cover),
+            ([2, 4, 5], cover),
+            ([0, 1, 3], gable),
+            ([1, 3, 4], gable),
+        ];
+        self.hull(pose, points.as_flattened(), &faces);
+    }
+
+    /// Two pyramids base to base.
+    pub(super) fn gem(&mut self, pose: Transform, at: Vec3, half: Vec3, tint: Tint) {
+        let points = [
+            Vec3::NEG_X,
+            Vec3::X,
+            Vec3::NEG_Y,
+            Vec3::Y,
+            Vec3::NEG_Z,
+            Vec3::Z,
+        ]
+        .map(|corner| at + corner * half);
+        let faces: [_; 8] = std::array::from_fn(|i| {
+            let i = i as u32;
+            ([i & 1, 2 + (i >> 1 & 1), 4 + (i >> 2)], tint)
+        });
+        self.hull(pose, &points, &faces);
+    }
+
     /// A thin three-sided spike from `at` along `reach`.
     fn branch(&mut self, at: Vec3, reach: Vec3, radius: f32, color: Tint) {
         let first = self.points.len() as u32;
@@ -493,6 +576,7 @@ impl Geometry {
                 g.detail(f, Vec3::new(p.x, height(seed, f.point), p.y), solid);
             }
         }
+        super::village::build(&mut g, seed, key, solid);
         g
     }
 

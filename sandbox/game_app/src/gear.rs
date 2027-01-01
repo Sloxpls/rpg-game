@@ -4,6 +4,8 @@ mod grid;
 mod icons;
 pub(crate) mod inventory;
 pub(crate) mod model;
+mod shop;
+pub(crate) mod sled;
 mod slots;
 mod state;
 mod tackle;
@@ -26,13 +28,28 @@ impl Plugin for GearPlugin {
             app.insert_resource(SaveFolder("saves".into()));
         }
         app.init_resource::<grid::Icons>()
+            .init_resource::<sled::Tuning>()
+            .init_resource::<sled::Meters>()
+            .add_systems(
+                FixedUpdate,
+                sled::measure
+                    .after(game_physics::DriveVehicles)
+                    .run_if(in_state(Phase::Sandbox)),
+            )
+            .add_systems(
+                Last,
+                close
+                    .run_if(on_message::<AppExit>)
+                    .run_if(in_state(Phase::Sandbox)),
+            )
             .add_systems(
                 OnEnter(Phase::Sandbox),
-                (begin, view::spawn, tackle::spawn, grid::load),
+                (begin, view::spawn, sled::spawn, tackle::spawn, grid::load),
             )
             .add_systems(
                 PreUpdate,
                 input
+                    .in_set(game_core::ClaimActions)
                     .after(game_core::ReadActions)
                     .run_if(in_state(Phase::Sandbox)),
             )
@@ -41,6 +58,7 @@ impl Plugin for GearPlugin {
                 (
                     sync,
                     view::draw,
+                    sled::draw,
                     view::holes,
                     tackle::animate,
                     grid::draw,
@@ -49,7 +67,7 @@ impl Plugin for GearPlugin {
                     .chain()
                     .run_if(in_state(Phase::Sandbox)),
             )
-            .add_systems(OnExit(Phase::Sandbox), end);
+            .add_systems(OnExit(Phase::Sandbox), (close, end).chain());
     }
 }
 #[derive(Resource)]
@@ -77,6 +95,11 @@ pub(crate) struct Panel {
     notice: String,
     save_error: bool,
     store: state::Store,
+    /// Seconds since wear was last saved and sent.
+    unsaved: f32,
+    unsent: f32,
+    /// Guests have not heard of the latest wear.
+    stale: bool,
     cached: std::sync::Arc<[u8]>,
 }
 fn begin(
@@ -119,7 +142,20 @@ fn begin(
     commands.insert_resource(panel);
     commands.insert_resource(Request::default());
 }
+/// Save the wear that no other change has saved yet.
+fn close(camp: Option<Res<Camp>>, panel: Option<ResMut<Panel>>, defs: Res<Catalog>) {
+    let (Some(camp), Some(mut panel)) = (camp, panel) else {
+        return;
+    };
+    if panel.store.worn && !panel.save_error {
+        panel.store.dirty = true;
+        if let Err(e) = panel.store.flush(&camp, &defs) {
+            warn!("Cannot save world: {e}");
+        }
+    }
+}
 fn end(mut commands: Commands) {
+    commands.insert_resource(sled::Meters::default());
     commands.remove_resource::<Camp>();
     commands.remove_resource::<WorldFile>();
     commands.remove_resource::<Panel>();
@@ -134,12 +170,20 @@ fn nearby(pose: &Transform, riding: bool) -> Option<Target> {
         target(pose.translation)
     }
 }
+/// The bag that the backpack is shown together with.
+fn beside<'a>(at: Option<Target>, camp: &'a Camp, defs: &'a Catalog) -> Option<&'a Bag> {
+    match at {
+        Some(Target::Chest) => Some(&camp.chest),
+        Some(Target::Shop) => Some(defs.stock()),
+        _ => None,
+    }
+}
 fn input(
     keys: Res<ButtonInput<KeyCode>>,
     devices: inventory::Devices,
     mut ride: ResMut<RideActions>,
     (players, machines): (LocalWalker, Snowmobiles),
-    camp: Res<Camp>,
+    (camp, defs): (Res<Camp>, Res<Catalog>),
     (mut panel, mut request): (ResMut<Panel>, ResMut<Request>),
     #[cfg(feature = "debug-tools")] debug: Option<Res<game_app::debug_input::DebugControls>>,
 ) {
@@ -168,11 +212,15 @@ fn input(
                 ride.toggle_ride = false;
                 action = Some(Action::Gather);
             }
-            Some(Target::Chest) => {
+            Some(Target::Chest | Target::Shop) => {
                 ride.toggle_ride = false;
                 panel.open = !panel.open;
                 panel.ui.drag = None;
                 panel.notice.clear();
+            }
+            Some(Target::Service) => {
+                ride.toggle_ride = false;
+                action = Some(Action::Service);
             }
             _ => {}
         }
@@ -181,7 +229,8 @@ fn input(
         && !devices.1.pressed(MouseButton::Right)
         && devices.0.single().is_ok_and(|w| w.focused);
     let at_chest = at == Some(Target::Chest);
-    if let Some(gesture) = inventory::read(devices, &keys, &mut panel, me, &camp, at_chest) {
+    let other = beside(at, &camp, &defs);
+    if let Some(gesture) = inventory::read(devices, &keys, &mut panel, me, other) {
         action = Some(gesture);
     }
     if panel.open {
@@ -193,14 +242,32 @@ fn input(
         {
             action = Some(Action::Take(id));
         }
+        if at == Some(Target::Shop) {
+            if keys.just_pressed(KeyCode::Enter) {
+                action = Some(Action::SellAll);
+            }
+            action = action.and_then(|action| {
+                shop::gesture(&defs, me, action).unwrap_or_else(|reason| {
+                    panel.notice = reason;
+                    None
+                })
+            });
+        }
     }
     let jig = keys.just_pressed(KeyCode::KeyJ);
-    if !panel.open
+    let held = me.pack.first(panel.ui.selected);
+    if use_tool
+        && !panel.open
+        && !machines.carries(player)
+        && let Some((id, _)) = held.filter(|(_, unit)| sled::verb(unit.kind).is_some())
+    {
+        action = Some(Action::Use(id));
+    } else if !panel.open
         && !machines.carries(player)
         && at.is_none()
         && (keys.just_pressed(KeyCode::KeyF) || jig || use_tool)
     {
-        let selected = me.pack.first(panel.ui.selected).map(|(_, u)| u.kind);
+        let selected = held.map(|(_, unit)| unit.kind);
         let result = fishing::tool(
             &camp,
             me,
@@ -237,12 +304,13 @@ fn sync(
     (net, mut received): (Option<Res<NetworkPlay>>, ResMut<EquipmentCommands>),
     (menu, time): (Res<crate::menu::Selection>, Res<Time>),
     players: Query<(Entity, &Transform, Option<&SessionPlayer>), With<game_core::Player>>,
-    machines: Snowmobiles,
+    (machines, mut garage): (Snowmobiles, sled::Garage),
 ) {
     let local = net.as_ref().map_or(HOST_ID, |n| n.local_id);
     let session = menu.session.as_ref();
     if net.as_ref().is_some_and(|n| !n.authoritative) {
         let Some(session) = session else { return };
+        garage.report(session, time.delta_secs());
         let raw = session.shared_state();
         if raw != panel.cached
             && let Some(next) = state::decode(&raw, &defs)
@@ -266,6 +334,10 @@ fn sync(
         }
         let peers = session.map(|s| s.peer_identities()).unwrap_or_default();
         let mut changed = panel.store.reconcile(&mut camp, peers);
+        let owners = garage.owners(net.is_some());
+        changed |= panel
+            .store
+            .park(&mut camp, owners, garage.tuning.new_sled());
         let position = |id| {
             players
                 .iter()
@@ -273,6 +345,27 @@ fn sync(
                 .filter(|(e, _, _)| !machines.carries(*e))
                 .map_or(Vec3::INFINITY, |(_, pose, _)| pose.translation)
         };
+        let close_to = |id, at: Vec3| {
+            players.iter().any(|(_, pose, player)| {
+                player.map_or(HOST_ID, |p| p.0) == id && pose.translation.distance(at) < 60.
+            })
+        };
+        panel.unsent += time.delta_secs();
+        panel.unsaved += time.delta_secs();
+        if garage.collect(&mut camp, close_to, time.delta_secs()) {
+            panel.store.worn = true;
+            panel.stale = true;
+        }
+        // The whole state is sent, so wear only travels every other second.
+        if panel.stale && panel.unsent >= 2. {
+            panel.unsent = 0.;
+            panel.stale = false;
+            changed = true;
+        }
+        if panel.store.worn && panel.unsaved >= 30. {
+            panel.unsaved = 0.;
+            panel.store.dirty = true;
+        }
         let now = time.elapsed_secs_f64();
         let Camp {
             members,
@@ -288,13 +381,18 @@ fn sync(
             changed = true;
         }
         for (&id, m) in members {
-            changed |= fishing::advance(m, holes, position(id), now, defs.0[&5].perch.unwrap());
+            changed |= fishing::advance(m, holes, position(id), now, &defs);
         }
         for (id, command) in commands {
             // Without an actor the player is out of reach, and the request is refused.
             let at = position(id);
             changed = true;
-            let dirty = if (4..=7).contains(&(command as u32)) {
+            let dirty = if matches!(command as u8, SERVICE | USE) {
+                let machine = garage.nearest(at);
+                camp.repair(&garage.tuning, id, at, command, machine)
+            } else if (BUY..=SELL_ALL).contains(&(command as u8)) {
+                camp.trade(&defs, id, at, command)
+            } else if (4..=7).contains(&(command as u32)) {
                 camp.fish(&defs, id, at, command, now)
             } else {
                 camp.apply(&defs, id, at, command)
@@ -319,16 +417,31 @@ fn sync(
         && let Some(m) = camp.members.get(&local)
         && m.ack >= (request.command >> 32) as u32
     {
+        let refusal = camp.explain(&defs, m, request.command as u32);
         panel.notice = if (4..=7).contains(&(request.command as u32)) {
             if m.success || matches!(m.line, fishing::Line::Full) {
                 ""
             } else {
                 "Check gear and distance"
             }
+        } else if matches!(request.command as u8, SERVICE | USE) {
+            match (m.success, request.command as u8) {
+                (true, SERVICE) => "Refuelled and repaired",
+                (true, _) => "Done",
+                (false, SERVICE) => "Nothing to fix. Park the sled closer",
+                (false, _) => "Not needed, empty or too far from a sled",
+            }
+        } else if (BUY..=SELL_ALL).contains(&(request.command as u8)) {
+            match (m.success, request.command as u8) {
+                (true, BUY) => "Bought",
+                (true, _) => "Sold",
+                (false, BUY) => refusal.as_str(),
+                (false, _) => "The shop did not buy that",
+            }
         } else if m.success {
             "Item moved"
         } else {
-            "Full, unavailable or out of reach"
+            refusal.as_str()
         }
         .into();
         *request = Request::default();
@@ -353,12 +466,23 @@ mod tests {
         assert!(c.apply(&defs, 1, LOCKER, Action::Take(2).request(2)));
         assert!(!c.apply(&defs, 2, LOCKER, Action::Take(2).request(1)));
         assert!(c.apply(&defs, 1, LOCKER, Action::Store(2).request(3)));
+        // Leave room for exactly eight logs.
+        let heavy = Instance::new(9, PACK - 12000);
+        let serial = c.next;
+        c.next += 1;
+        let pack = &mut c.members.get_mut(&1).unwrap().pack;
+        assert!(pack.insert(&defs, PACK, serial, heavy));
         for i in 4..=11 {
             assert!(c.apply(&defs, 1, PILE, Action::Gather.request(i)));
             assert!(!c.apply(&defs, 1, PILE, Action::Gather.request(i)));
         }
         assert_eq!(c.logs, 4);
         assert!(!c.apply(&defs, 1, PILE, Action::Gather.request(12)));
+        let why = c.explain(&defs, &c.members[&1], Action::Gather.request(12) as u32);
+        assert_eq!(
+            why,
+            "Too heavy. That weighs 1.50 kg and there is room for 0.00 kg"
+        );
         assert!(!c.apply(&defs, 1, LOCKER, Action::Take(2).request(13)));
         assert_eq!(c.chest.0[&2].kind, 2);
         assert_eq!(c.members[&1].pack.grams(), u64::from(PACK));

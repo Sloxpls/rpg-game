@@ -5,9 +5,10 @@ mod land;
 mod map;
 mod save;
 mod share;
-mod sky;
+pub(crate) mod sky;
 mod surface;
 mod trail;
+pub(crate) mod village;
 
 use bevy::prelude::*;
 use game_camera::CameraTarget;
@@ -20,8 +21,8 @@ use std::collections::{HashMap, HashSet};
 pub struct WildsPlugin;
 impl Plugin for WildsPlugin {
     fn build(&self, app: &mut App) {
-        app.insert_resource(sky::environment())
-            .add_systems(OnEnter(Phase::Sandbox), (begin, share::begin, sky::spawn))
+        sky::install(app);
+        app.add_systems(OnEnter(Phase::Sandbox), (begin, share::begin))
             .add_systems(PreUpdate, stream.run_if(in_state(Phase::Sandbox)))
             .add_systems(
                 FixedUpdate,
@@ -34,7 +35,6 @@ impl Plugin for WildsPlugin {
                 (map::update, share::exchange, carve.after(share::exchange))
                     .run_if(in_state(Phase::Sandbox)),
             )
-            .add_systems(PostUpdate, sky::follow.before(TransformSystems::Propagate))
             .add_systems(
                 Last,
                 (save::regularly, save::finish.run_if(on_message::<AppExit>))
@@ -520,11 +520,14 @@ fn machines_cross_forest_rocks_and_hills_without_sinking_or_flying_off() {
         })
         .collect();
     let (mut overturned, mut farthest, mut fastest) = ([0; 8], 0_f32, 0_f32);
+    let mut knocks = 0;
     for frame in 0..SECONDS * 60 {
         // Weave like a driver who looks for a way through.
         let steer = (frame as f32 / 50.).sin() * 0.2;
         for (i, &id) in machines.iter().enumerate() {
-            let speed = app.world().get::<VehicleState>(id).unwrap().speed;
+            let state = app.world().get::<VehicleState>(id).unwrap();
+            let speed = state.speed;
+            knocks += usize::from(state.knock > 2.5);
             *app.world_mut().get_mut::<VehicleControl>(id).unwrap() = VehicleControl {
                 throttle: 1.,
                 steer: steer / (1. + (speed / 14.).powi(2)),
@@ -545,4 +548,6 @@ fn machines_cross_forest_rocks_and_hills_without_sinking_or_flying_off() {
     );
     assert!(overturned.iter().filter(|&&frames| frames > 0).count() <= 4);
     assert!(farthest > 150. && fastest < 45.);
+    // Trees and rocks damage a machine. Bumps and jumps on the way do not.
+    assert!((1..40).contains(&knocks), "{knocks}");
 }

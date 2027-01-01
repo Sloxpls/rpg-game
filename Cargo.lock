@@ -3454,6 +3454,7 @@ dependencies = [
  "game_player",
  "game_rendering",
  "game_sessions",
+ "game_storage",
  "game_world",
  "ron",
  "serde",
@@ -3564,6 +3565,10 @@ dependencies = [
  "game_rendering",
  "game_sessions",
 ]
+
+[[package]]
+name = "game_storage"
+version = "0.1.0"
 
 [[package]]
 name = "game_world"

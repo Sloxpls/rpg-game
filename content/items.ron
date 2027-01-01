@@ -1,9 +1,25 @@
+// Fixed prices in kronor. `buy` is what the shop asks. `sell` is what it pays for a kilo of fish.
+// A fish bites mostly between the two depths in metres. `common` compares the species there.
+// `stack` is how many share one slot.
+// Length in cm is the cube root of grams / shape.
 [
     (id: 1, name: "Firewood", grams: 1500, stack: 30),
-    (id: 2, name: "Hand auger", grams: 4800, stack: 1),
-    (id: 3, name: "Ice rod", grams: 350, stack: 2),
-    (id: 4, name: "Jig", grams: 15, stack: 20),
-    (id: 5, name: "Perch", variable_weight: true, perch: Some((min_g: 80, max_g: 1350, wait_s: 6.0, strike_s: 1.4)), grams: 400, stack: 20),
-    (id: 6, name: "Fuel can", grams: 4500, stack: 2),
-    (id: 7, name: "Drive belt", grams: 850, stack: 3),
+    (id: 2, name: "Hand auger", grams: 4800, stack: 1, buy: Some(700)),
+    (id: 3, name: "Ice rod", grams: 350, stack: 1, buy: Some(250)),
+    (id: 4, name: "Jig", grams: 15, stack: 20, buy: Some(30)),
+    (id: 5, name: "Perch", variable_weight: true, grams: 400, stack: 1, fish: Some((
+        min_g: 80, max_g: 1350, wait_s: 6.0, strike_s: 1.4, depth: (1.5, 7.0), common: 1.0,
+        shape: 0.013, bite: "Quick taps", sell: 90,
+    ))),
+    (id: 6, name: "Fuel can", grams: 4500, stack: 1, buy: Some(150)),
+    (id: 7, name: "Drive belt", grams: 850, stack: 1, buy: Some(250)),
+    (id: 8, name: "Tool kit", grams: 2000, stack: 1, buy: Some(300)),
+    (id: 9, name: "Pike", variable_weight: true, grams: 2000, stack: 1, fish: Some((
+        min_g: 500, max_g: 6000, wait_s: 9.0, strike_s: 1.0, depth: (0.3, 3.5), common: 0.9,
+        shape: 0.0065, bite: "Hard pull", sell: 45,
+    ))),
+    (id: 10, name: "Whitefish", variable_weight: true, grams: 700, stack: 1, fish: Some((
+        min_g: 250, max_g: 2000, wait_s: 7.5, strike_s: 1.1, depth: (6.0, 30.0), common: 1.2,
+        shape: 0.0095, bite: "Faint nibble", sell: 130,
+    ))),
 ]

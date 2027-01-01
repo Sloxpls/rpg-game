@@ -1,3 +1,4 @@
+pub mod display;
 mod environment;
 #[cfg(feature = "gpu-timing")]
 pub mod gpu_time;

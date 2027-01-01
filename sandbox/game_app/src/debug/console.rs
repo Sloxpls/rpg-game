@@ -3,7 +3,7 @@ use game_core::{BodyKind, SurfaceMaterial};
 use game_world::Phase;
 
 pub(super) struct ConsolePlugin;
-const HELP: &str = "inspect player|floor|camera|last   teleport X Z   spawn cube|pillar   speed 0.1..4   pause   resume\nresolution W H   mode windowed|borderless|fullscreen   vsync on|off   fps N";
+const HELP: &str = "inspect player|floor|camera|last   teleport X Z   spawn cube|pillar   speed 0.1..4   pause   resume\ntime set 0..23   resolution W H   mode windowed|borderless|fullscreen   vsync on|off   fps N";
 
 #[derive(Component)]
 struct Prompt;
@@ -198,6 +198,18 @@ fn execute(world: &mut World, line: &str) -> Result<String, &'static str> {
             world.resource_mut::<Time<Virtual>>().unpause();
             Ok("Resumed".into())
         }
+        ["time", "set", hour] => {
+            let hour = hour
+                .parse()
+                .map_err(|_| "Hour must be a whole number from 0 to 23")?;
+            let applied = crate::wilds::sky::request_hour(world, hour)?;
+            let reply = if applied {
+                "Time set to"
+            } else {
+                "Requested time"
+            };
+            Ok(format!("{reply} {hour:02}:00"))
+        }
         _ => Err("Unknown command or arguments. Type help"),
     }
 }
@@ -246,6 +258,10 @@ mod tests {
             "speed 5",
             "spawn ../cube",
             "pause now",
+            "time set -1",
+            "time set 24",
+            "time set 15.5",
+            "time set 15",
         ] {
             assert!(execute(world, bad).is_err(), "{bad}");
         }

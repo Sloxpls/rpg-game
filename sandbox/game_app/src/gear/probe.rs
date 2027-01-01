@@ -83,7 +83,7 @@ fn ice_fishing_window() {
                     (*frame, line),
                     (180, fishing::Line::Jigged(..))
                         | (335, fishing::Line::Bite(..))
-                        | (390, fishing::Line::Landed(_))
+                        | (390, fishing::Line::Landed(..))
                 ));
                 println!("Fishing {} {line:?}", *frame);
                 commands
@@ -113,9 +113,14 @@ fn inventory_window() {
         (|mut frame: Local<u32>,
           mut keys: ResMut<ButtonInput<KeyCode>>,
           mut mouse: ResMut<ButtonInput<MouseButton>>,
+          mut scroll: ResMut<bevy::input::mouse::AccumulatedMouseScroll>,
           mut players: Query<&mut Transform, With<game_core::Player>>,
           mut w: Single<&mut Window>| {
             *frame += 1;
+            if (135..140).contains(&*frame) {
+                // Five notches to the next slots.
+                scroll.delta.y = -1.;
+            }
             if *frame >= 70 {
                 let w = w.bypass_change_detection();
                 w.focused = true;
@@ -177,6 +182,8 @@ fn inventory_window() {
         |mut frame: Local<u32>,
          camp: Option<Res<Camp>>,
          panel: Option<Res<Panel>>,
+         camera: Query<&Transform, With<game_core::MainCamera>>,
+         mut height: Local<f32>,
          mut commands: Commands,
          mut exit: MessageWriter<AppExit>| {
             *frame += 1;
@@ -191,10 +198,16 @@ fn inventory_window() {
                 assert_eq!(bag.first(2).unwrap().1.kind, 4);
                 assert_eq!(bag.first(11).unwrap().1.kind, 3);
             }
-            if *frame == 145 {
+            if *frame == 134 {
+                *height = camera.single().unwrap().translation.y;
+            }
+            if *frame == 155 {
                 let p = panel.unwrap();
                 assert!(!p.open);
-                assert_eq!(p.ui.selected, 1);
+                assert_eq!(p.ui.selected, 6);
+                // Scrolling through the slots leaves the camera alone.
+                let moved = camera.single().unwrap().translation.y - *height;
+                assert!(moved.abs() < 0.02, "{moved}");
                 exit.write(AppExit::Success);
             }
         },
