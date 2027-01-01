@@ -214,7 +214,7 @@ The check compares 2560 x 1440 and 3440 x 1440. For each preset it checks the st
 
 ## GPU frame time
 
-Run `cargo run -p game_app` from the workspace root. Press F1 and wait for the GPU line to settle. Compare a stationary view with walking at the same resolution. Toggle F1 off and on to start a fresh sample window. The separate Frame line includes display waits.
+Run `cargo run --release --locked -p game_app` from the workspace root. Press F1 and wait for the GPU line to settle. Compare a stationary view with driving at the same resolution. Toggle F1 off and on to start a fresh sample window. The separate Frame line includes display waits.
 
 The GPU line averages completed samples in milliseconds over each HUD refresh. A pair of timestamps brackets Bevy's root render graph, including camera and shadow work. Presentation, later readback commands and CPU simulation fall outside that interval. One asynchronous readback can be in flight. The timer skips busy frames and stops issuing timestamps when F1 is hidden.
 
@@ -236,7 +236,7 @@ This excludes shadows, UI, transparent geometry, debug lines and direct draws. A
 
 ## Memory readings
 
-Run `cargo run -p game_app`, press F1 and leave the panel open for several seconds. All memory values use MiB.
+Run `cargo run --release --locked -p game_app`, press F1 and leave the panel open for several seconds. All memory values use MiB.
 
 - **Game RAM** shows the game process's resident memory from Bevy's system diagnostics. On Windows this is the working set.
 - **GPU allocations** shows live allocations tracked by the game's wgpu allocator when the backend exposes a report. It excludes unused reserved space and can include host-visible memory.
@@ -246,7 +246,7 @@ Only builds with the `debug-tools` feature include the panel. Bevy samples the p
 
 ## CPU profiling
 
-Run `cargo run -p game_app --features profile-systems` from the workspace root. Leave the stock meadow at 1280 x 720 and let startup settle. Compare a stationary window with sustained walking, then repeat with F1, F2 and F4 separately. Keep the same build profile and resolution across comparisons.
+Run `cargo run --release --locked -p game_app --features profile-systems` from the workspace root. Use the winter course at 1280 x 720 and let startup settle. Compare a stationary window with sustained driving, then repeat with F1, F2 and F4 separately. Keep the same build profile and resolution across comparisons.
 
 Every two seconds the terminal lists completed game system calls in descending order of total elapsed time. Total is in milliseconds. Mean and peak are microseconds per call. Identical full system names share a row. The first window may include startup work. Use the reported window length when comparing totals.
 

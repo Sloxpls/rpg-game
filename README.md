@@ -1,10 +1,12 @@
 # RPG technical sandbox
 
-Run from the workspace root with stable Rust and the native build tools described in [Development](docs/DEVELOPMENT.md).
+Install stable Rust and the native build tools listed in [Development](docs/DEVELOPMENT.md). On Windows, double-click [Start-RPG.bat](Start-RPG.bat) to build and play the optimized version. From a terminal, run this command in the project root.
 
 ```sh
-cargo run -p game_app
+cargo run --release --locked -p game_app
 ```
+
+The first release build can take several minutes. Cargo reuses the build on later launches. Press **F1** to check FPS and GPU time. For quick development builds, use `cargo run -p game_app`. Compare FPS in release builds with the same scene, resolution and VSync setting.
 
 The default [winter course](content/areas/winter.ron) starts you on a snowmobile. Drive between the orange posts to climb the central hill. Brake before the stone wall and turn through the side openings. Hold **W** to accelerate, **S** to reverse, **A/D** to steer and **Space** to brake. Release the throttle to coast. The left stick controls steering and throttle while riding. Press **E** on the ground to park and step off, then press **E** within two metres to ride again. The parked sled is visual only.
 
@@ -36,7 +38,7 @@ The default desktop build starts with all tools hidden. Press each key again to 
 
 In free flight, use WASD, E to rise, Q to descend, Shift to boost and move the mouse to look. Build without these tools with `cargo build -p game_app --release --no-default-features`.
 
-For a terminal report of CPU-side time by game system, run `cargo run -p game_app --features profile-systems`. See [CPU profiling](docs/DEVELOPMENT.md#cpu-profiling) for units and limitations.
+For a terminal report of CPU-side time by game system, run `cargo run --release --locked -p game_app --features profile-systems`. See [CPU profiling](docs/DEVELOPMENT.md#cpu-profiling) for units and limitations.
 
 Type `help` in the console for a command list. While typing, movement and orbit input are captured. Close the console to use free flight while paused.
 
