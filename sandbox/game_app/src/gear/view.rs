@@ -1,5 +1,13 @@
-use super::*;
-use bevy::text::FontSize;
+//! The hint in the lower left corner and the props of the camp.
+use super::{
+    LocalWalker, Panel, fishing, items::Catalog, places::*, session::Ledger, upkeep,
+    world::WorldState,
+};
+use bevy::{prelude::*, text::FontSize};
+use game_camera::CameraTarget;
+use game_network::HOST_ID;
+use game_player::Snowmobiles;
+use game_world::Phase;
 use std::fmt::Write;
 
 #[derive(Component)]
@@ -75,17 +83,17 @@ pub(super) fn spawn(
     ));
 }
 pub(super) fn draw(
-    camp: Res<Camp>,
+    world: Res<WorldState>,
     defs: Res<Catalog>,
-    panel: Res<Panel>,
+    (panel, ledger): (Res<Panel>, Res<Ledger>),
     players: LocalWalker,
     machines: Snowmobiles,
     mut hud: Query<(&mut Text, &mut BackgroundColor), With<Hint>>,
     mut logs: Query<(&Log, &mut Visibility)>,
 ) {
-    if camp.is_changed() {
+    if world.is_changed() {
         for (log, mut visible) in &mut logs {
-            visible.set_if_neq(if log.0 < camp.logs {
+            visible.set_if_neq(if log.0 < world.logs {
                 Visibility::Inherited
             } else {
                 Visibility::Hidden
@@ -98,7 +106,7 @@ pub(super) fn draw(
     let Ok((mut text, mut background)) = hud.single_mut() else {
         return;
     };
-    let Some(me) = camp.members.get(&id.map_or(HOST_ID, |p| p.0)) else {
+    let Some(me) = world.members.get(&id.map_or(HOST_ID, |p| p.0)) else {
         return;
     };
     let at = nearby(pose, machines.carries(player));
@@ -108,7 +116,7 @@ pub(super) fn draw(
         if matches!(u.kind, 2..=4) && !machines.carries(player) {
             line.push_str("   LMB  Use");
         }
-        if let Some(verb) = sled::verb(u.kind).filter(|_| !machines.carries(player)) {
+        if let Some(verb) = upkeep::verb(u.kind).filter(|_| !machines.carries(player)) {
             let _ = write!(line, " {}%   LMB  {verb}", u.condition);
         }
     }
@@ -118,8 +126,8 @@ pub(super) fn draw(
         "E"
     };
     match at {
-        Some(Target::Wood) if camp.logs > 0 => {
-            let _ = write!(line, "\n{key}   Collect firewood  ({})", camp.logs);
+        Some(Target::Wood) if world.logs > 0 => {
+            let _ = write!(line, "\n{key}   Collect firewood  ({})", world.logs);
         }
         Some(Target::Service) => {
             let _ = write!(line, "\n{key}   Refuel and repair");
@@ -137,14 +145,14 @@ pub(super) fn draw(
     }
     if !panel.open
         && !machines.carries(player)
-        && let Some(hint) = fishing::hint(&camp, &defs, me, pose.translation)
+        && let Some(hint) = fishing::hint(&world, &defs, me, pose.translation)
     {
         let _ = write!(line, "\n{hint}");
     }
     if !panel.open && !panel.notice.is_empty() && panel.notice != "Item moved" {
         let _ = write!(line, "\n{}", panel.notice);
     }
-    if panel.save_error {
+    if ledger.save_error {
         line.push_str("\nSave unavailable. Original file preserved.");
     }
     background.set_if_neq(BackgroundColor(if panel.open {
@@ -170,14 +178,14 @@ type HoleKit = (
 );
 pub(super) fn holes(
     mut commands: Commands,
-    camp: Res<Camp>,
+    world: Res<WorldState>,
     existing: Query<(), With<IceHole>>,
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
     mut kit: Local<Option<HoleKit>>,
 ) {
     // Holes are append-only for one session. All markers share one mesh and two materials.
-    for hole in camp.holes.iter().skip(existing.iter().len()) {
+    for hole in world.holes.iter().skip(existing.iter().len()) {
         let (disc, rim, water) = kit.get_or_insert_with(|| {
             (
                 meshes.add(Cylinder::new(1., 0.018)),
@@ -213,7 +221,7 @@ type PreviewMarker<'w, 's> = Query<
     ),
 >;
 pub(super) fn preview(
-    camp: Res<Camp>,
+    world: Res<WorldState>,
     panel: Res<Panel>,
     players: LocalWalker,
     machines: Snowmobiles,
@@ -227,11 +235,11 @@ pub(super) fn preview(
         if panel.open || machines.carries(e) {
             return None;
         }
-        let me = camp.members.get(&id.map_or(HOST_ID, |p| p.0))?;
+        let me = world.members.get(&id.map_or(HOST_ID, |p| p.0))?;
         if me.pack.first(panel.ui.selected)?.1.kind != 2 {
             return None;
         }
-        fishing::placement(&camp, me, actor.translation).ok()
+        fishing::placement(&world, me, actor.translation).ok()
     })();
     if let Some(p) = position {
         pose.translation = crate::wilds::lakes::surface(p) + Vec3::Y * 0.025;

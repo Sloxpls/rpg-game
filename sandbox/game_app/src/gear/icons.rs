@@ -1,5 +1,5 @@
 //! Small transparent inventory illustrations, rasterized once per asset set.
-use super::model::Item;
+use super::items::Item;
 use bevy::{
     asset::RenderAssetUsages,
     prelude::*,

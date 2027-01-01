@@ -1,6 +1,6 @@
 //! Two complete headless games on a real local connection.
 use super::*;
-use crate::gear::model::{Camp, LOCKER};
+use crate::gear::{places::LOCKER, world::WorldState};
 use bevy::{state::app::StatesPlugin, time::TimeUpdateStrategy};
 use game_app::actors::SessionPlayer;
 use game_core::{ExternalMotion, MainCamera, Player};
@@ -23,7 +23,7 @@ fn app() -> App {
         .init_resource::<Assets<Image>>()
         .init_resource::<Assets<StandardMaterial>>()
         .init_resource::<RideActions>()
-        .insert_resource(crate::gear::model::Catalog::load("../../content/items.ron").unwrap())
+        .insert_resource(crate::gear::items::Catalog::load("../../content/items.ron").unwrap())
         .add_plugins((crate::wilds::WildsPlugin, crate::gear::GearPlugin))
         .add_plugins((
             game_world::WorldPlugin,
@@ -350,7 +350,7 @@ fn multiplayer_walkers_share_authoritative_world_and_keep_independent_cameras() 
     tap(&mut guest, KeyCode::KeyI);
     until(&mut host, &mut guest, |h, g| {
         [h, g].iter().all(|app| {
-            let camp = app.world().resource::<Camp>();
+            let camp = app.world().resource::<WorldState>();
             camp.members
                 .get(&guest_id)
                 .is_some_and(|m| m.pack.0.get(&2).is_some_and(|item| item.kind == 2))
@@ -532,7 +532,7 @@ fn returning_profile_restores_gear_after_host_restart() {
     use crate::{
         gear::{
             SaveFolder,
-            model::{Catalog, Instance},
+            items::{Catalog, Instance},
         },
         wilds::village,
     };
@@ -553,14 +553,14 @@ fn returning_profile_restores_gear_after_host_restart() {
         let (mut host, mut guest) = connect_pair(host, guest);
         let id = guest.world().resource::<NetworkPlay>().local_id;
         until(&mut host, &mut guest, |_, g| {
-            g.world().resource::<Camp>().members.contains_key(&id)
+            g.world().resource::<WorldState>().members.contains_key(&id)
         });
         (host, guest, id)
     };
     let stop = |mut h: App, mut g: App| {
         tap(&mut g, KeyCode::Escape);
         until(&mut h, &mut g, |h, _| {
-            h.world().resource::<Camp>().members.len() == 1
+            h.world().resource::<WorldState>().members.len() == 1
         });
         tap(&mut h, KeyCode::Escape);
     };
@@ -604,18 +604,18 @@ fn returning_profile_restores_gear_after_host_restart() {
         .reset_all();
     tap(&mut g, KeyCode::KeyI);
     until(&mut h, &mut g, |_, g| {
-        g.world().resource::<Camp>().members[&id]
+        g.world().resource::<WorldState>().members[&id]
             .pack
             .0
             .contains_key(&2)
     });
     // Sell a catch in the village and buy a jig from the shelf.
     let defs = Catalog::load("../../content/items.ron").unwrap();
-    let counter = village::counter(h.world().resource::<Camp>().seed);
+    let counter = village::counter(h.world().resource::<WorldState>().seed);
     move_player(&mut h, id, counter);
     until(&mut h, &mut g, |_, g| poses(g)[1].1.distance(counter) < 1.5);
     {
-        let mut camp = h.world_mut().resource_mut::<Camp>();
+        let mut camp = h.world_mut().resource_mut::<WorldState>();
         let serial = camp.next;
         camp.next += 1;
         let pike = Instance {
@@ -627,7 +627,7 @@ fn returning_profile_restores_gear_after_host_restart() {
         m.money = 1;
     }
     tap(&mut g, KeyCode::KeyF);
-    let money = |g: &App| g.world().resource::<Camp>().members[&id].money;
+    let money = |g: &App| g.world().resource::<WorldState>().members[&id].money;
     g.world_mut()
         .get_mut::<Window>(window)
         .unwrap()
@@ -660,14 +660,19 @@ fn returning_profile_restores_gear_after_host_restart() {
     tap(&mut g, KeyCode::KeyI);
     stop(h, g);
     let (h, g, id) = start("bob.key");
-    assert_eq!(g.world().resource::<Camp>().members[&id].money, 0);
-    assert!(g.world().resource::<Camp>().members[&id].pack.0.is_empty());
-    assert!(!g.world().resource::<Camp>().chest.0.contains_key(&2));
+    assert_eq!(g.world().resource::<WorldState>().members[&id].money, 0);
+    assert!(
+        g.world().resource::<WorldState>().members[&id]
+            .pack
+            .0
+            .is_empty()
+    );
+    assert!(!g.world().resource::<WorldState>().chest.0.contains_key(&2));
     stop(h, g);
     let (h, g, id) = start("alice.key");
-    let auger = g.world().resource::<Camp>().members[&id].pack.0[&2];
+    let auger = g.world().resource::<WorldState>().members[&id].pack.0[&2];
     assert_eq!((auger.kind, auger.slot), (2, 8));
-    let me = &g.world().resource::<Camp>().members[&id];
+    let me = &g.world().resource::<WorldState>().members[&id];
     assert_eq!(me.money, left);
     assert!(me.pack.0.values().any(|unit| unit.kind == 4));
     stop(h, g);
@@ -677,15 +682,12 @@ fn returning_profile_restores_gear_after_host_restart() {
 
 #[test]
 fn shared_ice_hole_and_independent_catches() {
-    use crate::gear::{
-        fishing::Line,
-        model::{Action, Catalog},
-    };
+    use crate::gear::{action::Action, fishing::Line, items::Catalog};
     use game_network::HOST_ID;
     let (mut h, mut g) = connect();
     let id = g.world().resource::<NetworkPlay>().local_id;
     until(&mut h, &mut g, |h, g| {
-        !poses(g)[1].3 && h.world().resource::<Camp>().members.contains_key(&id)
+        !poses(g)[1].3 && h.world().resource::<WorldState>().members.contains_key(&id)
     });
     press_ride(&mut h);
     press_ride(&mut g);
@@ -697,11 +699,11 @@ fn shared_ice_hole_and_independent_catches() {
     move_player(&mut h, id, at + Vec3::X * 1.5);
     let defs = Catalog::load("../../content/items.ron").unwrap();
     {
-        let mut c = h.world_mut().resource_mut::<Camp>();
+        let mut c = h.world_mut().resource_mut::<WorldState>();
         for (player, items) in [(HOST_ID, vec![2, 3, 4]), (id, vec![8, 5])] {
             for item in items {
                 let seq = c.members[&player].ack + 1;
-                assert!(c.apply(&defs, player, LOCKER, Action::Take(item).request(seq)));
+                assert!(c.carry(&defs, player, LOCKER, Action::Take(item).request(seq)));
             }
         }
     }
@@ -710,40 +712,43 @@ fn shared_ice_hole_and_independent_catches() {
     });
     tap(&mut h, KeyCode::KeyF);
     until(&mut h, &mut g, |_, g| {
-        g.world().resource::<Camp>().holes.len() == 1
+        g.world().resource::<WorldState>().holes.len() == 1
     });
     tap(&mut h, KeyCode::KeyF);
     tap(&mut g, KeyCode::KeyF);
     until(&mut h, &mut g, |_, g| {
         matches!(
-            g.world().resource::<Camp>().members[&id].line,
+            g.world().resource::<WorldState>().members[&id].line,
             Line::Waiting(..)
         )
     });
     tap(&mut g, KeyCode::KeyJ);
     until(&mut h, &mut g, |_, g| {
         matches!(
-            g.world().resource::<Camp>().members[&id].line,
+            g.world().resource::<WorldState>().members[&id].line,
             Line::Bite(..)
         )
     });
     tap(&mut g, KeyCode::KeyF);
     until(&mut h, &mut g, |h, _| {
         matches!(
-            h.world().resource::<Camp>().members[&HOST_ID].line,
+            h.world().resource::<WorldState>().members[&HOST_ID].line,
             Line::Bite(..)
         )
     });
     tap(&mut h, KeyCode::KeyF);
     until(&mut h, &mut g, |_, g| {
         g.world()
-            .resource::<Camp>()
+            .resource::<WorldState>()
             .members
             .values()
             .all(|m| matches!(m.line, Line::Landed(..)))
     });
-    assert_eq!(*h.world().resource::<Camp>(), *g.world().resource::<Camp>());
-    assert_eq!(h.world().resource::<Camp>().next, 17);
+    assert_eq!(
+        *h.world().resource::<WorldState>(),
+        *g.world().resource::<WorldState>()
+    );
+    assert_eq!(h.world().resource::<WorldState>().next, 17);
 }
 
 #[test]
@@ -838,7 +843,7 @@ fn pressed_snow_is_shared_reaches_late_guests_and_survives_a_restart() {
 
 #[test]
 fn fuel_and_wear_follow_the_driver_and_stay_with_each_owner() {
-    use crate::gear::{SaveFolder, sled::WHOLE};
+    use crate::gear::{SaveFolder, upkeep::WHOLE};
     let dir = std::env::temp_dir().join(format!("wv-fuel-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     let start = || {
@@ -847,14 +852,14 @@ fn fuel_and_wear_follow_the_driver_and_stay_with_each_owner() {
         guest.world_mut().resource_mut::<Selection>().profile = Some(dir.join("guest.key"));
         let (mut h, mut g) = connect_pair(host, guest);
         until(&mut h, &mut g, |_, g| {
-            !poses(g)[1].3 && g.world().resource::<Camp>().sleds.len() == 2
+            !poses(g)[1].3 && g.world().resource::<WorldState>().sleds.len() == 2
         });
         (h, g)
     };
     // The machine that the guest rides, as a number and its values on one computer.
     let ridden = |app: &mut App| {
         let id = guest_machine(app);
-        (id, app.world().resource::<Camp>().sleds[&id])
+        (id, app.world().resource::<WorldState>().sleds[&id])
     };
     let (mut h, mut g) = start();
     let (id, new) = ridden(&mut g);
@@ -865,12 +870,15 @@ fn fuel_and_wear_follow_the_driver_and_stay_with_each_owner() {
     });
     guest_drive(&mut g, 0.);
     // An empty tank stops the guest's engine, although only the host decides the value.
-    let worn = crate::gear::sled::Sled {
+    let worn = crate::gear::upkeep::Sled {
         fuel: 0,
         belt: 7000,
         body: WHOLE / 2,
     };
-    h.world_mut().resource_mut::<Camp>().sleds.insert(id, worn);
+    h.world_mut()
+        .resource_mut::<WorldState>()
+        .sleds
+        .insert(id, worn);
     until(&mut h, &mut g, |_, g| ridden(g).1 == worn);
     g.world_mut().resource_mut::<RideActions>().brake = true;
     for _ in 0..120 {
@@ -892,7 +900,7 @@ fn fuel_and_wear_follow_the_driver_and_stay_with_each_owner() {
     let (mut h, mut g) = start();
     let (id, sled) = ridden(&mut g);
     assert_eq!(sled, worn);
-    let camp = h.world().resource::<Camp>();
+    let camp = h.world().resource::<WorldState>();
     let other = camp
         .sleds
         .iter()
@@ -940,7 +948,7 @@ fn rejoining_a_running_game_never_adds_a_machine() {
     for round in 0..3 {
         // Burn some fuel, then leave while riding, on foot, or by closing the game.
         guest_drive(&mut g, 1.);
-        let fuel = |app: &App| app.world().resource::<Camp>().sleds[&id].fuel;
+        let fuel = |app: &App| app.world().resource::<WorldState>().sleds[&id].fuel;
         let before = fuel(&h);
         until(&mut h, &mut g, |h, _| fuel(h) + 5 < before);
         guest_drive(&mut g, 0.);
@@ -971,7 +979,7 @@ fn rejoining_a_running_game_never_adds_a_machine() {
             poses(h).len() == 2 && poses(g).len() == 2 && !poses(g)[1].3
         });
         until(&mut h, &mut g, |_, g| {
-            g.world().resource::<Camp>().sleds.len() == 2 && machines(g).len() == 2
+            g.world().resource::<WorldState>().sleds.len() == 2 && machines(g).len() == 2
         });
         assert_eq!(machines(&mut h).len(), 2);
         assert_eq!(guest_machine(&mut g), id);

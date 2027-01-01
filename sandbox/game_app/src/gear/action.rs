@@ -1,0 +1,105 @@
+//! What a player asks the host to do, and its number on the wire. The low byte selects the
+//! action, the next three carry a serial number and the high half counts requests.
+use super::{
+    fishing,
+    items::{Item, Serial},
+};
+use bevy::prelude::Resource;
+
+#[derive(Clone, Copy)]
+pub enum Action {
+    Gather,
+    Move(Serial, u8, bool),
+    Store(Serial),
+    Take(Serial),
+    Fish(fishing::Input),
+    /// Refuel and repair at the camp.
+    Service,
+    /// Use a carried item on the nearest machine.
+    Use(Serial),
+    Buy(Item),
+    Sell(Serial),
+    /// Sell every fish in the backpack.
+    SellAll,
+}
+/// Low command bytes after the 144 that move items.
+pub const SERVICE: u8 = 152;
+pub const USE: u8 = 153;
+pub const BUY: u8 = 154;
+pub const SELL: u8 = 155;
+pub const SELL_ALL: u8 = 156;
+impl Action {
+    pub fn request(self, seq: u32) -> u64 {
+        let op = match self {
+            Self::Fish(input) => input as u64,
+            Self::Gather => 1,
+            Self::Service => u64::from(SERVICE),
+            Self::Use(id) => u64::from(USE) | (u64::from(id) << 8),
+            Self::Buy(kind) => u64::from(BUY) | (u64::from(kind) << 8),
+            Self::Sell(id) => u64::from(SELL) | (u64::from(id) << 8),
+            Self::SellAll => u64::from(SELL_ALL),
+            Self::Move(id, to, chest) => {
+                (u64::from(id) << 8) | (8 + u64::from(to) + if chest { 72 } else { 0 })
+            }
+            Self::Store(id) => 2 | (u64::from(id) << 8),
+            Self::Take(id) => 3 | (u64::from(id) << 8),
+        };
+        (u64::from(seq) << 32) | op
+    }
+}
+
+/// The module that decides about a command.
+#[derive(Debug, PartialEq)]
+pub enum Part {
+    Camp,
+    Fishing,
+    Upkeep,
+    Shop,
+}
+pub fn part(command: u64) -> Part {
+    if matches!(command as u8, SERVICE | USE) {
+        Part::Upkeep
+    } else if (BUY..=SELL_ALL).contains(&(command as u8)) {
+        Part::Shop
+    } else if (4..=7).contains(&(command as u32)) {
+        Part::Fishing
+    } else {
+        Part::Camp
+    }
+}
+
+/// The local player's pending action, kept until the host acknowledges it.
+#[derive(Resource, Default)]
+pub struct Request {
+    pub command: u64,
+    pub sent: bool,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_action_reaches_its_module() {
+        use fishing::Input::*;
+        let last = crate::gear::items::MAX_SERIAL;
+        let all = [Drill, Lower, Jig, Strike].map(|input| (Action::Fish(input), Part::Fishing));
+        let all = all.into_iter().chain([
+            (Action::Gather, Part::Camp),
+            (Action::Store(last), Part::Camp),
+            (Action::Take(last), Part::Camp),
+            (Action::Move(last, 0, false), Part::Camp),
+            (Action::Move(last, 71, true), Part::Camp),
+            (Action::Service, Part::Upkeep),
+            (Action::Use(last), Part::Upkeep),
+            (Action::Buy(Item::MAX), Part::Shop),
+            (Action::Sell(last), Part::Shop),
+            (Action::SellAll, Part::Shop),
+        ]);
+        for (action, expected) in all {
+            let command = action.request(u32::MAX);
+            assert_eq!((command >> 32) as u32, u32::MAX);
+            assert_eq!(part(command), expected);
+        }
+    }
+}

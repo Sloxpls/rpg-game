@@ -1,12 +1,15 @@
 //! Fuel, drive belt and damage of snowmobiles. The driver's computer measures the use, because
 //! it simulates the machine. The host keeps the values, saves them and decides about repairs.
-use super::{model::*, *};
+use super::{LocalWalker, Panel, action::*, items::*, places::*, world::*};
 use crate::multiplayer::{SLED, SessionVehicle, SledCommands};
-use bevy::{ecs::system::SystemParam, text::FontSize};
+use bevy::{ecs::system::SystemParam, prelude::*, text::FontSize};
 use game_core::ExternalMotion;
+use game_network::HOST_ID;
 use game_physics::{VehicleControl, VehicleState};
 use game_player::Snowmobile;
+use game_world::Phase;
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 
 pub const CAN: Item = 6;
 pub const BELT: Item = 7;
@@ -152,7 +155,7 @@ impl Sled {
     }
 }
 
-impl Camp {
+impl WorldState {
     /// Service a machine at the camp or use a carried item on it. Only call on the host, with
     /// the machine within reach of the player.
     pub fn repair(
@@ -166,11 +169,9 @@ impl Camp {
         let Some(m) = self.members.get_mut(&player) else {
             return false;
         };
-        let seq = (request >> 32) as u32;
-        if seq <= m.ack {
+        if !m.accept(request) {
             return false;
         }
-        m.ack = seq;
         let sled = machine.and_then(|id| self.sleds.get_mut(&id));
         m.success = if request as u8 == SERVICE {
             let mut changed = false;
@@ -207,6 +208,16 @@ impl Camp {
     }
 }
 
+/// Tell the player what came of a refill or a repair.
+pub(super) fn reply(m: &Member, op: u8) -> &'static str {
+    match (m.success, op) {
+        (true, SERVICE) => "Refuelled and repaired",
+        (true, _) => "Done",
+        (false, SERVICE) => "Nothing to fix. Park the sled closer",
+        (false, _) => "Not needed, empty or too far from a sled",
+    }
+}
+
 /// Live values of a machine that this computer simulates.
 struct Meter {
     /// The host's values when they were last read.
@@ -221,8 +232,6 @@ pub(super) struct Meters {
     machines: BTreeMap<u8, Meter>,
     clock: f32,
 }
-
-use std::collections::BTreeMap;
 
 /// The number of a machine in the shared state. There is only one in singleplayer.
 fn number(vehicle: Option<&SessionVehicle>) -> u8 {
@@ -240,14 +249,14 @@ type Driven<'a> = (
 pub(super) fn measure(
     time: Res<Time>,
     tuning: Res<Tuning>,
-    camp: Option<Res<Camp>>,
+    world: Option<Res<WorldState>>,
     mut meters: ResMut<Meters>,
     mut machines: Query<Driven, Without<ExternalMotion>>,
 ) {
-    let Some(camp) = camp else { return };
+    let Some(world) = world else { return };
     for (state, control, mut sled, vehicle) in &mut machines {
         let id = number(vehicle);
-        let Some(&seen) = camp.sleds.get(&id) else {
+        let Some(&seen) = world.sleds.get(&id) else {
             continue;
         };
         let meter = meters.machines.entry(id).or_insert_with(|| Meter {
@@ -380,7 +389,12 @@ impl Garage<'_, '_> {
     }
 
     /// Collect everybody's use on the host. Returns whether anything changed.
-    pub fn collect(&mut self, camp: &mut Camp, near: impl Fn(u64, Vec3) -> bool, dt: f32) -> bool {
+    pub fn collect(
+        &mut self,
+        world: &mut WorldState,
+        near: impl Fn(u64, Vec3) -> bool,
+        dt: f32,
+    ) -> bool {
         let mut used = self.used(dt);
         for (player, message) in std::mem::take(&mut self.reports.0) {
             let &[id, a, b, c, d, e, f] = &message[..] else {
@@ -399,7 +413,7 @@ impl Garage<'_, '_> {
         }
         let mut changed = false;
         for (id, used) in used {
-            if let Some(sled) = camp.sleds.get_mut(&id) {
+            if let Some(sled) = world.sleds.get_mut(&id) {
                 let before = *sled;
                 sled.wear(used);
                 changed |= *sled != before;
@@ -473,7 +487,7 @@ pub(super) fn spawn(
 
 /// Speed and the state of the machine that the local player rides or stands beside.
 pub(super) fn draw(
-    (camp, tuning, panel, meters): (Res<Camp>, Res<Tuning>, Res<Panel>, Res<Meters>),
+    (world, tuning, panel, meters): (Res<WorldState>, Res<Tuning>, Res<Panel>, Res<Meters>),
     players: LocalWalker,
     machines: Query<(&Snowmobile, &Transform, Option<&SessionVehicle>)>,
     mut gauges: Query<(&mut Text, &mut TextColor, &mut Visibility), With<Gauges>>,
@@ -500,7 +514,7 @@ pub(super) fn draw(
             let id = number(vehicle);
             let left = match meters.machines.get(&id) {
                 Some(meter) => meter.left,
-                None => camp.sleds.get(&id)?.parts(),
+                None => world.sleds.get(&id)?.parts(),
             };
             Some((sled.speed, left))
         });
@@ -542,17 +556,17 @@ pub(super) fn draw(
 mod tests {
     use super::*;
 
-    fn camp() -> (Tuning, Camp) {
+    fn world() -> (Tuning, WorldState) {
         let defs = Catalog::load("../../content/items.ron").unwrap();
         let tuning = Tuning::default();
         tuning.validate().unwrap();
-        let mut camp = Camp::fresh(&defs);
-        camp.members.insert(1, Member::default());
-        camp.sleds.insert(1, tuning.new_sled());
+        let mut world = WorldState::fresh(&defs);
+        world.members.insert(1, Member::default());
+        world.sleds.insert(1, tuning.new_sled());
         for (seq, id) in [(1, 9), (2, 11), (3, 13)] {
-            assert!(camp.apply(&defs, 1, LOCKER, Action::Take(id).request(seq)));
+            assert!(world.carry(&defs, 1, LOCKER, Action::Take(id).request(seq)));
         }
-        (tuning, camp)
+        (tuning, world)
     }
 
     #[test]
@@ -592,19 +606,19 @@ mod tests {
 
     #[test]
     fn carried_items_and_the_camp_put_a_machine_right() {
-        let (tuning, mut camp) = camp();
+        let (tuning, mut world) = world();
         let away = Vec3::new(300., 0., 0.);
         let mut seq = 3;
-        let mut act = |camp: &mut Camp, action: Action, at, machine| {
+        let mut act = |world: &mut WorldState, action: Action, at, machine| {
             seq += 1;
-            camp.repair(&tuning, 1, at, action.request(seq), machine)
+            world.repair(&tuning, 1, at, action.request(seq), machine)
         };
         // Nothing to do yet, and the items stay.
         for id in [9, 11, 13] {
-            assert!(!act(&mut camp, Action::Use(id), away, Some(1)));
+            assert!(!act(&mut world, Action::Use(id), away, Some(1)));
         }
-        assert_eq!(camp.members[&1].pack.0.len(), 3);
-        camp.sleds.insert(
+        assert_eq!(world.members[&1].pack.0.len(), 3);
+        world.sleds.insert(
             1,
             Sled {
                 fuel: 9000,
@@ -612,28 +626,28 @@ mod tests {
                 body: 1000,
             },
         );
-        assert!(!act(&mut camp, Action::Use(9), away, None));
+        assert!(!act(&mut world, Action::Use(9), away, None));
         // Three litres fit, so two stay in the can.
-        assert!(act(&mut camp, Action::Use(9), away, Some(1)));
-        assert_eq!(camp.sleds[&1].fuel, tuning.tank);
-        assert_eq!(camp.members[&1].pack.0[&9].condition, 40);
-        assert!(act(&mut camp, Action::Use(11), away, Some(1)));
-        assert!(act(&mut camp, Action::Use(13), away, Some(1)));
-        assert_eq!((camp.sleds[&1].belt, camp.sleds[&1].body), (WHOLE, 6000));
-        assert_eq!(camp.members[&1].pack.0.len(), 1);
+        assert!(act(&mut world, Action::Use(9), away, Some(1)));
+        assert_eq!(world.sleds[&1].fuel, tuning.tank);
+        assert_eq!(world.members[&1].pack.0[&9].condition, 40);
+        assert!(act(&mut world, Action::Use(11), away, Some(1)));
+        assert!(act(&mut world, Action::Use(13), away, Some(1)));
+        assert_eq!((world.sleds[&1].belt, world.sleds[&1].body), (WHOLE, 6000));
+        assert_eq!(world.members[&1].pack.0.len(), 1);
         // Someone else's item or an old request does nothing.
-        assert!(!act(&mut camp, Action::Use(10), away, Some(1)));
+        assert!(!act(&mut world, Action::Use(10), away, Some(1)));
         let old = Action::Service.request(1);
-        assert!(!camp.repair(&tuning, 1, SERVICE_POINT, old, Some(1)));
+        assert!(!world.repair(&tuning, 1, SERVICE_POINT, old, Some(1)));
 
-        let act = |camp: &mut Camp, at, seq| {
-            camp.repair(&tuning, 1, at, Action::Service.request(seq), Some(1))
+        let act = |world: &mut WorldState, at, seq| {
+            world.repair(&tuning, 1, at, Action::Service.request(seq), Some(1))
         };
-        assert!(!act(&mut camp, away, 50));
-        assert!(act(&mut camp, SERVICE_POINT, 51));
-        assert_eq!(camp.sleds[&1], tuning.new_sled());
-        assert_eq!(camp.members[&1].pack.0[&9].condition, 100);
-        assert!(!act(&mut camp, SERVICE_POINT, 52));
+        assert!(!act(&mut world, away, 50));
+        assert!(act(&mut world, SERVICE_POINT, 51));
+        assert_eq!(world.sleds[&1], tuning.new_sled());
+        assert_eq!(world.members[&1].pack.0[&9].condition, 100);
+        assert!(!act(&mut world, SERVICE_POINT, 52));
     }
 
     #[test]

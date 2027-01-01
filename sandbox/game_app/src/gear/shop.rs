@@ -1,5 +1,5 @@
 //! A shop with fixed prices. The host owns every purse and decides every trade.
-use super::model::*;
+use super::{action::*, camp, items::*, places::*, world::*};
 use bevy::prelude::*;
 
 /// Kronor that fit in a purse.
@@ -23,18 +23,15 @@ impl Catalog {
     }
 }
 
-impl Camp {
+impl WorldState {
     /// Only call on the host with an authenticated player's simulated position.
     pub(super) fn trade(&mut self, defs: &Catalog, player: u64, at: Vec3, request: u64) -> bool {
         let Some(m) = self.members.get_mut(&player) else {
             return false;
         };
-        let seq = (request >> 32) as u32;
-        if seq <= m.ack {
+        if !m.accept(request) {
             return false;
         }
-        m.ack = seq;
-        m.success = false;
         if target(at) != Some(Target::Shop) {
             return false;
         }
@@ -70,6 +67,21 @@ impl Camp {
             _ => false,
         };
         m.success
+    }
+}
+
+/// Tell the player what came of a trade.
+pub(super) fn reply(defs: &Catalog, m: &Member, op: u32) -> String {
+    let buy = op as u8 == BUY;
+    match m.success {
+        true if buy => "Bought".into(),
+        true => "Sold".into(),
+        false if buy => Item::try_from(op >> 8)
+            .ok()
+            .and_then(|kind| Some((kind, defs.0.get(&kind)?.grams)))
+            .and_then(|(kind, grams)| m.pack.refusal(defs, PACK, kind, grams))
+            .unwrap_or_else(|| camp::OUT_OF_REACH.into()),
+        false => "The shop did not buy that".into(),
     }
 }
 
@@ -113,16 +125,16 @@ mod tests {
         crate::wilds::village::SHOP.y,
     );
 
-    fn setup() -> (Catalog, Camp) {
+    fn setup() -> (Catalog, WorldState) {
         let defs = Catalog::load("../../content/items.ron").unwrap();
-        let mut camp = Camp::fresh(&defs);
-        camp.members.insert(1, Member::default());
+        let mut world = WorldState::fresh(&defs);
+        world.members.insert(1, Member::default());
         for (kind, grams) in [(5, 500), (9, 4000), (10, 1000)] {
-            let pack = &mut camp.members.get_mut(&1).unwrap().pack;
-            assert!(pack.insert(&defs, PACK, camp.next, Instance::new(kind, grams)));
-            camp.next += 1;
+            let pack = &mut world.members.get_mut(&1).unwrap().pack;
+            assert!(pack.insert(&defs, PACK, world.next, Instance::new(kind, grams)));
+            world.next += 1;
         }
-        (defs, camp)
+        (defs, world)
     }
 
     #[test]
@@ -159,7 +171,7 @@ mod tests {
         let m = &c.members[&1];
         assert_eq!(m.pack.0.values().filter(|u| u.kind == 6).count(), 6);
         assert_eq!(m.money, PURSE - 6 * defs.price(6).unwrap());
-        let why = c.explain(&defs, m, Action::Buy(6).request(0) as u32);
+        let why = reply(&defs, m, Action::Buy(6).request(0) as u32);
         assert!(why.starts_with("Too heavy. That weighs 4.50 kg"), "{why}");
         c.members.get_mut(&1).unwrap().money = price - 1;
         assert!(!c.trade(&defs, 1, AT, Action::Buy(4).request(20)));

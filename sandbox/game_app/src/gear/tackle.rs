@@ -1,7 +1,11 @@
 //! Visual rods and lines share one mesh. No physics or network entities.
-use super::{fishing::Line, *};
+use super::{fishing::Line, world::WorldState};
 use crate::wilds::lakes::surface;
+use bevy::prelude::*;
+use game_app::actors::SessionPlayer;
 use game_core::Player;
+use game_network::HOST_ID;
+use game_world::Phase;
 
 #[derive(Component)]
 pub(super) struct Segment(usize, usize);
@@ -28,7 +32,7 @@ pub(super) fn spawn(
 }
 
 pub(super) fn animate(
-    camp: Res<Camp>,
+    world: Res<WorldState>,
     time: Res<Time>,
     players: Query<(&Transform, Option<&SessionPlayer>), With<Player>>,
     mut parts: Query<(&Segment, &mut Transform, &mut Visibility), Without<Player>>,
@@ -36,13 +40,13 @@ pub(super) fn animate(
     let mut rods = [None; game_network::CAPACITY];
     for (slot, (pose, player)) in players.iter().take(rods.len()).enumerate() {
         let id = player.map_or(HOST_ID, |p| p.0);
-        let Some(m) = camp.members.get(&id) else {
+        let Some(m) = world.members.get(&id) else {
             continue;
         };
         let Some((i, ..)) = m.line.active() else {
             continue;
         };
-        let hole = surface(camp.holes[i].point.into());
+        let hole = surface(world.holes[i].point.into());
         let right = pose.rotation * Vec3::X;
         let delta = hole - pose.translation;
         let hand = pose.translation

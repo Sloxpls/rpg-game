@@ -1,9 +1,15 @@
 //! Retained inventory cards. Rebuild only on inventory, selection or layout changes.
 use super::{
-    inventory::{Layout, item},
-    *,
+    LocalWalker, Panel,
+    inventory::{Layout, beside, item},
+    items::*,
+    places::{Target, nearby},
+    world::WorldState,
 };
-use bevy::{text::FontSize, window::PrimaryWindow};
+use bevy::{prelude::*, text::FontSize, window::PrimaryWindow};
+use game_network::HOST_ID;
+use game_player::Snowmobiles;
+use game_world::Phase;
 use std::collections::BTreeMap;
 
 #[derive(Default)]
@@ -70,7 +76,7 @@ type Scene<'w, 's> = (
 pub(super) fn draw(
     mut commands: Commands,
     mut panel: ResMut<Panel>,
-    camp: Res<Camp>,
+    world: Res<WorldState>,
     defs: Res<Catalog>,
     icons: Res<Icons>,
     (players, machines, windows): Scene,
@@ -80,14 +86,14 @@ pub(super) fn draw(
         return;
     };
     let Ok(window) = windows.single() else { return };
-    let Some(me) = camp.members.get(&id.map_or(HOST_ID, |p| p.0)) else {
+    let Some(me) = world.members.get(&id.map_or(HOST_ID, |p| p.0)) else {
         return;
     };
     let at = nearby(pose, machines.carries(player));
-    let other = beside(at, &camp, &defs);
+    let other = beside(at, &world, &defs);
     let layout = Layout::new(window.size(), panel.open, other.is_some());
     let shop = at == Some(Target::Shop);
-    let other = other.unwrap_or(&camp.chest);
+    let other = other.unwrap_or(&world.chest);
     let s = layout.cell;
     let (selected, hover, dragging) = (
         panel.ui.selected,
@@ -244,7 +250,7 @@ pub(super) fn draw(
                     if shop {
                         format!("Your fish: {} kr", defs.catch(&me.pack))
                     } else {
-                        format!("{:.2} / 60 kg", camp.chest.grams() as f32 / 1000.)
+                        format!("{:.2} / 60 kg", world.chest.grams() as f32 / 1000.)
                     },
                     s * 0.25,
                     gold,

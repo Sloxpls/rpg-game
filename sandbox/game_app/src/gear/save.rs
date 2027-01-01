@@ -1,9 +1,13 @@
 //! Persistent identities stay on the host. Session numbers only appear on the wire.
-use super::{model::*, sled::Sled};
+use super::{camp, items::*, upkeep::Sled, world::*};
+use bevy::prelude::Resource;
 use game_network::HOST_ID;
 use game_storage::{OnDamage, Reject, SaveFile, SaveLock};
 use serde::{Deserialize, Serialize};
-use std::{collections::BTreeMap, path::Path};
+use std::{
+    collections::BTreeMap,
+    path::{Path, PathBuf},
+};
 
 const VERSION: u8 = 6;
 const OWNER: &str = "owner";
@@ -59,7 +63,7 @@ impl World {
         };
         let pack = convert(old.pack)?;
         let mut chest = convert(old.chest)?;
-        supply(&mut chest, &mut next, defs);
+        camp::supply(&mut chest, &mut next, defs);
         Ok(Self {
             version: VERSION,
             seed: crate::wilds::DEFAULT_SEED,
@@ -76,7 +80,7 @@ impl World {
             id == OWNER || (id.len() == 64 && id.bytes().all(|b| b.is_ascii_hexdigit()))
         };
         self.version == VERSION
-            && self.logs <= 12
+            && self.logs <= camp::LOGS
             && self.chest.valid(defs, CHEST)
             && self
                 .packs
@@ -92,6 +96,17 @@ impl World {
                 self.next,
             )
     }
+}
+
+#[derive(Resource)]
+pub(crate) struct SaveFolder(pub PathBuf);
+/// The open world save, for features that keep their own file beside it. Missing on a guest and
+/// when nothing may be saved.
+#[derive(Resource)]
+pub(crate) struct WorldFile {
+    pub path: PathBuf,
+    /// The world started now, so files left beside it belong to an earlier one.
+    pub fresh: bool,
 }
 
 #[derive(Default)]
@@ -119,7 +134,7 @@ impl Store {
         path: &Path,
         legacy: Option<&Path>,
         defs: &Catalog,
-    ) -> Result<(Self, Camp), String> {
+    ) -> Result<(Self, WorldState), String> {
         let lock = SaveLock::acquire(path)?;
         let file = SaveFile::new(path, OnDamage::Refuse);
         let parse = |raw: &str| -> Result<World, String> {
@@ -132,7 +147,7 @@ impl Store {
                 world.version = 3;
             }
             if world.version == 3 {
-                supply(&mut world.chest, &mut world.next, defs);
+                camp::supply(&mut world.chest, &mut world.next, defs);
                 world.version = 4;
             }
             if matches!(world.version, 4 | 5) {
@@ -176,7 +191,7 @@ impl Store {
         };
         let Some(world) = world else {
             store.fresh = true;
-            return Ok((store, Camp::fresh(defs)));
+            return Ok((store, WorldState::fresh(defs)));
         };
         if !world.valid(defs) {
             return Err("Invalid world save".into());
@@ -186,7 +201,7 @@ impl Store {
         store.purses = world.purses;
         Ok((
             store,
-            Camp {
+            WorldState {
                 sleds: BTreeMap::new(),
                 holes: vec![],
                 logs: world.logs,
@@ -198,7 +213,7 @@ impl Store {
         ))
     }
 
-    pub fn reconcile(&mut self, camp: &mut Camp, peers: Vec<(u64, String)>) -> bool {
+    pub fn reconcile(&mut self, state: &mut WorldState, peers: Vec<(u64, String)>) -> bool {
         let mut roster = BTreeMap::from([(HOST_ID, OWNER.to_string())]);
         roster.extend(peers);
         if self.online == roster {
@@ -207,14 +222,14 @@ impl Store {
         // Detach first. The same identity can reconnect under a new number within one frame.
         for (id, key) in &self.online {
             if roster.get(id) != Some(key)
-                && let Some(m) = camp.members.remove(id)
+                && let Some(m) = state.members.remove(id)
             {
                 self.offline.insert(key.clone(), m.pack);
                 self.purses.insert(key.clone(), m.money);
             }
         }
         for (&id, key) in &roster {
-            camp.members.entry(id).or_insert_with(|| Member {
+            state.members.entry(id).or_insert_with(|| Member {
                 pack: self.offline.remove(key).unwrap_or_default(),
                 money: self.purses.remove(key).unwrap_or_default(),
                 ..Default::default()
@@ -226,16 +241,16 @@ impl Store {
     }
 
     /// Give every machine the values its owner left it with, or those of a new one.
-    pub fn park(&mut self, camp: &mut Camp, owners: BTreeMap<u8, u64>, new: Sled) -> bool {
+    pub fn park(&mut self, state: &mut WorldState, owners: BTreeMap<u8, u64>, new: Sled) -> bool {
         if self.owners == owners {
             return false;
         }
-        self.sleds = self.garage(camp);
-        camp.sleds.retain(|id, _| owners.contains_key(id));
+        self.sleds = self.garage(state);
+        state.sleds.retain(|id, _| owners.contains_key(id));
         for (&id, owner) in &owners {
             if self.owners.get(&id) != Some(owner) {
                 let saved = self.keys.get(owner).and_then(|key| self.sleds.get(key));
-                camp.sleds.insert(id, saved.copied().unwrap_or(new));
+                state.sleds.insert(id, saved.copied().unwrap_or(new));
             }
         }
         self.owners = owners;
@@ -243,19 +258,19 @@ impl Store {
     }
 
     /// Everyone's own machine as it is now. After a rejoin the newest one counts.
-    fn garage(&self, camp: &Camp) -> BTreeMap<String, Sled> {
+    fn garage(&self, state: &WorldState) -> BTreeMap<String, Sled> {
         let mut sleds = self.sleds.clone();
         let mut owned: Vec<_> = self.owners.iter().collect();
         owned.sort_by_key(|(_, owner)| **owner);
         for (id, owner) in owned {
-            if let (Some(key), Some(sled)) = (self.keys.get(owner), camp.sleds.get(id)) {
+            if let (Some(key), Some(sled)) = (self.keys.get(owner), state.sleds.get(id)) {
                 sleds.insert(key.clone(), *sled);
             }
         }
         sleds
     }
 
-    pub fn flush(&mut self, camp: &Camp, defs: &Catalog) -> Result<(), String> {
+    pub fn flush(&mut self, state: &WorldState, defs: &Catalog) -> Result<(), String> {
         let Some(file) = &self.file else {
             return Ok(());
         };
@@ -265,7 +280,7 @@ impl Store {
         debug_assert!(self.lock.is_some());
         let mut packs = self.offline.clone();
         let mut purses = self.purses.clone();
-        for (id, m) in &camp.members {
+        for (id, m) in &state.members {
             let key = self.online.get(id).ok_or("Unbound player")?;
             if packs.insert(key.clone(), m.pack.clone()).is_some() {
                 return Err("Duplicate player".into());
@@ -274,12 +289,12 @@ impl Store {
         }
         let world = World {
             version: VERSION,
-            seed: camp.seed,
-            next: camp.next,
-            logs: camp.logs,
-            chest: camp.chest.clone(),
+            seed: state.seed,
+            next: state.next,
+            logs: state.logs,
+            chest: state.chest.clone(),
             packs,
-            sleds: self.garage(camp),
+            sleds: self.garage(state),
             purses,
         };
         if !world.valid(defs) {
@@ -294,20 +309,11 @@ impl Store {
     }
 }
 
-pub fn encode(c: &Camp) -> Vec<u8> {
-    ron::to_string(c)
-        .expect("serializable equipment")
-        .into_bytes()
-}
-pub fn decode(bytes: &[u8], defs: &Catalog) -> Option<Camp> {
-    let c: Camp = ron::de::from_bytes(bytes).ok()?;
-    (c.members.contains_key(&HOST_ID) && !c.members.contains_key(&0) && c.valid(defs)).then_some(c)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::{fs, path::PathBuf};
+    use crate::gear::{action::Action, camp::SPARES, places::*, session};
+    use std::fs;
     fn defs() -> Catalog {
         Catalog::load("../../content/items.ron").unwrap()
     }
@@ -331,27 +337,27 @@ mod tests {
         let raw = "(version:1,pack:({2:1,3:1,4:5}),chest:({1:8}),logs:4)";
         fs::write(&legacy, raw).unwrap();
         let defs = defs();
-        let (mut store, mut camp) = Store::open(&path, Some(&legacy), &defs).unwrap();
+        let (mut store, mut state) = Store::open(&path, Some(&legacy), &defs).unwrap();
         assert!(Store::open(&path, None, &defs).is_err());
-        store.reconcile(&mut camp, vec![]);
-        assert_eq!(camp.members[&HOST_ID].pack.0.len(), 7);
+        store.reconcile(&mut state, vec![]);
+        assert_eq!(state.members[&HOST_ID].pack.0.len(), 7);
         // Eight logs, and the spares that every older world gets.
-        assert_eq!(camp.chest.grams(), 12000 + 14700);
-        assert_eq!(camp.logs, 4);
-        store.flush(&camp, &defs).unwrap();
-        assert!(camp.apply(&defs, HOST_ID, PILE, Action::Gather.request(1)));
+        assert_eq!(state.chest.grams(), 12000 + 14700);
+        assert_eq!(state.logs, 4);
+        store.flush(&state, &defs).unwrap();
+        assert!(state.carry(&defs, HOST_ID, PILE, Action::Gather.request(1)));
         store.dirty = true;
-        store.flush(&camp, &defs).unwrap();
+        store.flush(&state, &defs).unwrap();
         drop(store);
         assert_eq!(fs::read_to_string(&legacy).unwrap(), raw);
         fs::write(&path, "(version:99)").unwrap();
         assert!(Store::open(&path, None, &defs).is_err());
         fs::write(&path, "partial").unwrap();
-        let (mut recovered, mut camp) = Store::open(&path, None, &defs).unwrap();
+        let (mut recovered, mut state) = Store::open(&path, None, &defs).unwrap();
         assert!(recovered.recovered);
-        assert_eq!(camp.logs, 4);
-        recovered.reconcile(&mut camp, vec![]);
-        recovered.flush(&camp, &defs).unwrap();
+        assert_eq!(state.logs, 4);
+        recovered.reconcile(&mut state, vec![]);
+        recovered.flush(&state, &defs).unwrap();
         assert_eq!(
             fs::read_to_string(path.with_extension("ron.damaged")).unwrap(),
             "partial"
@@ -368,8 +374,8 @@ mod tests {
         let (mut store, mut c) = Store::open(&path, None, &defs).unwrap();
         store.reconcile(&mut c, vec![]);
         assert_eq!(c.members[&HOST_ID].pack.0[&2].slot, 9);
-        assert!(c.apply(&defs, HOST_ID, PILE, Action::Move(1, 8, false).request(1)));
-        assert!(!c.apply(&defs, HOST_ID, PILE, Action::Move(1, 36, false).request(2)));
+        assert!(c.carry(&defs, HOST_ID, PILE, Action::Move(1, 8, false).request(1)));
+        assert!(!c.carry(&defs, HOST_ID, PILE, Action::Move(1, 36, false).request(2)));
         store.dirty = true;
         store.flush(&c, &defs).unwrap();
         drop(store);
@@ -392,33 +398,33 @@ mod tests {
         let defs = defs();
         let a = "a".repeat(64);
         let b = "b".repeat(64);
-        let (mut store, mut camp) = Store::open(&path, None, &defs).unwrap();
-        store.reconcile(&mut camp, vec![(2, a.clone())]);
-        camp.seed = 121212;
+        let (mut store, mut state) = Store::open(&path, None, &defs).unwrap();
+        store.reconcile(&mut state, vec![(2, a.clone())]);
+        state.seed = 121212;
         let catch = Instance {
             kind: 5,
             grams: 723,
             condition: 83,
             slot: 9,
         };
-        camp.chest.0.insert(15, Instance { slot: 12, ..catch });
-        camp.next = 16;
-        assert!(camp.apply(&defs, 2, LOCKER, Action::Take(15).request(1)));
-        store.reconcile(&mut camp, vec![(3, b.clone())]);
-        assert!(camp.members[&3].pack.0.is_empty());
-        store.flush(&camp, &defs).unwrap();
+        state.chest.0.insert(15, Instance { slot: 12, ..catch });
+        state.next = 16;
+        assert!(state.carry(&defs, 2, LOCKER, Action::Take(15).request(1)));
+        store.reconcile(&mut state, vec![(3, b.clone())]);
+        assert!(state.members[&3].pack.0.is_empty());
+        store.flush(&state, &defs).unwrap();
         drop(store);
-        let (mut store, mut camp) = Store::open(&path, None, &defs).unwrap();
-        store.reconcile(&mut camp, vec![(2, b), (8, a)]);
-        assert_eq!(camp.seed, 121212);
-        assert!(camp.members[&2].pack.0.is_empty());
-        assert_eq!(camp.members[&8].pack.0[&15], catch);
-        assert_eq!(camp.members[&8].pack.grams(), 723);
-        assert_eq!(camp.members[&8].ack, 0);
-        let wire = encode(&camp);
-        assert_eq!(decode(&wire, &defs).unwrap(), camp);
-        camp.chest.0.insert(15, catch);
-        assert!(!camp.valid(&defs));
+        let (mut store, mut state) = Store::open(&path, None, &defs).unwrap();
+        store.reconcile(&mut state, vec![(2, b), (8, a)]);
+        assert_eq!(state.seed, 121212);
+        assert!(state.members[&2].pack.0.is_empty());
+        assert_eq!(state.members[&8].pack.0[&15], catch);
+        assert_eq!(state.members[&8].pack.grams(), 723);
+        assert_eq!(state.members[&8].ack, 0);
+        let wire = session::encode(&state);
+        assert_eq!(session::decode(&wire, &defs).unwrap(), state);
+        state.chest.0.insert(15, catch);
+        assert!(!state.valid(&defs));
         drop(store);
         fs::remove_dir_all(dir).unwrap();
     }

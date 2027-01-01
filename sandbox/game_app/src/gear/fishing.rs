@@ -1,5 +1,5 @@
 //! Session-only holes and lines. Only the host advances bites and awards items.
-use super::model::*;
+use super::{items::*, world::*};
 use crate::wilds::lakes;
 use bevy::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -114,7 +114,7 @@ pub enum Input {
     Jig = 6,
     Strike = 7,
 }
-pub fn valid(c: &Camp, defs: &Catalog) -> bool {
+pub fn valid(c: &WorldState, defs: &Catalog) -> bool {
     let known = |kind| defs.0.get(&kind).is_some_and(|d| d.fish.is_some());
     c.holes.len() <= LIMIT
         && c.holes.iter().all(|h| Vec2::from(h.point).is_finite())
@@ -140,7 +140,7 @@ fn nearest(holes: &[Hole], p: Vec2) -> Option<usize> {
         .min_by(|a, b| a.1.total_cmp(&b.1))
         .map(|(i, _)| i)
 }
-pub(super) fn placement(c: &Camp, m: &Member, at: Vec3) -> Result<Vec2, &'static str> {
+pub(super) fn placement(c: &WorldState, m: &Member, at: Vec3) -> Result<Vec2, &'static str> {
     if !has(m, 2) {
         return Err("Need a working hand auger");
     }
@@ -158,7 +158,7 @@ pub(super) fn placement(c: &Camp, m: &Member, at: Vec3) -> Result<Vec2, &'static
         .ok_or("Move farther from the shore or another hole")
 }
 pub(super) fn tool(
-    c: &Camp,
+    c: &WorldState,
     m: &Member,
     at: Vec3,
     jig: bool,
@@ -181,7 +181,7 @@ pub(super) fn tool(
         _ => Ok(op),
     }
 }
-pub fn input(c: &Camp, m: &Member, at: Vec3, jig: bool) -> Option<Input> {
+pub fn input(c: &WorldState, m: &Member, at: Vec3, jig: bool) -> Option<Input> {
     let p = lakes::spot(c.seed, at)?;
     if jig {
         return matches!(m.line, Line::Waiting(..)).then_some(Input::Jig);
@@ -193,6 +193,18 @@ pub fn input(c: &Camp, m: &Member, at: Vec3, jig: bool) -> Option<Input> {
     } else {
         Input::Drill
     })
+}
+
+/// Find out which lake a new hole belongs to, one hole at a time. Returns whether one is done.
+pub fn survey(holes: &mut [Hole], lakes: &mut lakes::Lakes, seed: u32) -> bool {
+    // Holes stay in drilling order. Finish the current survey before starting another.
+    if let Some(hole) = holes.iter_mut().find(|h| h.lake.is_none())
+        && let Some(lake) = lakes.survey(seed, hole.point.into())
+    {
+        hole.lake = Some(lake);
+        return true;
+    }
+    false
 }
 
 pub fn advance(m: &mut Member, holes: &[Hole], at: Vec3, now: f64, defs: &Catalog) -> bool {
@@ -218,7 +230,7 @@ pub fn advance(m: &mut Member, holes: &[Hole], at: Vec3, now: f64, defs: &Catalo
     true
 }
 
-impl Camp {
+impl WorldState {
     pub(super) fn fish(
         &mut self,
         defs: &Catalog,
@@ -238,12 +250,10 @@ impl Camp {
         let Some(m) = self.members.get_mut(&id) else {
             return false;
         };
-        let seq = (command >> 32) as u32;
-        if seq <= m.ack {
+        if !m.accept(command) {
             return false;
         }
-        m.ack = seq;
-        m.success = false;
+        let seq = m.ack;
         let Some(p) = lakes::spot(self.seed, at) else {
             return false;
         };
@@ -306,7 +316,16 @@ impl Camp {
     }
 }
 
-pub fn hint(c: &Camp, defs: &Catalog, m: &Member, at: Vec3) -> Option<String> {
+/// Tell the player why nothing happened. Progress is shown by `hint`.
+pub fn reply(m: &Member) -> &'static str {
+    if m.success || matches!(m.line, Line::Full) {
+        ""
+    } else {
+        "Check gear and distance"
+    }
+}
+
+pub fn hint(c: &WorldState, defs: &Catalog, m: &Member, at: Vec3) -> Option<String> {
     let p = lakes::spot(c.seed, at)?;
     let Some(i) = nearest(&c.holes, p) else {
         return Some(format!(
@@ -353,15 +372,16 @@ pub fn hint(c: &Camp, defs: &Catalog, m: &Member, at: Vec3) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::gear::{action::Action, places::LOCKER};
     use game_network::HOST_ID as ID;
     const AT: Vec3 = Vec3::new(72., -4., -86.);
     #[test]
     fn drill_again_after_landing_and_changing_lakes() {
         let defs = Catalog::load("../../content/items.ron").unwrap();
-        let mut c = Camp::fresh(&defs);
+        let mut c = WorldState::fresh(&defs);
         c.members.insert(ID, Member::default());
         for id in 2..=4 {
-            assert!(c.apply(&defs, ID, LOCKER, Action::Take(id).request(id)));
+            assert!(c.carry(&defs, ID, LOCKER, Action::Take(id).request(id)));
         }
         let mut seq = 4;
         for (index, at) in [
@@ -395,18 +415,18 @@ mod tests {
     #[test]
     fn host_checks_ice_gear_distance_time_and_capacity() {
         let defs = Catalog::load("../../content/items.ron").unwrap();
-        let mut c = Camp::fresh(&defs);
+        let mut c = WorldState::fresh(&defs);
         c.members.insert(ID, Member::default());
-        let send = |c: &mut Camp, op, seq, at, now| {
+        let send = |c: &mut WorldState, op, seq, at, now| {
             c.fish(&defs, ID, at, Action::Fish(op).request(seq), now)
         };
-        let tick = |c: &mut Camp, at, now| {
+        let tick = |c: &mut WorldState, at, now| {
             advance(c.members.get_mut(&ID).unwrap(), &c.holes, at, now, &defs)
         };
         send(&mut c, Input::Drill, 1, AT, 0.);
         assert!(c.holes.is_empty());
         for id in 2..=4 {
-            assert!(c.apply(&defs, ID, LOCKER, Action::Take(id).request(id)));
+            assert!(c.carry(&defs, ID, LOCKER, Action::Take(id).request(id)));
         }
         send(&mut c, Input::Drill, 5, Vec3::ZERO, 0.);
         assert!(c.holes.is_empty());
