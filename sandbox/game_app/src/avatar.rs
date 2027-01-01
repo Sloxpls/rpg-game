@@ -1,6 +1,6 @@
 use bevy::prelude::*;
 use game_core::{GroundContact, Locomotion, Player};
-use game_player::Snowmobile;
+use game_player::{PlaceSnowmobiles, Snowmobile};
 
 mod sled;
 
@@ -13,12 +13,13 @@ impl Plugin for AvatarPlugin {
             (
                 avatar,
                 sled::build_sled,
-                sled::position_sled,
+                sled::advance_rig,
                 sled::animate_parts,
                 sled::spray,
                 animate,
             )
                 .chain()
+                .after(PlaceSnowmobiles)
                 .before(TransformSystems::Propagate),
         );
     }
@@ -128,19 +129,15 @@ fn avatar(
     }
 }
 
-type Walker<'a> = (
-    &'a Transform,
-    &'a mut Gait,
-    Option<&'a GroundContact>,
-    Option<&'a Snowmobile>,
-);
+type Walker<'a> = (&'a Transform, &'a mut Gait, Option<&'a GroundContact>);
 
 fn animate(
     time: Res<Time>,
     mut walkers: Query<Walker, Without<Joint>>,
+    machines: Query<&Snowmobile>,
     mut joints: Query<(&Joint, &ChildOf, &mut Transform)>,
 ) {
-    for (transform, mut gait, contact, _) in &mut walkers {
+    for (transform, mut gait, contact) in &mut walkers {
         let target = match contact {
             Some(c) if c.crouched => 1.,
             Some(c) if c.state == Locomotion::Landing => 0.32,
@@ -150,8 +147,8 @@ fn animate(
         gait.advance(transform.translation, time.delta_secs());
     }
     for (joint, parent, mut pose) in &mut joints {
-        if let Ok((_, gait, _, sled)) = walkers.get(parent.parent()) {
-            if sled.is_some_and(|s| s.parked.is_none()) {
+        if let Ok((_, gait, _)) = walkers.get(parent.parent()) {
+            if machines.iter().any(|s| s.rider == Some(parent.parent())) {
                 let (y, angle) = match joint {
                     Joint::Torso => (0.77, -0.22),
                     Joint::Limb(_, height) if *height < 1. => (0.77, 0.87),

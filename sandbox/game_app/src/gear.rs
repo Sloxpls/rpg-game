@@ -7,7 +7,7 @@ use bevy::prelude::*;
 use game_app::actors::{NetworkPlay, SessionPlayer};
 use game_camera::CameraTarget;
 use game_network::HOST_ID;
-use game_player::{RideActions, Snowmobile};
+use game_player::{RideActions, Snowmobiles};
 use game_world::Phase;
 use model::*;
 use std::path::Path;
@@ -72,18 +72,10 @@ fn rows(member: &Member, camp: &Camp, at: Option<Target>) -> Vec<Action> {
     list
 }
 
-type LocalWalker<'w, 's> = Query<
-    'w,
-    's,
-    (
-        &'static Transform,
-        Option<&'static Snowmobile>,
-        Option<&'static SessionPlayer>,
-    ),
-    With<CameraTarget>,
->;
-fn nearby(pose: &Transform, sled: Option<&Snowmobile>) -> Option<Target> {
-    if sled.is_some_and(|s| s.parked.is_none()) {
+type LocalWalker<'w, 's> =
+    Query<'w, 's, (Entity, &'static Transform, Option<&'static SessionPlayer>), With<CameraTarget>>;
+fn nearby(pose: &Transform, riding: bool) -> Option<Target> {
+    if riding {
         None
     } else {
         target(pose.translation)
@@ -92,7 +84,7 @@ fn nearby(pose: &Transform, sled: Option<&Snowmobile>) -> Option<Target> {
 fn input(
     keys: Res<ButtonInput<KeyCode>>,
     mut ride: ResMut<RideActions>,
-    players: LocalWalker,
+    (players, machines): (LocalWalker, Snowmobiles),
     camp: Res<Camp>,
     mut panel: ResMut<Panel>,
     mut request: ResMut<Request>,
@@ -102,13 +94,13 @@ fn input(
     if debug.is_some_and(|d| d.console || d.flying) {
         return;
     }
-    let Ok((pose, sled, id)) = players.single() else {
+    let Ok((player, pose, id)) = players.single() else {
         return;
     };
     let Some(me) = camp.members.get(&id.map_or(HOST_ID, |p| p.0)) else {
         return;
     };
-    let at = nearby(pose, sled);
+    let at = nearby(pose, machines.carries(player));
     if keys.just_pressed(KeyCode::KeyI) {
         panel.open = !panel.open;
         panel.row = 0;
@@ -116,9 +108,7 @@ fn input(
     }
     let mut action = None;
     // The existing mount action retains E when the parked sled is within reach.
-    let can_mount = sled
-        .and_then(|s| s.parked)
-        .is_some_and(|p| p.translation.distance(pose.translation) <= 2.);
+    let can_mount = machines.can_mount(player, pose.translation);
     if (ride.toggle_ride && !can_mount) || keys.just_pressed(KeyCode::KeyF) {
         match at {
             Some(Target::Wood) if camp.logs > 0 => {

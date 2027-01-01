@@ -6,12 +6,13 @@ use game_player::Snowmobile;
 // The regular capsule sweep still owns ground contact, sliding and slopes.
 pub fn sled_clearance(
     scene: game_physics::SceneQuery,
-    mut riders: Query<(&Transform, &Snowmobile, &mut MotionRequest)>,
+    machines: Query<&Snowmobile>,
+    mut riders: Query<(&Transform, &mut MotionRequest)>,
 ) {
-    for (pose, sled, mut request) in &mut riders {
-        if sled.parked.is_some() {
+    for rider in machines.iter().filter_map(|sled| sled.rider) {
+        let Ok((pose, mut request)) = riders.get_mut(rider) else {
             continue;
-        }
+        };
         let delta = request.displacement;
         let Ok(dir) = Dir3::new(Vec3::new(delta.x, 0., delta.y)) else {
             continue;

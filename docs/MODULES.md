@@ -69,7 +69,7 @@ The controller section of physics.ron limits slopes to 45 degrees, steps to 0.25
 
 ## Snowmobile
 
-The area supplies the mounted start. The app assigns it in singleplayer and maps controls to actions. `game_player` handles riding, braking and parking. The app limits travel for sled clearance before `game_physics` sweeps the capsule. The sandbox avatar plugin poses the rider and draws the sled. A parked sled has no separate physics body. `NetworkPlay` suppresses the mounted start for both host and guest.
+The area supplies the mounted start. The app spawns a ridden `Snowmobile` entity in singleplayer and maps controls to actions. `game_player` handles mounting, riding, braking and parking for any number of machines. Use the `Snowmobiles` parameter to ask whether a player rides or can mount. The app limits travel for sled clearance before `game_physics` sweeps the capsule. The sandbox avatar plugin poses the rider and draws the sled. A parked sled has no separate physics body. `NetworkPlay` suppresses the mounted start for both host and guest.
 
 - Edit the `snowmobile` block in `config/movement.ron` and restart. Speeds are in m/s, response times in seconds (smaller means quicker), ski travel in degrees and turn rate in radians/s. The defaults preserve the previous speeds of 16 m/s forward and 6 m/s in reverse.
 - `sandbox/game_app/src/controls.rs` reads the held `reverse` binding from `config/controls.ron`. The timer, direction, braking and steering response live in `sandbox/game_player/src/snowmobile.rs`. Parking clears the gear and timer. Select a gear once per press after one second of game time.

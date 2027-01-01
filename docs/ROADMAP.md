@@ -6,7 +6,7 @@
 
 **M1.05 and M1.06 · Engine and transport independence verified.** Each app supplies its own scene environment and session protocol ID. Adding a game needs no change to the engine or the shared transport.
 
-**Version 0.1 of Winter Valley is the active list.** [V0.1.1](#version-01) is verified. V0.1.2 is next and requires owner approval. The engine milestones below support it and are chosen when a step needs them.
+**Version 0.1 of Winter Valley is the active list.** [V0.1.1](#version-01) is verified. [V0.1.2](#version-01) is verified. V0.1.3 is next and requires owner approval. The engine milestones below support it and are chosen when a step needs them.
 
 [Architecture](ARCHITECTURE.md) · [Module map](MODULES.md) · [Development checks](DEVELOPMENT.md#full-verification) · [Decision 013](decisions/013-engine-boundaries.md) · [Existing checkpoints](#existing-checkpoints)
 
@@ -23,13 +23,15 @@
 The goal is a complete loop for two players over the internet. Each drives to the same lake, drills, catches fish, brings them to a village, sells them, buys equipment and can continue later from a save. See [Game design](GAME_DESIGN.md). Hunting, building, weather, deep snow and dynamic prices come after 0.1.
 
 - [x] **V0.1.1** Send inventories and commands over a reliable channel, separate from poses. Keep equipment working for host and guest, serve late guests and carry more than 640 bytes.
-- [ ] **V0.1.2** Make the snowmobile its own object instead of a part of the player. Keep the current driving, parking and remounting unchanged.
+- [x] **V0.1.2** Make the snowmobile its own object instead of a part of the player. Keep the current driving, parking and remounting unchanged.
 - [ ] **V0.1.3** Give each player a snowmobile in multiplayer, simulated by its driver. Covers MP.10. Test simultaneous mount requests and departure while driving.
 - [ ] **V0.1.4** Add a lasting player identity, items with individual properties and a versioned world save that includes the seed. Keep a departing guest's belongings. Covers MP.13 and the needed parts of phase 14.
 - [ ] **V0.1.5** Give lakes an identity and depth, drill holes and catch one species. Make the bite and hook setting feel immediate.
 - [ ] **V0.1.6** Add two more species, a village and a shop with fixed prices.
 
 **V0.1.1 verification.** On Windows, 100 workspace tests and the architecture, headless and lint checks passed. New tests cover 64 KiB of state, a late guest, 600 ordered commands from two guests and an oversized command that disconnects only its sender. Both local multiplayer window probes and the winter drive passed. The forced public-relay test also passed with both processes on one computer. Two separate networks were not tested with this build. Equipment in multiplayer is still lost when the session ends, which V0.1.4 addresses.
+
+**V0.1.2 verification.** On Windows, 103 workspace tests and the architecture, headless, feature and lint checks passed. New tests cover two players mounting one machine in the same frame, choosing the nearest free machine and a rider who disappears. The winter drive covers driving, reverse, parking and remounting. Its positions stayed within 0.1 mm of the previous build and its screenshots differed no more than two runs of that build. Both local multiplayer window probes passed. Multiplayer still starts on foot without machines until V0.1.3.
 
 ## Phase index
 

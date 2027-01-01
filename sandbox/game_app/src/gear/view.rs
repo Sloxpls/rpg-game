@@ -70,6 +70,7 @@ pub(super) fn draw(
     defs: Res<Catalog>,
     panel: Res<Panel>,
     players: LocalWalker,
+    machines: Snowmobiles,
     mut hud: Query<&mut Text, With<Hint>>,
     mut logs: Query<(&Log, &mut Visibility)>,
 ) {
@@ -82,7 +83,7 @@ pub(super) fn draw(
             });
         }
     }
-    let Ok((pose, sled, id)) = players.single() else {
+    let Ok((player, pose, id)) = players.single() else {
         return;
     };
     let Ok(mut text) = hud.single_mut() else {
@@ -91,7 +92,7 @@ pub(super) fn draw(
     let Some(me) = camp.members.get(&id.map_or(HOST_ID, |p| p.0)) else {
         return;
     };
-    let at = nearby(pose, sled);
+    let at = nearby(pose, machines.carries(player));
     let mut line = String::from("I   Backpack");
     if panel.open {
         line = format!(
@@ -134,10 +135,7 @@ pub(super) fn draw(
         }
         line.push_str("\nI   Close");
     }
-    let key = if sled
-        .and_then(|s| s.parked)
-        .is_some_and(|s| s.translation.distance(pose.translation) <= 2.)
-    {
+    let key = if machines.can_mount(player, pose.translation) {
         "F"
     } else {
         "E"

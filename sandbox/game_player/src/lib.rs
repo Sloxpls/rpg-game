@@ -1,7 +1,7 @@
 //! Sandbox locomotion. Does not read hardware, own a camera or create meshes.
 mod riding;
 mod snowmobile;
-pub use riding::{RideActions, Snowmobile};
+pub use riding::{PlaceSnowmobiles, RideActions, Snowmobile, Snowmobiles};
 
 /// An actor driven by a separate input provider, such as a guest on the host.
 #[derive(Component)]
@@ -83,6 +83,12 @@ impl Plugin for PlayerPlugin {
                     walk.in_set(game_core::SteerPlayer),
                 )
                     .chain(),
+            )
+            .add_systems(
+                PostUpdate,
+                riding::place
+                    .in_set(PlaceSnowmobiles)
+                    .before(TransformSystems::Propagate),
             );
     }
 }
@@ -181,26 +187,26 @@ pub fn spawn_guest(world: &mut World, slot: usize) -> Option<Entity> {
 }
 
 type Walker<'a> = (
+    Entity,
     &'a mut Transform,
     &'a Bounds,
     &'a mut Steering,
     Option<&'a mut game_core::MotionRequest>,
     Option<&'a game_core::GroundContact>,
-    Option<&'a mut Snowmobile>,
     Option<&'a mut RemoteControl>,
 );
 
 fn walk(
     time: Res<Time>,
-    actions: Res<Actions>,
-    ride_actions: Res<RideActions>,
+    (actions, ride_actions): (Res<Actions>, Res<RideActions>),
     yaw: Res<ViewYaw>,
     manual: Res<game_core::ManualYawDelta>,
     settings: Res<Movement>,
     mut players: Query<Walker, (With<Player>, Without<ExternalMotion>)>,
+    mut machines: riding::Machines,
 ) {
     let dt = time.delta_secs();
-    for (mut transform, bounds, mut steering, request, contact, machine, remote) in &mut players {
+    for (player, mut transform, bounds, mut steering, request, contact, remote) in &mut players {
         let (actions, yaw, manual, ride_actions) = match remote {
             Some(mut remote) => {
                 let sample = (
@@ -216,19 +222,19 @@ fn walk(
         };
         let input = actions.movement.clamp_length_max(1.0);
         let mut step_off = Vec2::ZERO;
-        let mounted = machine.and_then(|mut sled| {
-            if ride_actions.toggle_ride
-                && dt > 0.
-                && contact.is_none_or(|c| c.normal.is_some() && !c.crouched)
-            {
-                step_off = riding::toggle_mount(&mut sled, &transform, contact, &mut steering);
-            }
-            sled.parked.is_none().then_some(sled)
-        });
+        if ride_actions.toggle_ride
+            && dt > 0.
+            && contact.is_none_or(|c| c.normal.is_some() && !c.crouched)
+        {
+            step_off =
+                riding::toggle_mount(&mut machines, player, &transform, contact, &mut steering);
+        }
+        let mounted =
+            riding::machine_of(&machines, player).and_then(|id| machines.get_mut(id).ok());
         let riding = mounted.is_some();
         let aiming = actions.orbit_held && dt > 0.;
         let mouse = if aiming { manual } else { 0. };
-        let (dir, speed, response) = if let Some(mut sled) = mounted {
+        let (dir, speed, response) = if let Some((_, mut sled, _)) = mounted {
             let output = settings.snowmobile.drive(
                 &mut sled,
                 &actions,

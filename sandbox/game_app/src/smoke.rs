@@ -894,7 +894,8 @@ fn winter_drive() {
     app.add_systems(
         Last,
         |mut frame: Local<u32>,
-         riders: Query<(&Transform, &game_player::Snowmobile)>,
+         riders: Query<&Transform, With<game_core::Player>>,
+         machines: Query<&game_player::Snowmobile>,
          mut commands: Commands,
          mut exit: MessageWriter<AppExit>| {
             *frame += 1;
@@ -902,12 +903,12 @@ fn winter_drive() {
                 *frame,
                 50 | 130 | 170 | 280 | 345 | 390 | 418 | 455 | 469 | 509 | 544 | 574
             ) {
-                let (pose, sled) = riders.single().unwrap();
+                let (pose, sled) = (riders.single().unwrap(), machines.single().unwrap());
                 println!(
                     "{} {:?} parked={}",
                     *frame,
                     pose.translation,
-                    sled.parked.is_some()
+                    sled.rider.is_none()
                 );
                 commands
                     .spawn(Screenshot::primary_window())
@@ -918,9 +919,9 @@ fn winter_drive() {
                     390 => assert!(!sled.reverse),
                     418 => assert!(sled.reverse),
                     455 => assert!(sled.ski_angle > 0.3),
-                    345 => assert!(sled.parked.is_some()),
+                    345 => assert!(sled.rider.is_none()),
                     469 => assert!(
-                        sled.reverse && sled.parked.is_none() && pose.translation.x.abs() > 0.4
+                        sled.reverse && sled.rider.is_some() && pose.translation.x.abs() > 0.4
                     ),
                     _ => (),
                 }

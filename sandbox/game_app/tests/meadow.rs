@@ -362,11 +362,16 @@ fn winter_ride_brakes_parks_and_resets_on_reentry() {
     app.update();
     let pose = |app: &mut App| {
         let world = app.world_mut();
-        let (transform, sled) = world
+        let player = world
+            .query_filtered::<&Transform, With<Player>>()
+            .single(world)
+            .unwrap()
+            .translation;
+        let (machine, sled) = world
             .query::<(&Transform, &Snowmobile)>()
             .single(world)
             .unwrap();
-        (transform.translation, sled.parked)
+        (player, sled.rider.is_none().then_some(*machine))
     };
     assert_eq!(pose(&mut app), (Vec3::ZERO, None));
     app.world_mut().resource_mut::<Actions>().drive = 1.;

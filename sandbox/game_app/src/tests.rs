@@ -186,7 +186,8 @@ fn action_driven_walker_crosses_uneven_ground_and_steers_less_in_air_without_a_s
     let mut peak = 0.0_f32;
     for _ in 0..150 {
         app.update();
-        assert!(app.world().get::<Snowmobile>(id).is_none());
+        let world = app.world_mut();
+        assert_eq!(world.query::<&Snowmobile>().iter(world).count(), 0);
         peak = peak.max(pos(&app).y);
     }
     assert!(

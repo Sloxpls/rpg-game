@@ -23,13 +23,15 @@ impl Plugin for SandboxPlayerPlugin {
     }
 }
 
+type NewLocalPlayer = (Added<Player>, Without<RemotePlayer>);
+
 fn prepare_local_player(
     mut commands: Commands,
     start: Query<(), With<SnowmobileStart>>,
-    new_players: Query<Entity, (Added<Player>, Without<RemotePlayer>)>,
+    new_players: Query<(Entity, &Transform), NewLocalPlayer>,
     network: Option<Res<NetworkPlay>>,
 ) {
-    for player in &new_players {
+    for (player, pose) in &new_players {
         let mut entity = commands.entity(player);
         entity.insert((DespawnOnExit(Phase::Sandbox), CameraTarget));
         if let Some(network) = &network {
@@ -38,7 +40,11 @@ fn prepare_local_player(
                 entity.insert(ExternalMotion);
             }
         } else if !start.is_empty() {
-            entity.insert(Snowmobile::default());
+            commands.spawn((
+                Snowmobile::ridden_by(player),
+                *pose,
+                DespawnOnExit(Phase::Sandbox),
+            ));
         }
     }
 }

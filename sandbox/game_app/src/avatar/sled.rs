@@ -2,9 +2,6 @@
 use super::*;
 use std::f32::consts::PI;
 
-#[derive(Component)]
-pub(super) struct SledModel(Entity);
-
 #[derive(Component, Default)]
 pub(super) struct Rig {
     previous: Option<Vec3>,
@@ -61,20 +58,14 @@ fn belt(index: usize, phase: f32) -> Transform {
 
 pub(super) fn build_sled(
     mut commands: Commands,
-    riders: Query<Entity, Added<Snowmobile>>,
+    machines: Query<Entity, Added<Snowmobile>>,
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
 ) {
-    for rider in &riders {
-        let body = commands
-            .spawn((
-                SledModel(rider),
-                Rig::default(),
-                DespawnOnExit(game_world::Phase::Sandbox),
-                Transform::default(),
-                Visibility::default(),
-            ))
-            .id();
+    for body in &machines {
+        commands
+            .entity(body)
+            .insert((Rig::default(), Visibility::default()));
         let charcoal = materials.add(Color::srgb(0.055, 0.085, 0.13));
         let paint = materials.add(Color::srgb(0.10, 0.82, 0.16));
         let alloy = materials.add(Color::srgb(0.47, 0.58, 0.67));
@@ -189,7 +180,7 @@ pub(super) fn build_sled(
 impl Rig {
     fn advance(&mut self, pose: &Transform, sled: &Snowmobile, grounded: bool, dt: f32) {
         self.steering = sled.ski_angle;
-        self.warning = if sled.reverse && sled.parked.is_none() {
+        self.warning = if sled.reverse && sled.rider.is_some() {
             Some((self.warning.unwrap_or(0.) + dt) % 0.64)
         } else {
             None
@@ -197,7 +188,7 @@ impl Rig {
         self.emitted = 0;
         self.speed = 0.;
         let previous = self.previous.take();
-        if !grounded || sled.parked.is_some() {
+        if !grounded || sled.rider.is_none() {
             self.carry = 0.;
             return;
         }
@@ -219,21 +210,17 @@ impl Rig {
     }
 }
 
-pub(super) fn position_sled(
+pub(super) fn advance_rig(
     time: Res<Time>,
-    riders: Query<(&Transform, &Snowmobile, Option<&GroundContact>)>,
-    mut models: Query<(&SledModel, &mut Transform, &mut Rig), Without<Snowmobile>>,
+    riders: Query<&GroundContact>,
+    mut machines: Query<(&Transform, &Snowmobile, &mut Rig)>,
 ) {
-    for (model, mut pose, mut rig) in &mut models {
-        if let Ok((rider, sled, contact)) = riders.get(model.0) {
-            let normal = contact.and_then(|c| c.normal);
-            *pose = sled.parked.unwrap_or_else(|| {
-                (*rider).with_rotation(
-                    Quat::from_rotation_arc(Vec3::Y, normal.unwrap_or(Vec3::Y)) * rider.rotation,
-                )
-            });
-            rig.advance(&pose, sled, normal.is_some(), time.delta_secs());
-        }
+    for (pose, sled, mut rig) in &mut machines {
+        let grounded = sled
+            .rider
+            .and_then(|rider| riders.get(rider).ok())
+            .is_some_and(|contact| contact.normal.is_some());
+        rig.advance(pose, sled, grounded, time.delta_secs());
     }
 }
 
@@ -313,7 +300,7 @@ pub(super) fn spray(
 #[test]
 fn track_follows_ground_travel_only_and_warning_flashes() {
     let mut rig = Rig::default();
-    let mut sled = Snowmobile::default();
+    let mut sled = Snowmobile::ridden_by(Entity::PLACEHOLDER);
     let mut pose = Transform::default();
     rig.advance(&pose, &sled, true, 0.1);
     pose.translation.z = -1.;
@@ -331,7 +318,7 @@ fn track_follows_ground_travel_only_and_warning_flashes() {
     rig.advance(&pose, &sled, false, 0.25);
     assert!(rig.warning.unwrap() > 0.32);
     assert_eq!((rig.phase, rig.emitted), (0., 0));
-    sled.parked = Some(pose);
+    sled.rider = None;
     rig.advance(&pose, &sled, true, 0.1);
     assert!(rig.warning.is_none());
     assert!(belt(0, -0.01).translation.distance(belt(0, 0.).translation) < 0.011);
