@@ -51,6 +51,7 @@ fn build_app(visible: bool) -> Result<App, String> {
         .map_err(|e| context("game_app", "config/window.ron", e))?;
     let mut app = build_area(visible, settings, "assets", "wilderness")?;
     app.insert_resource(gear::model::Catalog::load("content/items.ron")?)
+        .insert_resource(gear::sled::Tuning::load("config/upkeep.ron")?)
         .add_plugins((menu::MenuPlugin, gear::GearPlugin));
     Ok(app)
 }

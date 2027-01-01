@@ -356,21 +356,21 @@ mod tests {
         tick(&mut c, AT, 25.);
         assert!(send(&mut c, Input::Strike, 13, AT, 25.1));
         assert!(!send(&mut c, Input::Strike, 13, AT, 25.1));
-        assert_eq!(c.next, 10);
-        assert_eq!(c.members[&ID].pack.0[&9].kind, 5);
+        assert_eq!(c.next, 16);
+        assert_eq!(c.members[&ID].pack.0[&15].kind, 5);
         c.members
             .get_mut(&ID)
             .unwrap()
             .pack
             .0
-            .get_mut(&9)
+            .get_mut(&15)
             .unwrap()
             .grams = PACK - 5165;
         send(&mut c, Input::Lower, 14, AT, 26.);
         tick(&mut c, AT, 36.);
         assert!(!send(&mut c, Input::Strike, 15, AT, 36.1));
         assert_eq!(c.members[&ID].line, Line::Full);
-        assert_eq!(c.next, 10);
+        assert_eq!(c.next, 16);
         assert!(c.valid(&defs));
     }
     #[test]

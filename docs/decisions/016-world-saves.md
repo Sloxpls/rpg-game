@@ -1,5 +1,7 @@
 # 016 Winter Valley saves and guest identity
 
+Version 4 adds each player's snowmobile, see [decision 019](019-sled-upkeep.md).
+
 Winter Valley uses session protocol 7 as of V0.1.5a. The prototypes retain their own protocols. A guest opts into a persistent Iroh endpoint key when joining. The transport loads or creates the key on its worker. The host uses the authenticated remote public key, rejects simultaneous use of the same identity and reserves a local owner entry. Guests on the same OS profile share one identity. This also makes their endpoint recognizable across hosts.
 
 The host binds connection numbers to packs for the current session. Departures move the pack to an offline table before new arrivals are attached. A version 3 RON save combines both tables, the cache, remaining wood, seed and next item number. Session numbers and Bevy entities are transient. Only active packs and camp data travel to peers. Guests issue requests by item number. The host checks ownership, range, weight and stock before transferring the complete item.

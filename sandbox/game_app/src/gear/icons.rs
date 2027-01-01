@@ -90,6 +90,16 @@ pub(super) fn icon(kind: Item) -> Image {
             stroke((21., 30.), (43., 48.), 2., amber);
             stroke((43., 30.), (21., 48.), 2., amber);
         }
+        8 => {
+            for y in 30..52 {
+                stroke((13., y as f32), (51., y as f32), 2., 0xc8302a);
+            }
+            stroke((24., 27.), (24., 18.), 2.4, steel);
+            stroke((24., 18.), (40., 18.), 2.4, steel);
+            stroke((40., 18.), (40., 27.), 2.4, steel);
+            stroke((12., 37.), (52., 37.), 1.4, dark);
+            stroke((32., 35.), (32., 41.), 3.4, amber);
+        }
         _ => {
             for i in 0..48 {
                 let d = Vec2::from_angle(i as f32 * std::f32::consts::TAU / 48.);

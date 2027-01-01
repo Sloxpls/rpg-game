@@ -28,6 +28,11 @@ pub(crate) struct SessionVehicle {
 }
 
 impl SessionVehicle {
+    /// Known only to the host.
+    pub fn owner(&self) -> u64 {
+        self.owner
+    }
+
     fn new(id: u8, claim: u32) -> Self {
         Self {
             id,

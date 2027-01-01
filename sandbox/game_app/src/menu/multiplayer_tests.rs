@@ -626,7 +626,7 @@ fn shared_ice_hole_and_independent_catches() {
             .all(|m| matches!(m.line, Line::Landed(_)))
     });
     assert_eq!(*h.world().resource::<Camp>(), *g.world().resource::<Camp>());
-    assert_eq!(h.world().resource::<Camp>().next, 11);
+    assert_eq!(h.world().resource::<Camp>().next, 17);
 }
 
 #[test]
@@ -717,4 +717,91 @@ fn pressed_snow_is_shared_reaches_late_guests_and_survives_a_restart() {
         assert!(!dir.join(guest).exists());
     }
     std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn fuel_and_wear_follow_the_driver_and_stay_with_each_owner() {
+    use crate::gear::{SaveFolder, sled::WHOLE};
+    let dir = std::env::temp_dir().join(format!("wv-fuel-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let start = || {
+        let (mut host, mut guest) = (app(), app());
+        host.insert_resource(SaveFolder(dir.join("server")));
+        guest.world_mut().resource_mut::<Selection>().profile = Some(dir.join("guest.key"));
+        let (mut h, mut g) = connect_pair(host, guest);
+        until(&mut h, &mut g, |_, g| {
+            !poses(g)[1].3 && g.world().resource::<Camp>().sleds.len() == 2
+        });
+        (h, g)
+    };
+    // The machine that the guest rides, as a number and its values on one computer.
+    let ridden = |app: &mut App| {
+        let id = guest_machine(app);
+        (id, app.world().resource::<Camp>().sleds[&id])
+    };
+    let (mut h, mut g) = start();
+    let (id, new) = ridden(&mut g);
+    guest_drive(&mut g, 1.);
+    until(&mut h, &mut g, |h, g| {
+        let fuel = |app: &mut App| ridden(app).1.fuel;
+        fuel(h) < new.fuel - 20 && fuel(g) < new.fuel
+    });
+    guest_drive(&mut g, 0.);
+    // An empty tank stops the guest's engine, although only the host decides the value.
+    let worn = crate::gear::sled::Sled {
+        fuel: 0,
+        belt: 7000,
+        body: WHOLE / 2,
+    };
+    h.world_mut().resource_mut::<Camp>().sleds.insert(id, worn);
+    until(&mut h, &mut g, |_, g| ridden(g).1 == worn);
+    g.world_mut().resource_mut::<RideActions>().brake = true;
+    for _ in 0..120 {
+        tick(&mut h, &mut g);
+    }
+    g.world_mut().resource_mut::<RideActions>().brake = false;
+    let at = poses(&mut g)[1].1;
+    guest_drive(&mut g, 1.);
+    for _ in 0..60 {
+        tick(&mut h, &mut g);
+    }
+    assert!(poses(&mut g)[1].1.distance(at) < 0.3);
+    guest_drive(&mut g, 0.);
+    tap(&mut g, KeyCode::Escape);
+    until(&mut h, &mut g, |h, _| poses(h).len() == 1);
+    tap(&mut h, KeyCode::Escape);
+
+    // The worn machine waits for its owner, and the host's own is still nearly new.
+    let (mut h, mut g) = start();
+    let (id, sled) = ridden(&mut g);
+    assert_eq!(sled, worn);
+    let camp = h.world().resource::<Camp>();
+    let other = camp
+        .sleds
+        .iter()
+        .find(|(other, _)| **other != id)
+        .unwrap()
+        .1;
+    assert!(other.fuel > new.fuel * 9 / 10 && other.body == WHOLE);
+    tap(&mut g, KeyCode::Escape);
+    tap(&mut h, KeyCode::Escape);
+    drop((h, g));
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+fn guest_machine(app: &mut App) -> u8 {
+    let world = app.world_mut();
+    let riders: Vec<_> = world
+        .query::<(&crate::multiplayer::SessionVehicle, &Snowmobile)>()
+        .iter(world)
+        .filter_map(|(vehicle, sled)| Some((vehicle.id, sled.rider?)))
+        .collect();
+    riders
+        .into_iter()
+        .find(|(_, rider)| world.get::<SessionPlayer>(*rider).is_some_and(|p| p.0 != 1))
+        .unwrap()
+        .0
+}
+fn guest_drive(app: &mut App, drive: f32) {
+    app.world_mut().resource_mut::<Actions>().drive = drive;
 }
