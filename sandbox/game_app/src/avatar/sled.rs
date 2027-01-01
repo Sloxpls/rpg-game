@@ -76,7 +76,7 @@ pub(super) fn build_sled(
             ))
             .id();
         let charcoal = materials.add(Color::srgb(0.055, 0.085, 0.13));
-        let red = materials.add(Color::srgb(0.92, 0.075, 0.04));
+        let paint = materials.add(Color::srgb(0.10, 0.82, 0.16));
         let alloy = materials.add(Color::srgb(0.47, 0.58, 0.67));
         let glass = materials.add(Color::srgb(0.09, 0.28, 0.39));
         let lamp = materials.add(StandardMaterial {
@@ -131,9 +131,9 @@ pub(super) fn build_sled(
                 .id();
             for (size, at, pitch, mat) in [
                 ([0.16, 0.08, 1.38], [0., 0., 0.], 0., &charcoal),
-                ([0.16, 0.08, 0.34], [0., 0.07, -0.80], 0.52, &red),
+                ([0.16, 0.08, 0.34], [0., 0.07, -0.80], 0.52, &paint),
                 ([0.045, 0.034, 1.18], [0., -0.049, 0.], 0., &alloy),
-                ([0.045, 0.06, 0.42], [0., 0.11, -0.55], 0.24, &red),
+                ([0.045, 0.06, 0.42], [0., 0.11, -0.55], 0.24, &paint),
             ] {
                 commands.spawn((
                     ChildOf(ski),
@@ -144,7 +144,7 @@ pub(super) fn build_sled(
                         .with_rotation(Quat::from_rotation_x(pitch)),
                 ));
             }
-            // Dark housings keep the red flash readable against the red bodywork.
+            // Dark housings keep the red flash readable against the bodywork.
             commands.spawn((
                 ChildOf(body),
                 Mesh3d(cube.clone()),
@@ -172,9 +172,9 @@ pub(super) fn build_sled(
             ));
         };
         part([0.52, 0.28, 1.25], [0., 0.20, 0.38], 0., &charcoal);
-        part([0.86, 0.18, 2.1], [0., 0.44, 0.03], 0., &red);
+        part([0.86, 0.18, 2.1], [0., 0.44, 0.03], 0., &paint);
         part([0.52, 0.25, 1.1], [0., 0.63, 0.29], 0., &charcoal);
-        part([0.76, 0.44, 0.95], [0., 0.68, -0.77], -0.18, &red);
+        part([0.76, 0.44, 0.95], [0., 0.68, -0.77], -0.18, &paint);
         part([0.64, 0.4, 0.08], [0., 1.01, -0.77], 0.42, &glass);
         part([0.88, 0.07, 0.08], [0., 1., -0.51], 0., &charcoal);
         part([0.42, 0.1, 0.08], [0., 0.51, 1.1], 0., &lamp);
