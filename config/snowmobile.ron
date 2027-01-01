@@ -25,7 +25,9 @@
     // Shares of the grip on firm snow, then how it sinks into loose snow.
     cover: (
         slick_side: 0.45, slick_belt: 0.35, loose_side: 0.75, loose_belt: 0.72,
-        max_sink: 0.28, plane_speed: 5., plow: 430., dig: 0.01,
+        max_sink: 0.28, plane_speed: 5., plow: 430., churn: 0.01,
+        // A track that spins under a standing machine digs down until the belly carries it.
+        max_dig: 0.47, dig: 0.004,
     ),
     air_drag: 0.6,
 )

@@ -334,15 +334,10 @@ impl Rig {
 const FIRM: Ground = Ground {
     loose: 0.,
     slick: 0.,
+    rut: 0.,
 };
-const ICE: Ground = Ground {
-    loose: 0.,
-    slick: 1.,
-};
-const DEEP: Ground = Ground {
-    loose: 0.9,
-    slick: 0.,
-};
+const ICE: Ground = Ground { slick: 1., ..FIRM };
+const DEEP: Ground = Ground { loose: 0.9, ..FIRM };
 
 #[test]
 fn ice_and_deep_snow_change_pulling_away_stopping_and_top_speed() {
@@ -410,4 +405,77 @@ fn a_steep_slope_needs_speed_in_deep_snow() {
     let (firm, deep) = (climb(FIRM), climb(DEEP));
     println!("18 degrees: firm {firm:.1} m/s, deep {deep:.1} m/s");
     assert!(deep < firm * 0.4, "{firm} {deep}");
+}
+
+#[test]
+fn an_old_track_in_deep_snow_is_easier_than_fresh_snow() {
+    let drive = |ground| {
+        let mut rig = Rig::on(ground, 0.);
+        let rest = rig.pose().translation.y;
+        rig.run(2., throttle(1.));
+        let two = rig.state().speed;
+        rig.run(8., throttle(1.));
+        (rest, two, rig.state().speed)
+    };
+    let fresh = drive(DEEP);
+    let track = drive(Ground { rut: 0.2, ..DEEP });
+    println!("fresh {fresh:?}, track {track:?}");
+    assert!(track.1 > fresh.1 * 1.5 && track.2 > fresh.2 + 3.);
+    // The machine stands in the track, not on top of it.
+    assert!((-0.3..-0.18).contains(&track.0));
+}
+
+#[test]
+fn spinning_on_a_slope_digs_in_until_the_snow_is_tramped_down() {
+    let mut rig = Rig::on(DEEP, 14.);
+    rig.run(6., throttle(1.));
+    let state = rig.state();
+    println!("dug {:.2} m, {:.2} m/s", state.trench, state.speed);
+    assert!(state.trench > 0.12 && state.speed < 0.5);
+    let before = rig.pose().translation;
+    rig.run(3., throttle(1.));
+    assert!(rig.pose().translation.distance(before) < 1.);
+    rig.run(
+        2.,
+        VehicleControl {
+            parked: true,
+            ..default()
+        },
+    );
+    assert_eq!(rig.state().trench, 0.);
+    // Freed, it can at least roll back down.
+    let before = rig.pose().translation;
+    rig.run(4., throttle(-1.));
+    let moved = rig.pose().translation.distance(before);
+    println!("backs out {moved:.1} m");
+    assert!(moved > 4.);
+}
+
+#[test]
+fn a_turn_in_level_deep_snow_keeps_going_and_a_dug_machine_can_back_out() {
+    let mut rig = Rig::on(DEEP, 0.);
+    rig.run(2., throttle(1.));
+    for second in 0..6 {
+        rig.run(
+            1.,
+            VehicleControl {
+                steer: 0.5,
+                ..throttle(1.)
+            },
+        );
+        println!(
+            "turn {second}: {:.1} m/s, dug {:.2}",
+            rig.state().speed,
+            rig.state().trench
+        );
+        assert!(rig.state().speed > 1.);
+    }
+    let mut rig = Rig::on(DEEP, 14.);
+    rig.run(6., throttle(1.));
+    assert!(rig.state().trench > 0.12);
+    let before = rig.pose().translation;
+    rig.run(5., throttle(-1.));
+    let moved = rig.pose().translation.distance(before);
+    println!("straight out {moved:.1} m");
+    assert!(moved > 3.);
 }

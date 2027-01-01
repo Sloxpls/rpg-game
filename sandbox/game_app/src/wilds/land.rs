@@ -96,6 +96,7 @@ pub fn ground(seed: u32, point: Vec3) -> game_physics::Ground {
         } else {
             0.
         },
+        rut: 0.,
     }
 }
 

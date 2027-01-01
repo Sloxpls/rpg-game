@@ -123,7 +123,9 @@ pub(super) fn draw(
         }
         _ => {}
     }
-
+    if !panel.open && machines.stuck(player) {
+        line.push_str("\nStuck. Back out, or get off and on to tramp down the snow");
+    }
     if !panel.open
         && !machines.carries(player)
         && let Some(hint) = fishing::hint(&camp, me, pose.translation)

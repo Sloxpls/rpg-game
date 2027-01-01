@@ -1,9 +1,18 @@
-use super::{land::*, surface::REPEAT};
-use bevy::{asset::RenderAssetUsages, prelude::*, render::render_resource::PrimitiveTopology};
+use super::{
+    land::*,
+    surface::REPEAT,
+    trail::{CELL, CELLS, Field},
+};
+use bevy::{
+    asset::RenderAssetUsages, mesh::Indices, prelude::*, render::render_resource::PrimitiveTopology,
+};
+use std::collections::HashMap;
 
 const N: usize = (SIDE / STEP) as usize;
 type Tint = [f32; 3];
 const SNOW: Tint = [0.84, 0.90, 0.98];
+/// Snow at the bottom of a rut.
+const PRESSED: Tint = [0.50, 0.63, 0.82];
 const NEEDLES: Tint = [0.030, 0.105, 0.062];
 const CREVICE: Tint = [0.011, 0.040, 0.027];
 
@@ -27,6 +36,168 @@ pub struct Meshes {
     pub snow: Option<Mesh>,
     pub ice: Option<Mesh>,
     pub props: Option<Mesh>,
+    pub land: Land,
+}
+
+/// How to draw a quad of driven snow.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Detail {
+    /// Left open for a mesh of its own.
+    Near,
+    /// Every fourth grid point, in the chunk's own mesh.
+    Far,
+}
+
+/// What a chunk needs to redraw its snow when machines press it down.
+#[derive(Component)]
+pub struct Land {
+    key: IVec2,
+    points: Vec<Vec3>,
+    slopes: Vec<Vec3>,
+    colors: Vec<[Tint; 3]>,
+    /// The entity with the chunk's snow mesh.
+    pub snow: Option<Entity>,
+    /// Entities of driven quads near the player.
+    pub near: HashMap<IVec2, Entity>,
+    pub stale: bool,
+}
+
+#[derive(Default)]
+struct Patch {
+    positions: Vec<Vec3>,
+    normals: Vec<Vec3>,
+    colors: Vec<[f32; 4]>,
+    indices: Vec<u32>,
+}
+
+impl Patch {
+    fn corner(&mut self, at: Vec3, normal: Vec3, [r, g, b]: Tint) {
+        self.positions.push(at);
+        self.normals.push(normal.normalize());
+        self.colors.push([r, g, b, 1.]);
+    }
+
+    fn mesh(self) -> Mesh {
+        let tangents: Vec<_> = self
+            .normals
+            .iter()
+            .map(|n| (Vec3::X - n * n.x).normalize().extend(1.).to_array())
+            .collect();
+        let uvs: Vec<_> = self
+            .positions
+            .iter()
+            .map(|p| (p.xz() / REPEAT).to_array())
+            .collect();
+        Mesh::new(
+            PrimitiveTopology::TriangleList,
+            RenderAssetUsages::RENDER_WORLD,
+        )
+        .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, self.positions)
+        .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, self.normals)
+        .with_inserted_attribute(Mesh::ATTRIBUTE_COLOR, self.colors)
+        .with_inserted_attribute(Mesh::ATTRIBUTE_UV_0, uvs)
+        .with_inserted_attribute(Mesh::ATTRIBUTE_TANGENT, tangents)
+        .with_inserted_indices(Indices::U32(self.indices))
+    }
+}
+
+impl Land {
+    /// World positions of this chunk's quads.
+    pub fn quads(key: IVec2) -> impl Iterator<Item = IVec2> {
+        let n = N as i32;
+        (0..n * n).map(move |i| key * n + IVec2::new(i % n, i / n))
+    }
+
+    pub fn chunk_of(quad: IVec2) -> IVec2 {
+        quad.div_euclid(IVec2::splat(N as i32))
+    }
+
+    fn corners(quad: IVec2) -> [usize; 4] {
+        let local = quad.rem_euclid(IVec2::splat(N as i32)).as_uvec2();
+        let a = local.y as usize * (N + 1) + local.x as usize;
+        [a, a + 1, a + N + 1, a + N + 2]
+    }
+
+    fn sink(&self, patch: &mut Patch, quad: IVec2, step: i32, field: &Field) {
+        let [a, right, down, across] = Self::corners(quad);
+        let local = quad.rem_euclid(IVec2::splat(N as i32));
+        let face = 2 * (local.y as usize * N + local.x as usize);
+        let first = patch.positions.len() as u32;
+        let side = CELLS / step;
+        for z in 0..=side {
+            for x in 0..=side {
+                let (u, v) = (x as f32 / side as f32, z as f32 / side as f32);
+                // The same two triangles as the untouched surface.
+                let (ids, weights, tints) = if x + z <= side {
+                    ([a, down, right], [1. - u - v, v, u], self.colors[face])
+                } else {
+                    (
+                        [right, down, across],
+                        [1. - v, 1. - u, u + v - 1.],
+                        self.colors[face + 1],
+                    )
+                };
+                let blend = |values: [Vec3; 3]| -> Vec3 {
+                    values.into_iter().zip(weights).map(|(v, w)| v * w).sum()
+                };
+                let node = quad * CELLS + IVec2::new(x, z) * step;
+                let depth = field.shown(node);
+                let rise = |axis: IVec2| {
+                    (field.shown(node + axis * step) - field.shown(node - axis * step))
+                        / (2. * step as f32 * CELL)
+                };
+                let normal = blend(ids.map(|i| self.slopes[i]));
+                let pressed = (depth / 0.15).clamp(0., 1.) * 0.75;
+                patch.corner(
+                    blend(ids.map(|i| self.points[i])) - Vec3::Y * depth,
+                    normal / normal.y + Vec3::new(rise(IVec2::X), 0., rise(IVec2::Y)),
+                    mix(blend(tints.map(Vec3::from)).to_array(), PRESSED, pressed),
+                );
+            }
+        }
+        let row = side as u32 + 1;
+        for z in 0..side as u32 {
+            for x in 0..side as u32 {
+                let a = first + z * row + x;
+                let b = a + row;
+                patch.indices.extend([a, b, a + 1, a + 1, b, b + 1]);
+            }
+        }
+    }
+
+    /// One driven quad in full detail.
+    pub fn quad(&self, quad: IVec2, field: &Field) -> Mesh {
+        let mut patch = Patch::default();
+        self.sink(&mut patch, quad, 1, field);
+        patch.mesh()
+    }
+
+    /// The chunk's snow with its driven quads.
+    pub fn mesh(&self, field: &Field, detail: impl Fn(IVec2) -> Option<Detail>) -> Mesh {
+        let mut patch = Patch::default();
+        for (i, quad) in Self::quads(self.key).enumerate() {
+            match detail(quad) {
+                Some(Detail::Near) => {}
+                Some(Detail::Far) => self.sink(&mut patch, quad, 4, field),
+                None => {
+                    let [a, right, down, across] = Self::corners(quad);
+                    for (face, ids) in [[a, down, right], [right, down, across]]
+                        .into_iter()
+                        .enumerate()
+                    {
+                        if ids.iter().all(|&i| self.points[i].y == ICE) {
+                            continue;
+                        }
+                        for (id, tint) in ids.into_iter().zip(self.colors[2 * i + face]) {
+                            patch.indices.push(patch.positions.len() as u32);
+                            patch.corner(self.points[id], self.slopes[id], tint);
+                        }
+                    }
+                }
+            }
+        }
+        patch.mesh()
+    }
 }
 
 impl Geometry {
@@ -386,6 +557,15 @@ impl Geometry {
             snow: self.part((0..land).filter(|i| !frozen(i)), Some(&slopes)),
             ice: self.part((0..land).filter(frozen), Some(&slopes)),
             props: self.part(land..self.faces.len(), None),
+            land: Land {
+                key,
+                points: self.points[..(N + 1) * (N + 1)].to_vec(),
+                colors: self.colors[..land].to_vec(),
+                slopes,
+                snow: None,
+                near: default(),
+                stale: false,
+            },
         }
     }
 }
@@ -433,5 +613,30 @@ fn every_face_lands_in_one_visible_part() {
         let (snow, ice, props) = (count(&parts.snow), count(&parts.ice), count(&parts.props));
         assert_eq!(snow + ice + props, faces * 3);
         assert!(ice > 0 || key != IVec2::new(1, -2));
+    }
+}
+
+#[test]
+fn driven_quads_meet_the_untouched_surface() {
+    let field = Field::default();
+    let parts = Geometry::build(DEFAULT_SEED, IVec2::ZERO, false).meshes(DEFAULT_SEED, IVec2::ZERO);
+    let snow = parts.snow.as_ref().unwrap().count_vertices();
+    let land = parts.land;
+    let count = |detail: Option<Detail>| land.mesh(&field, |_| detail).count_vertices();
+    assert_eq!(count(None), snow);
+    assert_eq!(count(Some(Detail::Near)), 0);
+    assert_eq!(count(Some(Detail::Far)), N * N * 49);
+    // Without ruts the fine surface is the same two triangles.
+    let mut patch = Patch::default();
+    land.sink(&mut patch, IVec2::new(3, 2), 1, &field);
+    let [a, right, down, across] = Land::corners(IVec2::new(3, 2)).map(|i| land.points[i]);
+    let side = CELLS as usize;
+    for (i, corner) in [
+        (0, a),
+        (side, right),
+        (side * (side + 1), down),
+        ((side + 1) * (side + 1) - 1, across),
+    ] {
+        assert!(patch.positions[i].distance(corner) < 1e-4);
     }
 }

@@ -50,6 +50,8 @@ pub struct Ground {
     pub loose: f32,
     /// 0 for full grip, 1 for bare ice.
     pub slick: f32,
+    /// Metres the surface has already been pressed down here. What lies below is firmer.
+    pub rut: f32,
 }
 
 type Lookup = dyn Fn(Vec3) -> Ground + Send + Sync;
@@ -61,6 +63,10 @@ pub struct GroundCover(Box<Lookup>);
 impl GroundCover {
     pub fn new(lookup: impl Fn(Vec3) -> Ground + Send + Sync + 'static) -> Self {
         Self(Box::new(lookup))
+    }
+
+    pub fn at(&self, point: Vec3) -> Ground {
+        (self.0)(point)
     }
 }
 
@@ -157,19 +163,45 @@ struct Cover {
     plane_speed: f32,
     /// Resistance per runner in N per metre of sinking.
     plow: f32,
-    /// Extra sinking in metres for each m/s the belt spins.
+    /// Extra sinking in metres for each m/s the belt spins, while it still moves forward.
+    churn: f32,
+    /// Deepest a spinning belt can dig, in metres. The hull rests on the snow before that.
+    max_dig: f32,
+    /// Metres per second of digging for each m/s the belt spins while the machine stands.
     dig: f32,
 }
 
 impl Cover {
-    /// Move one runner's sinking towards what the ground allows at this speed.
-    fn settle(&self, sink: &mut f32, ground: Ground, speed: f32, slip: f32, dt: f32) {
+    /// Move one runner's sinking below the rut towards what the ground allows at this speed.
+    fn settle(&self, sink: &mut f32, ground: Ground, speed: f32, slip: f32, trench: f32, dt: f32) {
+        let churn = slip.abs() * self.churn;
         let rest = self.max_sink.min(ground.loose * 0.7);
         let planing = 1. + (speed / self.plane_speed).powi(2);
         // Even at full speed a quarter of the sinking remains.
-        let target = (rest * (0.25 + 0.75 / planing) + slip.abs() * self.dig).min(rest);
+        let fresh = ((rest * (0.25 + 0.75 / planing) + churn).min(rest) - ground.rut).max(0.);
+        // Snow that has been driven on gives way much less.
+        let firm = (ground.rut / 0.05).min(1.) * 0.6;
+        let target =
+            (fresh * (1. - firm) + trench).min((self.deepest(ground) - ground.rut).max(0.));
         // It takes half a second at rest or two metres of travel to pack the snow below.
         *sink += (target - *sink) * -(-dt * (2. + speed.abs() / 2.)).exp_m1();
+    }
+
+    fn deepest(&self, ground: Ground) -> f32 {
+        self.max_dig.min(ground.loose * 0.9)
+    }
+
+    /// A belt that spins under a standing machine digs a hole. Driving on or backing up fills it.
+    fn trench(&self, trench: &mut f32, ground: Ground, speed: f32, slip: f32, dt: f32) {
+        if slip < -1. {
+            // Backing up pushes the snow behind the belt into the hole.
+            *trench -= 0.15 * dt;
+        } else if slip > 3. && speed.abs() < 1. {
+            *trench += slip * self.dig * dt;
+        } else {
+            *trench -= speed.abs() * 0.2 * dt;
+        }
+        *trench = trench.clamp(0., self.deepest(ground));
     }
 
     /// Side and belt grip as shares of the grip on firm ground.
@@ -207,8 +239,14 @@ pub struct VehicleState {
     pub contacts: usize,
     /// Ground height under each runner, relative to the origin and limited by the travel.
     pub runners: Vec<f32>,
-    /// How deep each runner has sunk into loose ground, in metres.
+    /// How deep each runner has sunk into loose ground below any rut, in metres.
     pub sink: Vec<f32>,
+    /// Depth of each loaded runner below the untouched surface, or nothing in the air.
+    pub pressed: Vec<Option<f32>>,
+    /// Depth of the rut under each runner in the last step.
+    ruts: Vec<f32>,
+    /// Depth of the hole that the spinning belt has dug.
+    pub trench: f32,
     /// The last smoothed pose, and a pose that something else has set since.
     shown: Option<Transform>,
     moved: Option<Transform>,
@@ -218,6 +256,13 @@ pub struct VehicleState {
 }
 
 impl Vehicle {
+    /// Position of every runner at ground level, and whether the belt is there.
+    pub fn runner_points(&self) -> impl Iterator<Item = (Vec3, bool)> + '_ {
+        self.runners
+            .iter()
+            .map(|r| (Vec3::new(r.at.x, 0., r.at.y), r.kind == RunnerKind::Driven))
+    }
+
     pub fn load(path: &str) -> Result<Self, String> {
         let vehicle: Self = game_core::read_ron(path)?;
         vehicle.validate().map_err(|e| format!("{path}: {e}"))?;
@@ -280,6 +325,8 @@ impl Vehicle {
         within("cover max_sink", c.max_sink, 0.01, MOUNT - 0.1)?;
         within("cover plane_speed", c.plane_speed, 0.1, 100.)?;
         within("cover plow", c.plow, 0., 20_000.)?;
+        within("cover max_dig", c.max_dig, c.max_sink, MOUNT - 0.05)?;
+        within("cover churn", c.churn, 0., 1.)?;
         within("cover dig", c.dig, 0., 1.)?;
         let help = &self.balance;
         for value in [
@@ -451,6 +498,11 @@ fn choose_body(
             entity.remove_with_requires::<TransformInterpolation>();
             (state.speed, state.belt_speed, state.contacts) = (0., 0., 0);
             state.runners.clear();
+            state.pressed.clear();
+        }
+        if wanted == RigidBody::Static {
+            // The rider has had time to tramp down the snow around the track.
+            state.trench = 0.;
         }
     }
 }
@@ -495,6 +547,10 @@ fn drive(
         let Ok(down) = Dir3::new(-up) else { continue };
         state.runners.clear();
         state.sink.resize(vehicle.runners.len(), 0.);
+        state.ruts.resize(vehicle.runners.len(), 0.);
+        state.pressed.clear();
+        state.pressed.resize(vehicle.runners.len(), None);
+        let (mut trench, mut under_belt) = (state.trench, None);
         let slip = state.belt_speed - state.speed;
         let mut touching = Vec::with_capacity(vehicle.runners.len());
         for (index, runner) in vehicle.runners.iter().enumerate() {
@@ -510,17 +566,28 @@ fn drive(
             let surface = mount - up * hit.distance;
             let ground = cover
                 .as_ref()
-                .map_or(Ground::default(), |cover| (cover.0)(surface));
-            let slip = match runner.kind {
+                .map_or(Ground::default(), |cover| cover.at(surface));
+            if runner.kind == RunnerKind::Driven {
+                under_belt.get_or_insert(ground);
+            }
+            // The front drops less than the track into the hole.
+            let hole = match runner.kind {
+                RunnerKind::Driven => trench,
+                RunnerKind::Steered => trench * 0.5,
+            };
+            let spin = match runner.kind {
                 RunnerKind::Driven => slip,
                 RunnerKind::Steered => 0.,
             };
             let speed = body.linear_velocity().length();
+            // The runner stays as low as it was when a rut begins or ends.
+            let before = std::mem::replace(&mut state.ruts[index], ground.rut);
             let sink = &mut state.sink[index];
-            vehicle.cover.settle(sink, ground, speed, slip, dt);
+            *sink = (*sink + before - ground.rut).max(0.);
+            vehicle.cover.settle(sink, ground, speed, spin, hole, dt);
             let sink = *sink;
             let (side_grip, belt_grip) = vehicle.cover.grips(ground, sink);
-            let distance = hit.distance + sink;
+            let distance = hit.distance + ground.rut + sink;
             let squeezed = reach - distance;
             if squeezed <= 0. {
                 state.runners.push(-runner.sag);
@@ -538,6 +605,7 @@ fn drive(
             if load <= 0. {
                 continue;
             }
+            state.pressed[index] = Some(ground.rut + sink);
             let heading = match runner.kind {
                 RunnerKind::Steered => {
                     rotation * (Quat::from_rotation_y(-control.steer) * Vec3::NEG_Z)
@@ -559,6 +627,12 @@ fn drive(
             });
         }
 
+        if let Some(ground) = under_belt {
+            vehicle
+                .cover
+                .trench(&mut trench, ground, state.speed, slip, dt);
+        }
+        state.trench = trench;
         let on_belt = |t: &&Touch| vehicle.runners[t.runner].kind == RunnerKind::Driven;
         let belt_load: f32 = touching.iter().filter(on_belt).map(|t| t.load).sum();
         let most: f32 = touching

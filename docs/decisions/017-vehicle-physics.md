@@ -1,6 +1,6 @@
 # 017 · Simulate the snowmobile as a rigid machine on sprung contact points
 
-**Accepted by the owner on 2027-01-01.** The machine is implemented in step V0.1.4a. Snow depth and ice are implemented in step V0.1.4b. Tracks and getting stuck follow in V0.1.4c.
+**Accepted by the owner on 2027-01-01.** The machine is implemented in step V0.1.4a. Snow depth and ice are implemented in step V0.1.4b. Tracks and getting stuck are implemented in step V0.1.4c.
 
 ## Why
 
@@ -22,6 +22,16 @@ Riding used the walking capsule and tilted the model to fit the ground. Without 
 The consumer can supply a `GroundCover` lookup that returns loose depth and slickness for any point. Winter Valley calculates both from the world seed, so all players agree without sending or saving anything.
 
 Terrain geometry and collision stay at the snow surface. Each runner sinks below it by up to 0.28 m, and speed lifts the machine again. Sinking adds resistance and lowers grip. Deeper snow than that is therefore not harder to drive in. People on foot do not sink yet.
+
+## Tracks and getting stuck
+
+The owner asked for voxel particles in deep snow. A grid of depths gives the same ruts and banks for driving at a fraction of the cost, and the loose clumps are cosmetic particles. Voxels remain possible for dug snow caves.
+
+Each 3 m terrain quad gets a 12.5 cm grid when a machine first presses it. Quads with lake ice keep their surface. Quads within about 30 m of the player are drawn in full detail and the rest at a quarter of it. Collision stays at the untouched surface, and `Ground::rut` tells each runner how much lower the snow lies. A machine feels its own rut only after it has left it, so its own weight does not change the snow it stands on.
+
+A belt that spins under a machine slower than 1 m/s digs until the hull would rest on the snow. Backing up fills the hole, and so does parking.
+
+Tracks last for the session on each computer. Every computer derives the tracks of remote machines from their poses, so these can differ slightly. Sharing and saving follow in V0.1.4d. Memory grows with the driven distance by roughly 0.5 MB per km. People on foot still walk at the height of the untouched snow.
 
 ## Alternatives
 

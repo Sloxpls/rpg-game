@@ -47,6 +47,11 @@ impl Snowmobile {
         }
     }
 
+    /// The track has dug itself down and no longer pulls the machine along.
+    pub fn stuck(&self) -> bool {
+        self.sink > 0.33 && self.speed.abs() < 0.5
+    }
+
     /// Change rider with straight skis and forward gear.
     fn hand_over(&mut self, rider: Option<Entity>) {
         *self = Self { rider, ..default() };
@@ -64,6 +69,13 @@ pub struct Snowmobiles<'w, 's> {
 }
 
 impl Snowmobiles<'_, '_> {
+    /// Whether this player sits on a machine that has dug itself down.
+    pub fn stuck(&self, player: Entity) -> bool {
+        self.machines
+            .iter()
+            .any(|(sled, _)| sled.rider == Some(player) && sled.stuck())
+    }
+
     pub fn carries(&self, player: Entity) -> bool {
         self.machines
             .iter()
