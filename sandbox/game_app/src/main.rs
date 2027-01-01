@@ -72,7 +72,7 @@ fn build_with_assets(
 }
 
 fn build_area(
-    visible: bool,
+    _visible: bool,
     settings: display::Settings,
     asset_root: &str,
     id: &str,
