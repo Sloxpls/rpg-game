@@ -43,6 +43,27 @@ impl Plugin for VehiclePlugin {
     }
 }
 
+/// What covers the solid ground at a place. The default is firm and grips fully.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Ground {
+    /// Depth in metres of loose material that a machine can sink into.
+    pub loose: f32,
+    /// 0 for full grip, 1 for bare ice.
+    pub slick: f32,
+}
+
+type Lookup = dyn Fn(Vec3) -> Ground + Send + Sync;
+
+/// Optional lookup of the ground cover at a contact point, supplied by the consumer.
+#[derive(Resource)]
+pub struct GroundCover(Box<Lookup>);
+
+impl GroundCover {
+    pub fn new(lookup: impl Fn(Vec3) -> Ground + Send + Sync + 'static) -> Self {
+        Self(Box::new(lookup))
+    }
+}
+
 /// Dimensions and tuning in SI units. Forward is -Z and the origin is at ground level.
 #[derive(Component, Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -57,6 +78,7 @@ pub struct Vehicle {
     runners: Vec<Runner>,
     belt: Belt,
     balance: Balance,
+    cover: Cover,
     /// Newtons per (m/s)².
     air_drag: f32,
 }
@@ -117,6 +139,50 @@ struct Balance {
     limit: f32,
     /// N·m from leaning fully into a turn.
     lean: f32,
+    /// N·m of yaw that catches a skid, per radian beyond a normal slip angle.
+    catch: f32,
+}
+
+/// How the machine copes with slick and loose ground. Grips are shares of the grip on firm ground.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Cover {
+    slick_side: f32,
+    slick_belt: f32,
+    loose_side: f32,
+    loose_belt: f32,
+    /// Deepest the runners sink at rest, in metres. The hull carries the rest.
+    max_sink: f32,
+    /// Speed in m/s that halves the sinking, because the machine starts to plane.
+    plane_speed: f32,
+    /// Resistance per runner in N per metre of sinking.
+    plow: f32,
+    /// Extra sinking in metres for each m/s the belt spins.
+    dig: f32,
+}
+
+impl Cover {
+    /// Move one runner's sinking towards what the ground allows at this speed.
+    fn settle(&self, sink: &mut f32, ground: Ground, speed: f32, slip: f32, dt: f32) {
+        let rest = self.max_sink.min(ground.loose * 0.7);
+        let planing = 1. + (speed / self.plane_speed).powi(2);
+        // Even at full speed a quarter of the sinking remains.
+        let target = (rest * (0.25 + 0.75 / planing) + slip.abs() * self.dig).min(rest);
+        // It takes half a second at rest or two metres of travel to pack the snow below.
+        *sink += (target - *sink) * -(-dt * (2. + speed.abs() / 2.)).exp_m1();
+    }
+
+    /// Side and belt grip as shares of the grip on firm ground.
+    fn grips(&self, ground: Ground, sink: f32) -> (f32, f32) {
+        let deep = (sink / self.max_sink).clamp(0., 1.);
+        let slick = ground.slick.clamp(0., 1.);
+        let share =
+            |on_slick: f32, in_loose: f32| 1f32.lerp(on_slick, slick) * 1f32.lerp(in_loose, deep);
+        (
+            share(self.slick_side, self.loose_side),
+            share(self.slick_belt, self.loose_belt),
+        )
+    }
 }
 
 #[derive(Component, Clone, Copy, Debug, Default)]
@@ -141,6 +207,8 @@ pub struct VehicleState {
     pub contacts: usize,
     /// Ground height under each runner, relative to the origin and limited by the travel.
     pub runners: Vec<f32>,
+    /// How deep each runner has sunk into loose ground, in metres.
+    pub sink: Vec<f32>,
     /// The last smoothed pose, and a pose that something else has set since.
     shown: Option<Transform>,
     moved: Option<Transform>,
@@ -205,8 +273,22 @@ impl Vehicle {
         within("belt grip", b.grip, 0., 3.)?;
         within("belt coast", b.coast, 0., 100_000.)?;
         within("belt brake", b.brake, 0., 100_000.)?;
+        let c = &self.cover;
+        for share in [c.slick_side, c.slick_belt, c.loose_side, c.loose_belt] {
+            within("cover grip", share, 0., 1.)?;
+        }
+        within("cover max_sink", c.max_sink, 0.01, MOUNT - 0.1)?;
+        within("cover plane_speed", c.plane_speed, 0.1, 100.)?;
+        within("cover plow", c.plow, 0., 20_000.)?;
+        within("cover dig", c.dig, 0., 1.)?;
         let help = &self.balance;
-        for value in [help.strength, help.damping, help.limit, help.lean] {
+        for value in [
+            help.strength,
+            help.damping,
+            help.limit,
+            help.lean,
+            help.catch,
+        ] {
             within("balance", value, 0., 100_000.)?;
         }
         Ok(())
@@ -235,7 +317,7 @@ impl Belt {
         speed: &mut f32,
         control: &VehicleControl,
         ground: f32,
-        load: f32,
+        grip: f32,
         stiffness: f32,
         dt: f32,
     ) -> f32 {
@@ -261,7 +343,6 @@ impl Belt {
         };
         let inertia = self.mass / dt;
         let slow = |speed: f32, by: f32| speed - speed.clamp(-by, by);
-        let grip = self.grip * load;
         let total = inertia + stiffness;
         let gripping = slow(
             (inertia * *speed + engine + stiffness * ground) / total,
@@ -379,6 +460,9 @@ struct Touch {
     point: Vec3,
     normal: Vec3,
     load: f32,
+    side_grip: f32,
+    belt_grip: f32,
+    sink: f32,
     /// Horizontal axes in the plane of the ground.
     ahead: Vec3,
     side: Vec3,
@@ -388,6 +472,7 @@ struct Touch {
 fn drive(
     time: Res<Time>,
     spatial: SpatialQuery,
+    cover: Option<Res<GroundCover>>,
     mut vehicles: Query<(
         Forces,
         &RigidBody,
@@ -409,6 +494,8 @@ fn drive(
         let (up, forward) = (rotation * Vec3::Y, rotation * Vec3::NEG_Z);
         let Ok(down) = Dir3::new(-up) else { continue };
         state.runners.clear();
+        state.sink.resize(vehicle.runners.len(), 0.);
+        let slip = state.belt_speed - state.speed;
         let mut touching = Vec::with_capacity(vehicle.runners.len());
         for (index, runner) in vehicle.runners.iter().enumerate() {
             let mount = origin + rotation * Vec3::new(runner.at.x, MOUNT, runner.at.y);
@@ -420,11 +507,29 @@ fn drive(
                 state.runners.push(-runner.sag);
                 continue;
             };
-            let squeezed = reach - hit.distance;
+            let surface = mount - up * hit.distance;
+            let ground = cover
+                .as_ref()
+                .map_or(Ground::default(), |cover| (cover.0)(surface));
+            let slip = match runner.kind {
+                RunnerKind::Driven => slip,
+                RunnerKind::Steered => 0.,
+            };
+            let speed = body.linear_velocity().length();
+            let sink = &mut state.sink[index];
+            vehicle.cover.settle(sink, ground, speed, slip, dt);
+            let sink = *sink;
+            let (side_grip, belt_grip) = vehicle.cover.grips(ground, sink);
+            let distance = hit.distance + sink;
+            let squeezed = reach - distance;
+            if squeezed <= 0. {
+                state.runners.push(-runner.sag);
+                continue;
+            }
             state
                 .runners
                 .push((squeezed - runner.sag).min(runner.travel - runner.sag));
-            let point = mount - up * hit.distance;
+            let point = mount - up * distance;
             let velocity = body.velocity_at_point(point);
             // Beyond its travel the spring meets a bump stop, several times as stiff.
             let stop = (squeezed - runner.travel).max(0.) * runner.spring * 4.;
@@ -445,6 +550,9 @@ fn drive(
                 point,
                 normal: hit.normal,
                 load,
+                side_grip: runner.side_grip * side_grip,
+                belt_grip: vehicle.belt.grip * belt_grip,
+                sink,
                 ahead,
                 side: ahead.cross(hit.normal),
                 velocity,
@@ -453,6 +561,11 @@ fn drive(
 
         let on_belt = |t: &&Touch| vehicle.runners[t.runner].kind == RunnerKind::Driven;
         let belt_load: f32 = touching.iter().filter(on_belt).map(|t| t.load).sum();
+        let most: f32 = touching
+            .iter()
+            .filter(on_belt)
+            .map(|t| t.load * t.belt_grip)
+            .sum();
         let over_ground = touching
             .iter()
             .filter(on_belt)
@@ -469,7 +582,7 @@ fn drive(
             &mut state.belt_speed,
             control,
             over_ground,
-            belt_load,
+            most,
             stiffness,
             dt,
         );
@@ -479,7 +592,6 @@ fn drive(
         } else {
             0.
         };
-        let most = vehicle.belt.grip * belt_load;
         push = (push - state.stretch * vehicle.mass * 60.).clamp(-most, most);
         // A belt that spins or locks has little grip left sideways.
         let used = push / most.max(1.);
@@ -488,9 +600,12 @@ fn drive(
             let runner = &vehicle.runners[touch.runner];
             let along = touch.velocity.dot(touch.ahead);
             let across = touch.velocity.dot(touch.side);
-            let mut grip = runner.side_grip * touch.load;
-            let mut force = touch.normal * touch.load
-                - touch.ahead * (runner.glide * touch.load * (along / 0.5).clamp(-1., 1.));
+            let mut grip = touch.side_grip * touch.load;
+            // Sliding resistance, and snow pushed aside that weighs more at speed.
+            let drag = runner.glide * touch.load
+                + vehicle.cover.plow * touch.sink * (1. + along.abs() / 6.);
+            let mut force =
+                touch.normal * touch.load - touch.ahead * (drag * (along / 0.5).clamp(-1., 1.));
             if runner.kind == RunnerKind::Driven {
                 force += touch.ahead * (push * touch.load / belt_load.max(1.));
                 grip *= spare;
@@ -516,7 +631,18 @@ fn drive(
             } else {
                 let roll =
                     up.cross(level).dot(forward) * help.strength - spin.dot(forward) * help.damping;
-                forward * (roll + control.lean.clamp(-1., 1.) * help.lean)
+                // Counter-steer once the tail has slid out further than in a clean turn.
+                let level_speed = velocity.reject_from(up);
+                let yaw = if velocity.dot(forward) > 3. {
+                    let skid = forward
+                        .cross(level_speed)
+                        .dot(up)
+                        .atan2(level_speed.dot(forward));
+                    (skid - skid.clamp(-0.15, 0.15)) * help.catch - spin.dot(up) * 0.1 * help.catch
+                } else {
+                    0.
+                };
+                forward * (roll + control.lean.clamp(-1., 1.) * help.lean) + up * yaw
             };
             body.apply_torque(torque.clamp_length_max(help.limit));
         }

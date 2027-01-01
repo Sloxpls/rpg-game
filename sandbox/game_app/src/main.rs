@@ -91,6 +91,7 @@ fn build_area(
         .into_string()
         .map_err(|_| context("game_app", asset_root, "Asset root must be UTF-8".into()))?;
     let mut app = App::new();
+    app.insert_resource(game_app::avatar::SledVisual::load("config/sled_visual.ron"));
     let presentation = PresentationPlugin::with_asset_root(&file_path);
     let plugins = DefaultPlugins.set(quality.image_plugin()).set(AssetPlugin {
         file_path,

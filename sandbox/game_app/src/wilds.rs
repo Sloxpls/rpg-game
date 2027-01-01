@@ -49,6 +49,7 @@ fn begin(
 }
 fn end(mut commands: Commands) {
     commands.remove_resource::<Stream>();
+    commands.remove_resource::<game_physics::GroundCover>();
     commands.remove_resource::<map::Atlas>();
 }
 
@@ -82,6 +83,9 @@ fn stream(
     let seed = camp.map_or(DEFAULT_SEED, |c| c.seed);
     if world.seed != Some(seed) {
         world.seed = Some(seed);
+        commands.insert_resource(game_physics::GroundCover::new(move |at| {
+            land::ground(seed, at)
+        }));
         world.focus.clear();
         for (_, e) in world.visible.drain() {
             commands.entity(e).despawn();

@@ -92,3 +92,9 @@ fn setup(
         environment.sun,
     ));
 }
+
+/// Resolve the first scene of an authored model under the shared asset root.
+pub fn model_scene(server: &AssetServer, id: &str) -> WorldAssetRoot {
+    assert!(game_core::valid_id(id));
+    WorldAssetRoot(server.load(GltfAssetLabel::Scene(0).from_asset(format!("models/{id}.glb"))))
+}

@@ -1,11 +1,15 @@
 //! Cosmetic rig driven by the resolved vehicle pose. No input or collision ownership.
 use super::*;
+mod model;
+pub use model::SledVisual;
+pub(super) use model::{Imported, drive};
 use std::f32::consts::PI;
 
 #[derive(Component, Default)]
 pub(super) struct Rig {
     previous: Option<Vec3>,
     phase: f32,
+    travel: f32,
     steering: f32,
     skis: [f32; 2],
     warning: Option<f32>,
@@ -59,6 +63,8 @@ fn belt(index: usize, phase: f32) -> Transform {
 
 pub(super) fn build_sled(
     mut commands: Commands,
+    server: Option<Res<AssetServer>>,
+    visual: Option<Res<SledVisual>>,
     machines: Query<Entity, Added<Snowmobile>>,
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
@@ -67,6 +73,9 @@ pub(super) fn build_sled(
         commands
             .entity(body)
             .insert((Rig::default(), Visibility::default()));
+        if let (Some(server), Some(visual)) = (&server, &visual) {
+            model::request(&mut commands, body, server, visual);
+        }
         let charcoal = materials.add(Color::srgb(0.055, 0.085, 0.13));
         let mut glossy = |color, metallic, perceptual_roughness| {
             materials.add(StandardMaterial {
@@ -118,6 +127,7 @@ pub(super) fn build_sled(
         for i in 0..LUGS {
             commands.spawn((
                 ChildOf(body),
+                model::Procedural,
                 Part::Lug(i),
                 Mesh3d(cube.clone()),
                 MeshMaterial3d(alloy.clone()),
@@ -128,6 +138,7 @@ pub(super) fn build_sled(
             let ski = commands
                 .spawn((
                     ChildOf(body),
+                    model::Procedural,
                     Part::Ski(side),
                     Visibility::default(),
                     Transform::from_xyz(x, 0.075, -0.79),
@@ -150,6 +161,7 @@ pub(super) fn build_sled(
             // Dark housings keep the red flash readable against the bodywork.
             commands.spawn((
                 ChildOf(body),
+                model::Procedural,
                 Mesh3d(cube.clone()),
                 MeshMaterial3d(charcoal.clone()),
                 Transform::from_xyz(x * 0.59, 0.53, 1.10).with_scale(Vec3::new(0.20, 0.19, 0.09)),
@@ -167,6 +179,7 @@ pub(super) fn build_sled(
         let mut part = |size: [f32; 3], at: [f32; 3], pitch, color: &Handle<StandardMaterial>| {
             commands.spawn((
                 ChildOf(body),
+                model::Procedural,
                 Mesh3d(soft(size)),
                 MeshMaterial3d(color.clone()),
                 Transform::from_translation(at.into()).with_rotation(Quat::from_rotation_x(pitch)),
@@ -192,7 +205,8 @@ impl Rig {
         self.steering = sled.ski_angle;
         self.skis = sled.skis;
         // A spinning track turns faster than the ground passes.
-        self.phase = (self.phase + sled.slip * dt).rem_euclid(LOOP);
+        self.travel = sled.slip * dt;
+        self.phase = (self.phase + self.travel).rem_euclid(LOOP);
         self.warning = if sled.reverse && sled.rider.is_some() {
             Some((self.warning.unwrap_or(0.) + dt) % 0.64)
         } else {
@@ -212,10 +226,13 @@ impl Rig {
             return;
         }
         let travel = delta.dot(*pose.forward());
+        self.travel += travel;
         self.phase = (self.phase + travel).rem_euclid(LOOP);
         self.speed = travel / dt;
         if self.speed.abs() > 0.45 || sled.slip.abs() > 2. {
-            self.carry += (travel.abs() + sled.slip.abs() * dt) * FLAKES_PER_METRE;
+            self.carry += (travel.abs() + sled.slip.abs() * dt)
+                * FLAKES_PER_METRE
+                * (0.3 + sled.sink * 12.).min(3.);
             self.emitted = (self.carry.floor() as u32).min(POOL);
             self.carry = self.carry.fract();
             self.seed = self.seed.wrapping_add(self.emitted);
@@ -233,11 +250,11 @@ pub(super) fn advance_rig(
 }
 
 pub(super) fn animate_parts(
-    rigs: Query<&Rig>,
+    rigs: Query<(&Rig, Has<Imported>)>,
     mut parts: Query<(&ChildOf, &Part, &mut Transform, &mut Visibility)>,
 ) {
     for (parent, part, mut pose, mut visible) in &mut parts {
-        let Ok(rig) = rigs.get(parent.parent()) else {
+        let Ok((rig, imported)) = rigs.get(parent.parent()) else {
             continue;
         };
         match part {
@@ -247,6 +264,10 @@ pub(super) fn animate_parts(
             }
             Part::Lug(i) => *pose = belt(*i, rig.phase),
             Part::Warning => {
+                if imported {
+                    pose.translation = Vec3::new(pose.translation.x.signum() * 0.09, 0.47, 1.12);
+                    pose.scale = Vec3::new(0.115, 0.05, 0.025);
+                }
                 *visible = if rig.warning.is_some_and(|t| t < 0.32) {
                     Visibility::Inherited
                 } else {
@@ -313,6 +334,7 @@ fn track_follows_ground_travel_only_and_warning_flashes() {
     let mut rig = Rig::default();
     let mut sled = Snowmobile::ridden_by(Entity::PLACEHOLDER);
     sled.grounded = true;
+    sled.sink = 0.06;
     let mut pose = Transform::default();
     rig.advance(&pose, &sled, 0.1);
     pose.translation.z = -1.;

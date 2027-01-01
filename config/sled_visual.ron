@@ -1,0 +1,6 @@
+// Set model to None for the procedural sled. Values here only affect presentation.
+(
+    model: Some("spitfire_340"),
+    scale: 1.24,
+    forward: 0.19,
+)
