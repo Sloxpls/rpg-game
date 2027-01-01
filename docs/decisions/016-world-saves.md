@@ -1,0 +1,11 @@
+# 016 Winter Valley saves and guest identity
+
+Winter Valley uses session protocol 6. The prototypes retain their own protocols. A guest opts into a persistent Iroh endpoint key when joining. The transport loads or creates the key on its worker. The host uses the authenticated remote public key, rejects simultaneous use of the same identity and reserves a local owner entry. Guests on the same OS profile share one identity. This also makes their endpoint recognizable across hosts.
+
+The host binds connection numbers to packs for the current session. Departures move the pack to an offline table before new arrivals are attached. A version 2 RON save combines both tables, the cache, remaining wood, seed and next item number. Session numbers and Bevy entities are transient. Only active packs and camp data travel to peers. Guests issue requests by item number. The host checks ownership, range, weight and stock before transferring the complete item.
+
+Item numbers are unique within a world and fit the upper 24 bits of a command. The catalog defines default weight and whether an item accepts a variable weight. Condition starts at 100 percent. Wear and fishing mechanics remain separate work.
+
+Singleplayer and hosted games have separate files. An exclusive file lock prevents concurrent writers. Saves are small and synchronous on change. Revisit frame time as offline packs grow. A synced temporary file replaces the primary after staging its previous version as a backup. Loading checks the version, item properties, capacities and unique numbers. An unreadable world without a usable recovery path disables saving for that session.
+
+The gear tests cover legacy migration, recovery, locking and item properties. The multiplayer restart test moves an auger, reconnects another profile to the same slot and then restores the original guest. Clients use isolated directories to check that joining never writes a world.

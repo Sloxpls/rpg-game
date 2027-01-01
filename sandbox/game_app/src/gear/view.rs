@@ -97,7 +97,7 @@ pub(super) fn draw(
     if panel.open {
         line = format!(
             "FIELD KIT      {:.2} / {} kg\n",
-            me.pack.grams(&defs) as f32 / 1000.,
+            me.pack.grams() as f32 / 1000.,
             PACK / 1000
         );
         let chest = at == Some(Target::Chest);
@@ -105,7 +105,7 @@ pub(super) fn draw(
             let _ = writeln!(
                 line,
                 "Cache          {:.2} / {} kg",
-                camp.chest.grams(&defs) as f32 / 1000.,
+                camp.chest.grams() as f32 / 1000.,
                 CHEST / 1000
             );
         }
@@ -113,21 +113,28 @@ pub(super) fn draw(
         if list.is_empty() {
             line.push_str("\nEmpty");
         }
-        for (i, action) in list.iter().enumerate() {
+        let selected = panel.row.min(list.len().saturating_sub(1));
+        let offset = selected.saturating_sub(7);
+        for (i, action) in list.iter().enumerate().skip(offset).take(8) {
             let (id, source, label) = match action {
                 Action::Store(id) => (*id, &me.pack, if chest { "Store" } else { "" }),
                 Action::Take(id) => (*id, &camp.chest, "Take"),
                 _ => continue,
             };
-            let select = if chest && i == panel.row.min(list.len() - 1) {
-                ">"
-            } else {
-                " "
-            };
+            let select = if i == selected { ">" } else { " " };
+            let unit = source.0[&id];
             let _ = write!(
                 line,
-                "\n{select} {label}   {}  x{}   {} g each",
-                defs.0[&id].name, source.0[&id], defs.0[&id].grams
+                "\n{select} {label}   {}  #{id}    {} g   {}%",
+                defs.0[&unit.kind].name, unit.grams, unit.condition
+            );
+        }
+        if !list.is_empty() {
+            let _ = write!(
+                line,
+                "\n{}/{}   Weight / condition",
+                selected + 1,
+                list.len()
             );
         }
         if chest {

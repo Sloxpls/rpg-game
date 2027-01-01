@@ -87,7 +87,9 @@ fn until(host: &mut App, guest: &mut App, mut condition: impl FnMut(&mut App, &m
 
 /// Host and join through the real menus. Returns both games in the world.
 fn connect() -> (App, App) {
-    let (mut host, mut guest) = (app(), app());
+    connect_pair(app(), app())
+}
+fn connect_pair(mut host: App, mut guest: App) -> (App, App) {
     tap(&mut host, KeyCode::ArrowDown);
     tap(&mut host, KeyCode::Enter);
     until(&mut host, &mut guest, |h, _| {
@@ -291,7 +293,7 @@ fn multiplayer_walkers_share_authoritative_world_and_keep_independent_cameras() 
             let camp = app.world().resource::<Camp>();
             camp.members
                 .get(&guest_id)
-                .is_some_and(|m| m.pack.0.get(&2) == Some(&1))
+                .is_some_and(|m| m.pack.0.get(&2).is_some_and(|item| item.kind == 2))
                 && !camp.chest.0.contains_key(&2)
         })
     });
@@ -455,4 +457,65 @@ fn each_driver_simulates_its_own_machine_across_a_slow_connection() {
     move_player(&mut host, 1, parked[1].0);
     press_ride(&mut host);
     assert_eq!(machines(&mut host)[1].1, Some(1));
+}
+
+#[test]
+fn returning_profile_restores_gear_after_host_restart() {
+    use crate::gear::SaveFolder;
+    let dir = std::env::temp_dir().join(format!(
+        "wv-rejoin-{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    let start = |name: &str| {
+        let mut host = app();
+        let mut guest = app();
+        host.insert_resource(SaveFolder(dir.join("server")));
+        guest.insert_resource(SaveFolder(dir.join("client")));
+        guest.world_mut().resource_mut::<Selection>().profile = Some(dir.join(name));
+        let (mut host, mut guest) = connect_pair(host, guest);
+        let id = guest.world().resource::<NetworkPlay>().local_id;
+        until(&mut host, &mut guest, |_, g| {
+            g.world().resource::<Camp>().members.contains_key(&id)
+        });
+        (host, guest, id)
+    };
+    let stop = |mut h: App, mut g: App| {
+        tap(&mut g, KeyCode::Escape);
+        until(&mut h, &mut g, |h, _| {
+            h.world().resource::<Camp>().members.len() == 1
+        });
+        tap(&mut h, KeyCode::Escape);
+    };
+    let (mut h, mut g, id) = start("alice.key");
+    until(&mut h, &mut g, |_, g| !poses(g)[1].3);
+    press_ride(&mut g);
+    // Wait for the authoritative dismount before moving the actor, otherwise
+    // the in-flight dismount places them back next to their vehicle.
+    until(&mut h, &mut g, |h, g| {
+        poses(g)[1].3 && machines(h).iter().all(|m| m.1 != Some(id)) && !poses(h)[1].3
+    });
+    move_player(&mut h, id, LOCKER + Vec3::Z);
+    until(&mut h, &mut g, |_, g| poses(g)[1].1.distance(LOCKER) < 1.5);
+    tap(&mut g, KeyCode::KeyF);
+    tap(&mut g, KeyCode::Enter);
+    until(&mut h, &mut g, |_, g| {
+        g.world().resource::<Camp>().members[&id]
+            .pack
+            .0
+            .contains_key(&2)
+    });
+    stop(h, g);
+    let (h, g, id) = start("bob.key");
+    assert!(g.world().resource::<Camp>().members[&id].pack.0.is_empty());
+    assert!(!g.world().resource::<Camp>().chest.0.contains_key(&2));
+    stop(h, g);
+    let (h, g, id) = start("alice.key");
+    assert_eq!(g.world().resource::<Camp>().members[&id].pack.0[&2].kind, 2);
+    stop(h, g);
+    assert!(!dir.join("client").exists());
+    std::fs::remove_dir_all(dir).unwrap();
 }

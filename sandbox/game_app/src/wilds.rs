@@ -9,6 +9,7 @@ use bevy::prelude::*;
 use game_camera::CameraTarget;
 use game_core::Player;
 use game_world::Phase;
+pub(crate) use land::DEFAULT_SEED;
 use land::SIDE;
 use std::collections::{HashMap, HashSet};
 
@@ -27,6 +28,7 @@ impl Plugin for WildsPlugin {
 #[derive(Resource, Default)]
 struct Stream {
     surfaces: surface::Surfaces,
+    seed: Option<u32>,
     visible: HashMap<IVec2, Entity>,
     physical: HashMap<IVec2, Entity>,
     focus: Vec<IVec2>,
@@ -72,9 +74,21 @@ fn retain(active: &mut HashMap<IVec2, Entity>, wanted: &HashSet<IVec2>, commands
 fn stream(
     mut commands: Commands,
     mut world: ResMut<Stream>,
+    camp: Option<Res<crate::gear::model::Camp>>,
     mut meshes: ResMut<Assets<Mesh>>,
     players: Query<(&Transform, Has<CameraTarget>), With<Player>>,
 ) {
+    let seed = camp.map_or(DEFAULT_SEED, |c| c.seed);
+    if world.seed != Some(seed) {
+        world.seed = Some(seed);
+        world.focus.clear();
+        for (_, e) in world.visible.drain() {
+            commands.entity(e).despawn();
+        }
+        for (_, e) in world.physical.drain() {
+            commands.entity(e).despawn();
+        }
+    }
     let centre = players
         .iter()
         .find(|(_, local)| *local)
@@ -93,7 +107,7 @@ fn stream(
         retain(&mut world.physical, &solids, &mut commands);
         for key in solids {
             world.physical.entry(key).or_insert_with(|| {
-                let g = chunk::Geometry::build(key, true);
+                let g = chunk::Geometry::build(seed, key, true);
                 commands
                     .spawn((
                         DespawnOnExit(Phase::Sandbox),
@@ -117,7 +131,8 @@ fn stream(
     let budget = if world.visible.is_empty() { 9 } else { 1 };
     for _ in 0..budget {
         let Some(key) = world.queue.pop() else { break };
-        let chunk::Meshes { snow, ice, props } = chunk::Geometry::build(key, false).meshes(key);
+        let chunk::Meshes { snow, ice, props } =
+            chunk::Geometry::build(seed, key, false).meshes(seed, key);
         let surfaces = world.surfaces.clone();
         let id = commands
             .spawn((

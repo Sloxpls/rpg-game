@@ -12,7 +12,7 @@ use game_sessions::StartMode;
 use game_world::Phase;
 
 /// Winter Valley's session format. Change the version when older builds can no longer join.
-const PROTOCOL: SessionProtocol = SessionProtocol::new("rpg-game/session/5");
+const PROTOCOL: SessionProtocol = SessionProtocol::new("rpg-game/session/6");
 
 pub(super) struct MenuPlugin;
 
@@ -126,6 +126,7 @@ pub(super) struct Selection {
     notice: String,
     connectivity: Connectivity,
     pub(super) session: Option<NetworkSession>,
+    profile: Option<std::path::PathBuf>,
 }
 
 impl Default for Selection {
@@ -137,6 +138,13 @@ impl Default for Selection {
             notice: String::new(),
             connectivity: Connectivity::Internet,
             session: None,
+            profile: if cfg!(test) {
+                None
+            } else {
+                std::env::var_os("LOCALAPPDATA")
+                    .or_else(|| std::env::var_os("HOME"))
+                    .map(|dir| std::path::PathBuf::from(dir).join("WinterValley/player.key"))
+            },
         }
     }
 }
@@ -206,7 +214,14 @@ impl Selection {
     fn join_code(&mut self, code: &str) {
         // A failed previous attempt must not mask a new clipboard error.
         self.session = None;
-        match NetworkSession::join(PROTOCOL, code, self.connectivity) {
+        let result = match &self.profile {
+            Some(path) => {
+                NetworkSession::join_with_profile(PROTOCOL, code, self.connectivity, path.clone())
+            }
+            None if cfg!(test) => NetworkSession::join(PROTOCOL, code, self.connectivity),
+            None => Err(game_network::NetworkError::Profile),
+        };
+        match result {
             Ok(session) => {
                 self.session = Some(session);
                 self.notice.clear();

@@ -43,7 +43,15 @@ Iroh tries direct encrypted connectivity or uses its default public relays. No V
 
 ## Winter course
 
-Press **I** to open the backpack. Near the woodpile or supply cache at the start, press **E** to collect or open it, or **F** when a parked sled is within reach. In the cache, select with the arrow keys and press Enter to move one item. Equipment is saved in singleplayer only.
+Press **I** to open the backpack. Near the woodpile or supply cache at the start, press **E** to collect or open it, or **F** when a parked sled is within reach. In the cache, select with the arrow keys and press Enter to move one item. Each item has an individual number, weight and condition. Use Up and Down to scroll.
+
+### Winter Valley saves
+
+Singleplayer uses `saves/winter-solo.ron`. The first run imports an existing `saves/winter-gear.ron` and leaves the original intact. Host Game uses a separate `saves/winter-host.ron`. The game saves the terrain seed, woodpile, supply cache and backpacks after equipment changes. Player and sled positions reset. New worlds use the original terrain seed.
+
+Both players need the updated game. Return to the same host with the same Windows account on the same PC to recover your gear. The host keeps your pack while you are away. Your private guest identity lives in `%LOCALAPPDATA%\WinterValley\player.key`. Keep it private and back it up before moving computers. Losing it gives you a new identity.
+
+A successful replacement keeps the previous save as `.ron.bak`. If recovery succeeds, the damaged file is copied to `.ron.damaged`. If **Save unavailable** appears, progress in that session will not persist. Close other copies of the game and check the save files before continuing.
 
 Press **M** to toggle a north-up map covering 768 m. The orange arrow is you, white dots are nearby players. Follow the contours to find passes, ride over blue frozen lakes and look for spruce, pine and rare birch woods. The map stays live during play. A spruce wood lies northwest of spawn and a frozen lake to the northeast.
 

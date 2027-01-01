@@ -58,6 +58,8 @@ pub enum PathKind {
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum NetworkError {
     Worker,
+    Profile,
+    AlreadyConnected,
     Bind,
     NoAddress,
     Connect,
@@ -72,6 +74,8 @@ impl std::fmt::Display for NetworkError {
         match self {
             Self::Invite(error) => error.fmt(f),
             other => f.write_str(match other {
+                Self::Profile => "Could not load player identity. Check the local profile.",
+                Self::AlreadyConnected => "This player is already connected.",
                 Self::Worker => "Could not start network worker",
                 Self::Bind => "Could not open network endpoint",
                 Self::NoAddress => "No usable network address",
@@ -110,7 +114,7 @@ struct Snapshot {
 
 enum Request {
     Host,
-    Join(Invitation),
+    Join(Invitation, Option<std::path::PathBuf>),
 }
 
 /// One background network worker. Dropping this handle cancels the session without
@@ -137,10 +141,29 @@ impl NetworkSession {
         connectivity: Connectivity,
     ) -> Result<Self, NetworkError> {
         Self::start(
-            Request::Join(Invitation::parse(code)?),
+            Request::Join(Invitation::parse(code)?, None),
             connectivity,
             protocol,
         )
+    }
+
+    /// Use a persistent endpoint only when the game explicitly opts in.
+    pub fn join_with_profile(
+        protocol: SessionProtocol,
+        code: &str,
+        connectivity: Connectivity,
+        path: std::path::PathBuf,
+    ) -> Result<Self, NetworkError> {
+        Self::start(
+            Request::Join(Invitation::parse(code)?, Some(path)),
+            connectivity,
+            protocol,
+        )
+    }
+
+    /// Host-only binding between transient connection numbers and authenticated public IDs.
+    pub fn peer_identities(&self) -> Vec<(PlayerId, String)> {
+        self.game.lock().unwrap().identities()
     }
 
     fn start(
@@ -341,6 +364,38 @@ fn set_state(updates: &watch::Sender<Snapshot>, state: NetworkState) {
     });
 }
 
+fn profile_key(path: &std::path::Path) -> std::io::Result<iroh::SecretKey> {
+    use std::{
+        fs,
+        io::{Error, ErrorKind, Write},
+    };
+    let bytes = match fs::read(path) {
+        Ok(bytes) => bytes
+            .try_into()
+            .map_err(|_| Error::from(ErrorKind::InvalidData))?,
+        Err(e) if e.kind() == ErrorKind::NotFound => {
+            let mut bytes = [0u8; 32];
+            getrandom::fill(&mut bytes).map_err(|_| Error::from(ErrorKind::Other))?;
+            if let Some(parent) = path.parent() {
+                fs::create_dir_all(parent)?;
+            }
+            let mut options = fs::OpenOptions::new();
+            options.write(true).create_new(true);
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::OpenOptionsExt;
+                options.mode(0o600);
+            }
+            let mut file = options.open(path)?;
+            file.write_all(&bytes)?;
+            file.sync_all()?;
+            bytes
+        }
+        Err(e) => return Err(e),
+    };
+    Ok(iroh::SecretKey::from_bytes(&bytes))
+}
+
 async fn run(
     request: Request,
     connectivity: Connectivity,
@@ -370,6 +425,15 @@ async fn run(
     } else {
         builder
     };
+    let builder = if let Request::Join(_, Some(path)) = &request {
+        let Ok(key) = profile_key(path) else {
+            set_state(updates, NetworkState::Failed(NetworkError::Profile));
+            return;
+        };
+        builder.secret_key(key)
+    } else {
+        builder
+    };
     let bind = builder.bind();
     let endpoint = tokio::select! {
         _ = &mut cancellation => { set_state(updates, NetworkState::Stopped); return; },
@@ -384,7 +448,7 @@ async fn run(
         result = async {
             match request {
                 Request::Host => host(&endpoint, connectivity, updates, game, reliable).await,
-                Request::Join(invite) => join(&endpoint, invite, protocol.0.as_bytes(), updates, game, reliable).await,
+                Request::Join(invite,_) => join(&endpoint, invite, protocol.0.as_bytes(), updates, game, reliable).await,
             }
         } => result,
     };
@@ -527,15 +591,18 @@ async fn authenticate(
         .await
         .map_err(|_| NetworkError::Handshake)?;
     let result = issuer.authorize(&proof);
-    let id = match result {
-        Ok(()) => game.lock().unwrap().admit(),
-        Err(_) => None,
-    };
-    let response = match result {
-        Ok(()) if id.is_some() => 0,
-        Ok(()) => 4,
-        Err(InviteError::Expired) => 1,
-        Err(InviteError::UnsupportedVersion) => 2,
+    let admission = result.map_err(NetworkError::Invite).and_then(|_| {
+        game.lock()
+            .unwrap()
+            .admit_authenticated(connection.remote_id().to_string())
+    });
+    let id = admission.ok();
+    let response = match admission {
+        Ok(_) => 0,
+        Err(NetworkError::Full) => 4,
+        Err(NetworkError::AlreadyConnected) => 5,
+        Err(NetworkError::Invite(InviteError::Expired)) => 1,
+        Err(NetworkError::Invite(InviteError::UnsupportedVersion)) => 2,
         Err(_) => 3,
     };
     // A cancelled or failed handshake must not leak capacity.
@@ -635,6 +702,7 @@ async fn request_authorization(
         [2] => Err(InviteError::UnsupportedVersion.into()),
         [3] => Err(InviteError::Unauthorized.into()),
         [4] => Err(NetworkError::Full),
+        [5] => Err(NetworkError::AlreadyConnected),
         _ => Err(NetworkError::Handshake),
     }
 }

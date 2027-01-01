@@ -21,7 +21,7 @@ pub(super) struct Atlas {
     panel: Option<Entity>,
     caption: Option<Entity>,
     texture: Handle<Image>,
-    origin: Option<IVec2>,
+    origin: Option<(u32, IVec2)>,
     base: Vec<u8>,
     refresh: f64,
 }
@@ -131,15 +131,15 @@ fn open(commands: &mut Commands, atlas: &mut Atlas, images: &mut Assets<Image>) 
     atlas.refresh = 0.;
 }
 
-fn chart(centre: Vec2) -> Vec<u8> {
+fn chart(seed: u32, centre: Vec2) -> Vec<u8> {
     let mut pixels = Vec::with_capacity((WIDTH * WIDTH * 4) as usize);
     let mut above = [0.; WIDTH as usize];
     for z in 0..WIDTH {
         let mut left = 0.;
         for x in 0..WIDTH {
             let p = centre + Vec2::new((x - WIDTH / 2) as f32, (z - WIDTH / 2) as f32) * METRES;
-            let h = height(p);
-            let tint = match biome(p, h) {
+            let h = height(seed, p);
+            let tint = match biome(seed, p, h) {
                 Biome::Fell => [214, 225, 222],
                 Biome::Spruce => SPRUCE,
                 Biome::Pine => PINE,
@@ -205,8 +205,8 @@ pub(super) fn update(
     mut commands: Commands,
     keys: Res<ButtonInput<KeyCode>>,
     time: Res<Time>,
-    mut atlas: ResMut<Atlas>,
-    mut images: ResMut<Assets<Image>>,
+    (mut atlas, mut images): (ResMut<Atlas>, ResMut<Assets<Image>>),
+    camp: Option<Res<crate::gear::model::Camp>>,
     players: Query<(&Transform, Has<CameraTarget>), With<Player>>,
     #[cfg(feature = "debug-tools")] debug: Option<Res<game_app::debug_input::DebugControls>>,
 ) {
@@ -231,9 +231,10 @@ pub(super) fn update(
     let here = pose.translation.xz();
     let key = sector(here + Vec2::splat(SIDE as f32 / 2.));
     let centre = (key * SIDE).as_vec2();
-    if atlas.origin != Some(key) {
-        atlas.base = chart(centre);
-        atlas.origin = Some(key);
+    let seed = camp.map_or(DEFAULT_SEED, |c| c.seed);
+    if atlas.origin != Some((seed, key)) {
+        atlas.base = chart(seed, centre);
+        atlas.origin = Some((seed, key));
     }
     let Some(mut image) = images.get_mut(&atlas.texture) else {
         return;
@@ -249,7 +250,7 @@ pub(super) fn update(
     if let Some(caption) = atlas.caption {
         commands.entity(caption).insert(Text::new(format!(
             "{}    /    E {:.0}    N {:.0}    /    {:.0} m",
-            biome(here, height(here)).name(),
+            biome(seed, here, height(seed, here)).name(),
             here.x,
             -here.y,
             pose.translation.y
@@ -259,7 +260,7 @@ pub(super) fn update(
 
 #[test]
 fn atlas_matches_lake_and_clips_remote_markers() {
-    let mut map = chart(Vec2::new(72., -86.));
+    let mut map = chart(DEFAULT_SEED, Vec2::new(72., -86.));
     let i = ((WIDTH / 2 * WIDTH + WIDTH / 2) * 4) as usize;
     assert!(map[i + 2] > map[i] && map[i + 1] > map[i]);
     let old = map.clone();

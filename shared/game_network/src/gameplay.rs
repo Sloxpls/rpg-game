@@ -112,6 +112,7 @@ pub fn player_name(id: PlayerId) -> String {
 
 #[derive(Default)]
 struct Peer {
+    identity: Option<String>,
     input: PlayerInput,
     sequence: u64,
     received: Option<Instant>,
@@ -166,6 +167,29 @@ impl GameState {
         self.next_id = id.checked_add(1)?;
         self.peers.insert(id, Peer::default());
         Some(id)
+    }
+
+    pub fn admit_authenticated(
+        &mut self,
+        identity: String,
+    ) -> Result<PlayerId, crate::NetworkError> {
+        if self
+            .peers
+            .values()
+            .any(|peer| peer.identity.as_ref() == Some(&identity))
+        {
+            return Err(crate::NetworkError::AlreadyConnected);
+        }
+        let id = self.admit().ok_or(crate::NetworkError::Full)?;
+        self.peers.get_mut(&id).unwrap().identity = Some(identity);
+        Ok(id)
+    }
+
+    pub fn identities(&self) -> Vec<(PlayerId, String)> {
+        self.peers
+            .iter()
+            .filter_map(|(&id, p)| Some((id, p.identity.clone()?)))
+            .collect()
     }
 
     pub fn depart(&mut self, id: PlayerId) {

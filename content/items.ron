@@ -3,7 +3,7 @@
     (id: 2, name: "Hand auger", grams: 4800, stack: 1),
     (id: 3, name: "Ice rod", grams: 350, stack: 1),
     (id: 4, name: "Jig", grams: 15, stack: 20),
-    (id: 5, name: "Perch", grams: 400, stack: 20),
+    (id: 5, name: "Perch", variable_weight: true, grams: 400, stack: 20),
     (id: 6, name: "Fuel can", grams: 4500, stack: 2),
     (id: 7, name: "Drive belt", grams: 850, stack: 3),
 ]

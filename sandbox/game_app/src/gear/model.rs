@@ -18,6 +18,8 @@ pub struct Definition {
     pub name: String,
     pub grams: u32,
     pub stack: u16,
+    #[serde(default)]
+    pub variable_weight: bool,
 }
 #[derive(Resource)]
 pub struct Catalog(pub BTreeMap<Item, Definition>);
@@ -37,55 +39,86 @@ impl Catalog {
             }
         }
         let catalog = Self(defs);
-        if !catalog.0.contains_key(&WOOD) || !Camp::default().valid(&catalog) {
+        if !(1..=4).all(|id| catalog.0.contains_key(&id)) || !Camp::fresh(&catalog).valid(&catalog)
+        {
             return Err(format!("{path}: invalid starting supplies"));
         }
         Ok(catalog)
     }
 }
+/// Serial numbers are scoped to a world. The low command byte selects the action.
+pub type Serial = u32;
+pub const MAX_SERIAL: Serial = 0x00ff_ffff;
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct Instance {
+    pub kind: Item,
+    pub grams: u32,
+    pub condition: u8,
+}
+impl Instance {
+    pub fn new(kind: Item, grams: u32) -> Self {
+        Self {
+            kind,
+            grams,
+            condition: 100,
+        }
+    }
+}
+
 #[derive(Default, Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
-pub struct Bag(pub BTreeMap<Item, u16>);
+pub struct Bag(pub BTreeMap<Serial, Instance>);
 impl Bag {
-    pub fn grams(&self, defs: &Catalog) -> u64 {
-        self.0
-            .iter()
-            .map(|(id, n)| u64::from(defs.0[id].grams) * u64::from(*n))
-            .sum()
+    pub fn grams(&self) -> u64 {
+        self.0.values().map(|v| u64::from(v.grams)).sum()
     }
-    fn valid(&self, defs: &Catalog, limit: u32) -> bool {
-        self.0.len() <= SLOTS
-            && self
-                .0
-                .iter()
-                .all(|(id, n)| *n > 0 && defs.0.get(id).is_some_and(|d| *n <= d.stack))
-            && self.grams(defs) <= u64::from(limit)
+    pub(super) fn valid(&self, defs: &Catalog, limit: u32) -> bool {
+        let mut counts = BTreeMap::<Item, usize>::new();
+        for v in self.0.values() {
+            let Some(d) = defs.0.get(&v.kind) else {
+                return false;
+            };
+            let count = counts.entry(v.kind).or_default();
+            *count += 1;
+            if *count > usize::from(d.stack)
+                || v.grams == 0
+                || v.condition > 100
+                || (!d.variable_weight && v.grams != d.grams)
+            {
+                return false;
+            }
+        }
+        counts.len() <= SLOTS && self.grams() <= u64::from(limit)
     }
-    pub fn add_one(&mut self, defs: &Catalog, limit: u32, id: Item) -> bool {
-        let Some(d) = defs.0.get(&id) else {
-            return false;
-        };
-        if self.0.get(&id).copied().unwrap_or(0) >= d.stack
-            || (self.0.len() >= SLOTS && !self.0.contains_key(&id))
-            || self.grams(defs) + u64::from(d.grams) > u64::from(limit)
-        {
+    fn insert(&mut self, defs: &Catalog, limit: u32, id: Serial, unit: Instance) -> bool {
+        if !(1..=MAX_SERIAL).contains(&id) || self.0.contains_key(&id) {
             return false;
         }
-        *self.0.entry(id).or_default() += 1;
-        true
-    }
-    fn transfer(&mut self, to: &mut Bag, defs: &Catalog, limit: u32, id: Item) -> bool {
-        let Some(n) = self.0.get_mut(&id) else {
-            return false;
-        };
-        if *n == 0 || !to.add_one(defs, limit, id) {
-            return false;
-        }
-        *n -= 1;
-        if *n == 0 {
+        self.0.insert(id, unit);
+        if !self.valid(defs, limit) {
             self.0.remove(&id);
+            return false;
         }
         true
     }
+    fn transfer(&mut self, to: &mut Bag, defs: &Catalog, limit: u32, id: Serial) -> bool {
+        let Some(&v) = self.0.get(&id) else {
+            return false;
+        };
+        if !to.insert(defs, limit, id, v) {
+            return false;
+        }
+        self.0.remove(&id);
+        true
+    }
+}
+
+pub(super) fn unique<'a>(bags: impl Iterator<Item = &'a Bag>, next: Serial) -> bool {
+    let mut ids = std::collections::BTreeSet::new();
+    (1..=MAX_SERIAL + 1).contains(&next)
+        && bags
+            .flat_map(|b| b.0.keys())
+            .all(|&id| id > 0 && id < next && ids.insert(id))
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -106,8 +139,8 @@ pub fn target(pos: Vec3) -> Option<Target> {
 #[derive(Clone, Copy)]
 pub enum Action {
     Gather,
-    Store(Item),
-    Take(Item),
+    Store(Serial),
+    Take(Serial),
 }
 impl Action {
     pub fn request(self, seq: u32) -> u64 {
@@ -120,30 +153,41 @@ impl Action {
     }
 }
 
-#[derive(Default, Clone, PartialEq, Debug)]
+#[derive(Default, Clone, PartialEq, Debug, Serialize, Deserialize)]
 pub struct Member {
     pub pack: Bag,
     pub ack: u32,
     pub success: bool,
 }
-#[derive(Resource, Clone, PartialEq, Debug)]
+#[derive(Resource, Clone, PartialEq, Debug, Serialize, Deserialize)]
 pub struct Camp {
+    pub seed: u32,
+    pub next: Serial,
     pub logs: u8,
     pub chest: Bag,
     pub members: BTreeMap<u64, Member>,
 }
-impl Default for Camp {
-    fn default() -> Self {
+impl Camp {
+    pub fn fresh(defs: &Catalog) -> Self {
+        let mut chest = Bag::default();
+        for id in 2..=8 {
+            let kind = id.min(4) as Item;
+            chest.0.insert(id, Instance::new(kind, defs.0[&kind].grams));
+        }
         Self {
+            seed: crate::wilds::DEFAULT_SEED,
+            next: 9,
             logs: 12,
-            chest: Bag(BTreeMap::from([(2, 1), (3, 1), (4, 5)])),
+            chest,
             members: BTreeMap::new(),
         }
     }
-}
-impl Camp {
     pub fn valid(&self, defs: &Catalog) -> bool {
         self.logs <= 12
+            && unique(
+                std::iter::once(&self.chest).chain(self.members.values().map(|m| &m.pack)),
+                self.next,
+            )
             && self.chest.valid(defs, CHEST)
             && self.members.len() <= game_network::CAPACITY
             && self.members.values().all(|m| m.pack.valid(defs, PACK))
@@ -158,16 +202,25 @@ impl Camp {
             return false;
         }
         m.ack = seq;
-        let id = (request >> 8) as Item;
+        let id = (request as u32) >> 8;
         m.success = match (target(at), request as u32) {
-            (Some(Target::Wood), 1) if self.logs > 0 && m.pack.add_one(defs, PACK, WOOD) => {
+            (Some(Target::Wood), 1)
+                if self.logs > 0
+                    && m.pack.insert(
+                        defs,
+                        PACK,
+                        self.next,
+                        Instance::new(WOOD, defs.0[&WOOD].grams),
+                    ) =>
+            {
                 self.logs -= 1;
+                self.next += 1;
                 true
             }
-            (Some(Target::Chest), op) if op == 2 | (u32::from(id) << 8) => {
+            (Some(Target::Chest), op) if op == 2 | (id << 8) => {
                 m.pack.transfer(&mut self.chest, defs, CHEST, id)
             }
-            (Some(Target::Chest), op) if op == 3 | (u32::from(id) << 8) => {
+            (Some(Target::Chest), op) if op == 3 | (id << 8) => {
                 self.chest.transfer(&mut m.pack, defs, PACK, id)
             }
             _ => false,

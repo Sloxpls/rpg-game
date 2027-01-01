@@ -251,13 +251,13 @@ impl Geometry {
         }
     }
 
-    pub fn build(key: IVec2, solid: bool) -> Self {
+    pub fn build(seed: u32, key: IVec2, solid: bool) -> Self {
         let mut g = Self::default();
         let origin = (key * SIDE).as_vec2();
         for z in 0..=N {
             for x in 0..=N {
                 let p = Vec2::new(x as f32, z as f32) * STEP as f32;
-                g.points.push(Vec3::new(p.x, height(origin + p), p.y));
+                g.points.push(Vec3::new(p.x, height(seed, origin + p), p.y));
             }
         }
         let shores: Vec<_> = g
@@ -265,7 +265,7 @@ impl Geometry {
             .iter()
             .map(|p| {
                 if p.y == ICE && !solid {
-                    shelter(origin + p.xz())
+                    shelter(seed, origin + p.xz())
                 } else {
                     0.
                 }
@@ -303,11 +303,11 @@ impl Geometry {
         let cells = SIDE / 6;
         for z in 0..cells {
             for x in 0..cells {
-                let Some(f) = feature(key * cells + IVec2::new(x, z)) else {
+                let Some(f) = feature(seed, key * cells + IVec2::new(x, z)) else {
                     continue;
                 };
                 let p = f.point - origin;
-                g.detail(f, Vec3::new(p.x, height(f.point), p.y), solid);
+                g.detail(f, Vec3::new(p.x, height(seed, f.point), p.y), solid);
             }
         }
         g
@@ -352,7 +352,7 @@ impl Geometry {
         Some(mesh)
     }
 
-    pub fn meshes(self, key: IVec2) -> Meshes {
+    pub fn meshes(self, seed: u32, key: IVec2) -> Meshes {
         // The land comes first, then trees and rocks.
         let origin = (key * SIDE).as_vec2();
         // The slope of the land itself, so neighbouring chunks share their normals.
@@ -360,7 +360,7 @@ impl Geometry {
             .iter()
             .map(|p| {
                 let at = origin + p.xz();
-                let rise = |axis: Vec2| height(at + axis) - height(at - axis);
+                let rise = |axis: Vec2| height(seed, at + axis) - height(seed, at - axis);
                 Vec3::new(-rise(Vec2::X), 2., -rise(Vec2::Y)).normalize()
             })
             .collect();
@@ -379,9 +379,11 @@ impl Geometry {
 }
 
 /// 1 on ice beside the shore, 0 out on the lake.
-fn shelter(at: Vec2) -> f32 {
+fn shelter(seed: u32, at: Vec2) -> f32 {
     let land = |reach: f32| {
-        (-1..=1).any(|x| (-1..=1).any(|z| height(at + Vec2::new(x as f32, z as f32) * reach) > ICE))
+        (-1..=1).any(|x| {
+            (-1..=1).any(|z| height(seed, at + Vec2::new(x as f32, z as f32) * reach) > ICE)
+        })
     };
     let step = STEP as f32;
     if land(step) {
@@ -395,8 +397,8 @@ fn shelter(at: Vec2) -> f32 {
 
 #[test]
 fn shared_edges_match_across_negative_chunks_and_physics() {
-    let a = Geometry::build(IVec2::NEG_X, false);
-    let b = Geometry::build(IVec2::ZERO, true);
+    let a = Geometry::build(DEFAULT_SEED, IVec2::NEG_X, false);
+    let b = Geometry::build(DEFAULT_SEED, IVec2::ZERO, true);
     for row in 0..=N {
         assert_eq!(
             a.points[row * (N + 1) + N] - Vec3::X * SIDE as f32,
@@ -412,9 +414,9 @@ fn shared_edges_match_across_negative_chunks_and_physics() {
 #[test]
 fn every_face_lands_in_one_visible_part() {
     for key in [IVec2::ZERO, IVec2::new(1, -2), IVec2::new(-2, -2)] {
-        let g = Geometry::build(key, false);
+        let g = Geometry::build(DEFAULT_SEED, key, false);
         let faces = g.faces.len();
-        let parts = g.meshes(key);
+        let parts = g.meshes(DEFAULT_SEED, key);
         let count = |mesh: &Option<Mesh>| mesh.as_ref().map_or(0, |mesh| mesh.count_vertices());
         let (snow, ice, props) = (count(&parts.snow), count(&parts.ice), count(&parts.props));
         assert_eq!(snow + ice + props, faces * 3);

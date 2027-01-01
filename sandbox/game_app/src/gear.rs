@@ -11,11 +11,14 @@ use game_network::HOST_ID;
 use game_player::{RideActions, Snowmobiles};
 use game_world::Phase;
 use model::*;
-use std::path::Path;
+use std::path::PathBuf;
 
 pub struct GearPlugin;
 impl Plugin for GearPlugin {
     fn build(&self, app: &mut App) {
+        if !cfg!(test) {
+            app.insert_resource(SaveFolder("saves".into()));
+        }
         app.add_systems(OnEnter(Phase::Sandbox), (begin, view::spawn))
             .add_systems(
                 PreUpdate,
@@ -30,7 +33,8 @@ impl Plugin for GearPlugin {
             .add_systems(OnExit(Phase::Sandbox), end);
     }
 }
-const SAVE: &str = "saves/winter-gear.ron";
+#[derive(Resource)]
+pub(crate) struct SaveFolder(pub PathBuf);
 /// The local player's pending action, kept until the host acknowledges it.
 #[derive(Resource, Default)]
 struct Request {
@@ -43,19 +47,41 @@ struct Panel {
     row: usize,
     notice: String,
     save_error: bool,
+    store: state::Store,
     cached: std::sync::Arc<[u8]>,
 }
-fn begin(mut commands: Commands, defs: Res<Catalog>, net: Option<Res<NetworkPlay>>) {
+fn begin(
+    mut commands: Commands,
+    defs: Res<Catalog>,
+    net: Option<Res<NetworkPlay>>,
+    folder: Option<Res<SaveFolder>>,
+) {
     let mut panel = Panel::default();
-    let camp = if net.is_some() || cfg!(test) {
-        Camp::default()
-    } else {
-        state::load(Path::new(SAVE), &defs).unwrap_or_else(|e| {
-            warn!("Cannot load {SAVE}: {e}");
-            panel.save_error = true;
-            Camp::default()
-        })
-    };
+    let mut camp = Camp::fresh(&defs);
+    if let Some(dir) = folder
+        && net.as_ref().is_none_or(|n| n.authoritative)
+    {
+        let solo = net.is_none();
+        let path = dir.0.join(if solo {
+            "winter-solo.ron"
+        } else {
+            "winter-host.ron"
+        });
+        let legacy = dir.0.join("winter-gear.ron");
+        match state::Store::open(&path, solo.then_some(legacy.as_path()), &defs) {
+            Ok((store, loaded)) => {
+                if store.recovered {
+                    panel.notice = "Backup restored. Damaged save preserved.".into();
+                }
+                panel.store = store;
+                camp = loaded;
+            }
+            Err(e) => {
+                warn!("Cannot open world: {e}");
+                panel.save_error = true;
+            }
+        }
+    }
     commands.insert_resource(camp);
     commands.insert_resource(panel);
     commands.insert_resource(Request::default());
@@ -183,20 +209,8 @@ fn sync(
             request.sent = true;
             commands.push((local, request.command));
         }
-        let roster = session
-            .map(|s| s.lobby().players)
-            .unwrap_or_else(|| vec![HOST_ID]);
-        let mut changed = false;
-        if camp.members.keys().any(|id| !roster.contains(id)) {
-            camp.members.retain(|id, _| roster.contains(id));
-            changed = true;
-        }
-        for id in roster {
-            if let std::collections::btree_map::Entry::Vacant(slot) = camp.members.entry(id) {
-                slot.insert(Member::default());
-                changed = true;
-            }
-        }
+        let peers = session.map(|s| s.peer_identities()).unwrap_or_default();
+        let mut changed = panel.store.reconcile(&mut camp, peers);
         for (id, command) in commands {
             // Without an actor the player is out of reach, and the request is refused.
             let at = players
@@ -205,15 +219,14 @@ fn sync(
                 .map_or(Vec3::INFINITY, |(pose, _)| pose.translation);
             changed = true;
             let ok = camp.apply(&defs, id, at, command);
-            if ok
-                && net.is_none()
-                && !cfg!(test)
-                && !panel.save_error
-                && let Err(e) = state::save(Path::new(SAVE), &camp)
-            {
-                warn!("Cannot save {SAVE}: {e}");
-                panel.save_error = true;
-            }
+            panel.store.dirty |= ok;
+        }
+        if panel.store.dirty
+            && !panel.save_error
+            && let Err(e) = panel.store.flush(&camp, &defs)
+        {
+            warn!("Cannot save world: {e}");
+            panel.save_error = true;
         }
         if changed
             && let Some(session) = session
@@ -241,7 +254,7 @@ mod tests {
     use super::*;
     fn setup() -> (Catalog, Camp) {
         let defs = Catalog::load("../../content/items.ron").unwrap();
-        let mut camp = Camp::default();
+        let mut camp = Camp::fresh(&defs);
         for id in 1..=2 {
             camp.members.insert(id, Member::default());
         }
@@ -261,32 +274,16 @@ mod tests {
         assert_eq!(c.logs, 4);
         assert!(!c.apply(&defs, 1, PILE, Action::Gather.request(12)));
         assert!(!c.apply(&defs, 1, LOCKER, Action::Take(2).request(13)));
-        assert_eq!(c.chest.0[&2], 1);
-        assert_eq!(c.members[&1].pack.grams(&defs), u64::from(PACK));
+        assert_eq!(c.chest.0[&2].kind, 2);
+        assert_eq!(c.members[&1].pack.grams(), u64::from(PACK));
         let wire = state::encode(&c);
         assert_eq!(state::decode(&wire, &defs), Some(c));
         assert!(state::decode(&wire[1..], &defs).is_none());
         assert!(state::decode(&wire[..wire.len() - 1], &defs).is_none());
     }
     #[test]
-    fn singleplayer_save_roundtrip_and_reject_bad_content() {
-        let (defs, mut c) = setup();
-        c.apply(&defs, 1, PILE, Action::Gather.request(1));
+    fn reject_bad_catalog() {
         let path = std::env::temp_dir().join(format!("winter-gear-{}.ron", std::process::id()));
-        state::save(&path, &c).unwrap();
-        let copy = state::load(&path, &defs).unwrap();
-        assert_eq!(copy.members.len(), 1);
-        assert_eq!(copy.members[&1].pack, c.members[&1].pack);
-        assert_eq!(copy.logs, 11);
-        assert_eq!(copy.chest, c.chest);
-        for source in [
-            "invalid",
-            "(version:2,pack:({}),chest:({}),logs:0)",
-            "(version:1,pack:({99:2}),chest:({}),logs:1)",
-        ] {
-            std::fs::write(&path, source).unwrap();
-            assert!(state::load(&path, &defs).is_err());
-        }
         for source in ["invalid", "[(id:1,name:\"Wood\",grams:0,stack:1)]"] {
             std::fs::write(&path, source).unwrap();
             assert!(Catalog::load(path.to_str().unwrap()).is_err());
