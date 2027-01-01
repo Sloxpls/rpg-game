@@ -250,6 +250,19 @@ impl NetworkSession {
         }
     }
 
+    /// Keep a full eight-player packet below the datagram budget.
+    pub fn set_app_data(&self, data: Vec<u8>) -> bool {
+        if data.len() > crate::gameplay::MAX_APP_DATA {
+            return false;
+        }
+        let mut game = self.game.lock().unwrap();
+        if game.local_id != HOST_ID {
+            return false;
+        }
+        game.snapshot.app_data = data;
+        true
+    }
+
     pub fn world_snapshot(&self) -> WorldSnapshot {
         self.game.lock().unwrap().snapshot.clone()
     }

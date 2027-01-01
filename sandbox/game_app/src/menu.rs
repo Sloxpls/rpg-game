@@ -12,7 +12,7 @@ use game_sessions::StartMode;
 use game_world::Phase;
 
 /// Winter Valley's session format. Change the version when older builds can no longer join.
-const PROTOCOL: SessionProtocol = SessionProtocol::new("rpg-game/session/2");
+const PROTOCOL: SessionProtocol = SessionProtocol::new("rpg-game/session/3");
 
 pub(super) struct MenuPlugin;
 
@@ -693,7 +693,9 @@ fn multiplayer_walkers_share_authoritative_world_and_keep_independent_cameras() 
             .init_resource::<Assets<Mesh>>()
             .init_resource::<Assets<Image>>()
             .init_resource::<Assets<StandardMaterial>>()
-            .add_plugins(crate::wilds::WildsPlugin)
+            .init_resource::<RideActions>()
+            .insert_resource(crate::gear::model::Catalog::load("../../content/items.ron").unwrap())
+            .add_plugins((crate::wilds::WildsPlugin, crate::gear::GearPlugin))
             .add_plugins((
                 game_world::WorldPlugin,
                 game_app::actors::SandboxPlayerPlugin,
@@ -876,6 +878,31 @@ fn multiplayer_walkers_share_authoritative_world_and_keep_independent_cameras() 
             0
         );
     }
+    use crate::gear::model::{Camp, LOCKER};
+    let guest_id = guest.world().resource::<NetworkPlay>().local_id;
+    {
+        let w = host.world_mut();
+        let mut actors = w.query::<(&SessionPlayer, &mut Transform)>();
+        for (player, mut pose) in actors.iter_mut(w) {
+            if player.0 == guest_id {
+                pose.translation = LOCKER + Vec3::Z;
+            }
+        }
+    }
+    until(&mut host, &mut guest, |_, g| {
+        poses(g)[1].1.distance(LOCKER) < 1.5
+    });
+    tap(&mut guest, KeyCode::KeyF);
+    tap(&mut guest, KeyCode::Enter);
+    until(&mut host, &mut guest, |h, g| {
+        [h, g].iter().all(|app| {
+            let camp = app.world().resource::<Camp>();
+            camp.members
+                .get(&guest_id)
+                .is_some_and(|m| m.pack.0.get(&2) == Some(&1))
+                && !camp.chest.0.contains_key(&2)
+        })
+    });
     tap(&mut guest, KeyCode::Escape);
     until(&mut host, &mut guest, |h, _| poses(h).len() == 1);
     assert!(guest.world().get_resource::<NetworkPlay>().is_none());

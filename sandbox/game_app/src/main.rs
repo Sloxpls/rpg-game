@@ -2,6 +2,7 @@ mod cursor;
 #[cfg(feature = "debug-tools")]
 mod debug;
 mod display;
+mod gear;
 mod menu;
 mod multiplayer;
 #[cfg(feature = "profile-systems")]
@@ -49,7 +50,8 @@ fn build_app(visible: bool) -> Result<App, String> {
     let settings = display::Settings::load("config/window.ron")
         .map_err(|e| context("game_app", "config/window.ron", e))?;
     let mut app = build_area(visible, settings, "assets", "wilderness")?;
-    app.add_plugins(menu::MenuPlugin);
+    app.insert_resource(gear::model::Catalog::load("content/items.ron")?)
+        .add_plugins((menu::MenuPlugin, gear::GearPlugin));
     Ok(app)
 }
 

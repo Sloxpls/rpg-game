@@ -18,6 +18,7 @@ bevy = { workspace = true, features = ["3d", "ui_bevy_render", "system_clipboard
 bevy_input = { version = "=0.20.1", default-features = false, features = ["serialize"] }
 game_core.workspace = true
 serde.workspace = true
+ron.workspace = true
 game_camera = { path = "../../engine/game_camera" }
 game_input = { path = "../../engine/game_input" }
 game_physics = { path = "../../engine/game_physics" }

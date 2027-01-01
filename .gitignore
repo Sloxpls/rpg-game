@@ -1,3 +1,4 @@
 /target/
+/saves/
 *.pdb
 .DS_Store

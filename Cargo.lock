@@ -3452,6 +3452,7 @@ dependencies = [
  "game_rendering",
  "game_sessions",
  "game_world",
+ "ron",
  "serde",
 ]
 
