@@ -213,3 +213,61 @@ fn drive_across_ice_and_stream_past_the_original_world() {
     assert!(stream.physical.contains_key(&IVec2::new(1, -4)));
     assert!(!stream.physical.contains_key(&IVec2::new(1, -1)));
 }
+
+#[test]
+fn machines_cross_forest_rocks_and_hills_without_sinking_or_flying_off() {
+    use game_physics::{Vehicle, VehicleControl, VehicleState};
+    const SECONDS: usize = 20;
+    let mut app = App::new();
+    app.add_plugins((
+        MinimalPlugins,
+        TransformPlugin,
+        game_physics::SimulationPlugin,
+        game_physics::VehiclePlugin,
+    ))
+    .init_resource::<Stream>()
+    .init_resource::<Assets<Mesh>>()
+    .insert_resource(Time::<Fixed>::from_hz(60.))
+    .insert_resource(bevy::time::TimeUpdateStrategy::ManualDuration(
+        std::time::Duration::from_secs_f64(1. / 60.),
+    ))
+    .add_systems(PreUpdate, stream);
+    app.finish();
+    app.cleanup();
+    let model = Vehicle::load("../../config/snowmobile.ron").unwrap();
+    let machines: Vec<_> = (0..8)
+        .map(|i| {
+            let turn = Quat::from_rotation_y(i as f32 * std::f32::consts::FRAC_PI_4);
+            let at = turn * Vec3::NEG_Z * 6.;
+            let y = land::height(DEFAULT_SEED, at.xz()) + 0.2;
+            let pose = Transform::from_translation(at.with_y(y)).with_rotation(turn);
+            app.world_mut().spawn((Player, model.clone(), pose)).id()
+        })
+        .collect();
+    let (mut overturned, mut farthest, mut fastest) = ([0; 8], 0_f32, 0_f32);
+    for frame in 0..SECONDS * 60 {
+        // Weave like a driver who looks for a way through.
+        let steer = (frame as f32 / 50.).sin() * 0.2;
+        for (i, &id) in machines.iter().enumerate() {
+            let speed = app.world().get::<VehicleState>(id).unwrap().speed;
+            *app.world_mut().get_mut::<VehicleControl>(id).unwrap() = VehicleControl {
+                throttle: 1.,
+                steer: steer / (1. + (speed / 14.).powi(2)),
+                lean: steer * 4.,
+                ..default()
+            };
+            let pose = app.world().get::<Transform>(id).unwrap();
+            let above = pose.translation.y - land::height(DEFAULT_SEED, pose.translation.xz());
+            assert!((-1. ..12.).contains(&above), "{i} {frame} {above} {pose:?}");
+            overturned[i] += usize::from(pose.up().y < 0.3);
+            farthest = farthest.max(pose.translation.length());
+            fastest = fastest.max(speed);
+        }
+        app.update();
+    }
+    println!(
+        "overturned frames {overturned:?}, farthest {farthest:.0} m, fastest {fastest:.1} m/s"
+    );
+    assert!(overturned.iter().filter(|&&frames| frames > 0).count() <= 4);
+    assert!(farthest > 150. && fastest < 45.);
+}

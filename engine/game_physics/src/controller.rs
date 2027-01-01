@@ -1,5 +1,5 @@
 use super::*;
-use game_core::{ExternalMotion, GroundContact, MotionRequest, Player, SteerPlayer};
+use game_core::{Carried, ExternalMotion, GroundContact, MotionRequest, Player, SteerPlayer};
 
 pub struct ControllerPlugin;
 
@@ -10,7 +10,8 @@ pub struct LimitPlayerMotion;
 impl Plugin for ControllerPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Limits>()
-            .add_observer(resume)
+            .add_observer(resume::<ExternalMotion>)
+            .add_observer(resume::<Carried>)
             .add_systems(
                 Update,
                 attach
@@ -32,8 +33,10 @@ struct Motor {
 
 type NewWalker = (With<Player>, Without<RigidBody>, Without<ExternalMotion>);
 
-/// An actor that returns from external motion starts without old momentum or platform contact.
-fn resume(returned: On<Remove<ExternalMotion>>, mut motors: Query<&mut Motor>) {
+type Independent = (Without<ExternalMotion>, Without<Carried>);
+
+/// An actor that moves by itself again starts without old momentum or platform contact.
+fn resume<C: Component>(returned: On<Remove<C>>, mut motors: Query<&mut Motor>) {
     if let Ok(mut motor) = motors.get_mut(returned.entity) {
         *motor = Motor::default();
     }
@@ -96,10 +99,7 @@ fn resize(
     mut commands: Commands,
     time: Res<Time>,
     spatial: SpatialQuery,
-    mut players: Query<
-        (Entity, &Transform, &MotionRequest, &mut GroundContact),
-        Without<ExternalMotion>,
-    >,
+    mut players: Query<(Entity, &Transform, &MotionRequest, &mut GroundContact), Independent>,
 ) {
     if time.delta().is_zero() {
         return;
@@ -147,7 +147,7 @@ fn move_player(
             &mut MotionRequest,
             &mut GroundContact,
         ),
-        Without<ExternalMotion>,
+        Independent,
     >,
 ) {
     let dt = time.delta_secs();

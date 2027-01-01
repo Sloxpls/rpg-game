@@ -11,8 +11,10 @@ mod controller;
 mod queries;
 pub use controller::{ControllerPlugin, LimitPlayerMotion};
 mod settings;
+mod vehicle;
 pub use queries::{Hit, SceneQuery};
 pub use settings::PhysicsSettings;
+pub use vehicle::{DriveVehicles, Vehicle, VehicleControl, VehiclePlugin, VehicleState};
 
 #[derive(PhysicsLayer, Clone, Copy, Debug, Default)]
 enum Layer {
@@ -21,14 +23,23 @@ enum Layer {
     Prop,
     Zone,
     Walker,
+    Vehicle,
 }
 
 fn layers(body: &BodyKind) -> CollisionLayers {
     match body {
-        BodyKind::Static => CollisionLayers::new(Layer::World, [Layer::Prop, Layer::Walker]),
+        BodyKind::Static => {
+            CollisionLayers::new(Layer::World, [Layer::Prop, Layer::Walker, Layer::Vehicle])
+        }
         BodyKind::Dynamic => CollisionLayers::new(
             Layer::Prop,
-            [Layer::World, Layer::Prop, Layer::Zone, Layer::Walker],
+            [
+                Layer::World,
+                Layer::Prop,
+                Layer::Zone,
+                Layer::Walker,
+                Layer::Vehicle,
+            ],
         ),
     }
 }

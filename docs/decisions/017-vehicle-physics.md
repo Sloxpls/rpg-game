@@ -1,0 +1,31 @@
+# 017 · Simulate the snowmobile as a rigid machine on sprung contact points
+
+**Accepted by the owner on 2027-01-01.** The machine is implemented in step V0.1.4a. Snow depth follows in V0.1.4b and V0.1.4c.
+
+## Why
+
+Riding used the walking capsule and tilted the model to fit the ground. Without mass, suspension or slip there is nothing for deep snow, ice or cargo to act on. The owner wants realistic driving first.
+
+## What
+
+[vehicle.rs](../../engine/game_physics/src/vehicle.rs) is a general engine module. A `Vehicle` is one rigid body with mass, inertia and hull boxes. Each fixed step it casts one ray per runner and applies forces where they touch the ground:
+
+- **Suspension.** Spring, damper and a stiff bump stop.
+- **Side grip.** Builds up with the slip angle and is limited by the load on that runner.
+- **Belt.** Has its own speed and mass. Engine force, engine power, coasting resistance and the brake act on the belt. The ground only feels what the grip can carry, so the belt can spin or lock.
+- **Rider balance.** A limited torque that keeps the machine level and leans into turns. Harder forces roll it over.
+
+[config/snowmobile.ron](../../config/snowmobile.ron) holds all tuning. `game_app` connects `Snowmobile` to the engine, so `game_player` still runs without physics and the engine knows nothing about snowmobiles.
+
+## Alternatives
+
+- **Separate ski and track bodies joined by joints.** Closer to the real mechanics, but joints between light and heavy parts need small steps and can become unstable at speed. The contact model gives the same suspension travel and grip with one body.
+- **Voxel terrain.** Useful for caves and holes, but it does not improve driving. A snow depth per place does that at a fraction of the cost.
+
+## Consequences
+
+- Every computer simulates only the machine it drives. Others follow the received poses, as in [decision 015](015-session-channels-and-vehicles.md).
+- Acceleration, braking and turning take realistic distances. Full speed is 25 m/s instead of 16 m/s.
+- A parked machine becomes immovable at rest, so it stays in place where no terrain is loaded.
+- Mounting puts an overturned machine back on its track.
+- Ice, packed snow and powder have the same grip until V0.1.4b.

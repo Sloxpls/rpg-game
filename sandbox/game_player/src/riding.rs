@@ -1,5 +1,5 @@
 use bevy::{ecs::system::SystemParam, prelude::*};
-use game_core::{ExternalMotion, GroundContact, Player};
+use game_core::{GroundContact, Player};
 
 use super::Steering;
 
@@ -16,7 +16,7 @@ pub struct RideActions {
 
 /// A machine in the world. Its own `Transform` is the pose of the machine, ridden or parked.
 /// The rider is recorded only here, so a machine never carries two players.
-/// With `ExternalMotion` another system supplies the pose and the machine carries its rider.
+/// The app simulates the machine or supplies its pose, and the machine carries its rider.
 #[derive(Component, Default)]
 #[require(Transform)]
 pub struct Snowmobile {
@@ -24,7 +24,15 @@ pub struct Snowmobile {
     /// Signed front ski angle in radians, positive to the right.
     pub ski_angle: f32,
     pub reverse: bool,
-    /// Whether the ridden machine touches the ground.
+    /// Signed throttle and brake chosen by the driver.
+    pub throttle: f32,
+    pub brake: bool,
+    /// Measured by the simulation: forward speed in m/s, how much faster the track runs than
+    /// the ground passes, and ground height under the left and right ski.
+    pub speed: f32,
+    pub slip: f32,
+    pub skis: [f32; 2],
+    /// Whether the machine touches the ground.
     pub grounded: bool,
     pub(super) shift_hold: f32,
 }
@@ -84,7 +92,6 @@ pub(super) fn toggle_mount(
     machines: &mut Machines,
     rider: Entity,
     pose: &Transform,
-    contact: Option<&GroundContact>,
     steering: &mut Steering,
 ) -> Vec2 {
     let current = machine_of(machines, rider);
@@ -104,21 +111,24 @@ pub(super) fn toggle_mount(
     steering.facing = pose.rotation;
     if current.is_some() {
         sled.hand_over(None);
-        *machine = on_ground(pose, contact);
         (pose.rotation * Vec3::X).xz() * 1.1
     } else {
         sled.hand_over(Some(rider));
+        if machine.up().y < 0.5 {
+            // Put an overturned machine back on its track, a little above the ground.
+            *machine = seat(&machine);
+            machine.translation.y += 0.3;
+        }
         Vec2::ZERO
     }
 }
 
-fn on_ground(pose: &Transform, contact: Option<&GroundContact>) -> Transform {
-    let normal = contact.and_then(|c| c.normal).unwrap_or(Vec3::Y);
-    pose.with_rotation(Quat::from_rotation_arc(Vec3::Y, normal) * pose.rotation)
-}
-
 /// The upright rider on a machine that can lean with the ground.
 fn seat(machine: &Transform) -> Transform {
+    let ahead = machine.forward();
+    if machine.up().y < 0.3 && ahead.xz().length() > 0.01 {
+        return machine.with_rotation(Quat::from_rotation_y((-ahead.x).atan2(-ahead.z)));
+    }
     let lean = Quat::from_rotation_arc(Vec3::Y, *machine.up());
     machine.with_rotation((lean.inverse() * machine.rotation).normalize())
 }
@@ -148,27 +158,35 @@ pub fn take_over(world: &mut World, rider: Entity, machine: Entity) {
     }
 }
 
-type Placed<'a> = (&'a mut Snowmobile, &'a mut Transform, Has<ExternalMotion>);
+type Rider<'a> = (
+    &'a mut Transform,
+    Option<&'a mut GroundContact>,
+    Option<&'a super::Bounds>,
+);
 
-/// Keep machines and riders together. A machine whose rider left stays where it was.
+/// Put riders on their machines. A machine whose rider left stays where it was.
 pub(super) fn place(
-    mut machines: Query<Placed, Without<Player>>,
-    mut riders: Query<(&mut Transform, Option<&mut GroundContact>), With<Player>>,
+    mut machines: Query<(&mut Snowmobile, &mut Transform), Without<Player>>,
+    mut riders: Query<Rider, With<Player>>,
 ) {
-    for (mut sled, mut machine, external) in &mut machines {
+    for (mut sled, mut machine) in &mut machines {
         let Some(rider) = sled.rider else { continue };
-        match riders.get_mut(rider) {
-            Ok((mut pose, contact)) if external => {
-                *pose = seat(&machine);
-                if let Some(mut contact) = contact {
-                    contact.normal = sled.grounded.then_some(*machine.up());
-                }
-            }
-            Ok((pose, contact)) => {
-                *machine = on_ground(&pose, contact.as_deref());
-                sled.grounded = contact.is_some_and(|contact| contact.normal.is_some());
-            }
-            Err(_) => sled.hand_over(None),
+        let Ok((mut pose, contact, bounds)) = riders.get_mut(rider) else {
+            sled.hand_over(None);
+            continue;
+        };
+        let at = machine.translation.xz();
+        let inside = bounds.map_or(at, |b| at.clamp(b.min, b.max));
+        if inside != at {
+            machine.translation.x = inside.x;
+            machine.translation.z = inside.y;
+        }
+        *pose = seat(&machine);
+        if let Some(mut contact) = contact {
+            // A machine at rest can be left even when it lies on its side.
+            let steady = sled.grounded || sled.speed.abs() < 0.5;
+            contact.normal = steady.then_some(*machine.up());
+            contact.state = default();
         }
     }
 }
@@ -178,7 +196,7 @@ mod tests {
     use super::*;
     use crate::PlayerPlugin;
     use bevy::time::TimeUpdateStrategy;
-    use game_core::{BoxSize, Walkable};
+    use game_core::{BoxSize, ExternalMotion, Walkable};
     use std::time::Duration;
 
     /// Two players who react to the same local input, one metre apart.
@@ -281,7 +299,19 @@ mod tests {
         let after = *app.world().get::<Transform>(machine).unwrap();
         assert!(after.translation.distance(lean.translation) < 1e-5);
         assert!(after.rotation.abs_diff_eq(lean.rotation, 1e-5));
-        assert!(app.world().get::<Snowmobile>(machine).unwrap().grounded);
+    }
+
+    #[test]
+    fn mounting_rights_an_overturned_machine() {
+        let (mut app, _) = app();
+        let only = sled(&mut app, 0.5);
+        let heading = Quat::from_rotation_y(0.7);
+        app.world_mut().get_mut::<Transform>(only).unwrap().rotation =
+            heading * Quat::from_rotation_z(2.8);
+        toggle(&mut app);
+        let pose = app.world().get::<Transform>(only).unwrap();
+        assert!(pose.rotation.angle_between(heading) < 1e-3);
+        assert!(pose.translation.y > 0.2);
     }
 
     #[test]
@@ -292,10 +322,12 @@ mod tests {
             .get_mut::<Snowmobile>(machine)
             .unwrap()
             .hand_over(Some(first));
-        app.world_mut().resource_mut::<game_core::Actions>().drive = 1.;
-        for _ in 0..10 {
-            app.update();
-        }
+        app.world_mut()
+            .get_mut::<Transform>(machine)
+            .unwrap()
+            .translation
+            .z = -3.;
+        app.update();
         let pose = |app: &App, id| *app.world().get::<Transform>(id).unwrap();
         let left = pose(&app, machine);
         assert_eq!(left, pose(&app, first));

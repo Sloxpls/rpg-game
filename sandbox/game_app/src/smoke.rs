@@ -839,7 +839,7 @@ fn winter_drive() {
                 60 => {
                     keys.press(KeyCode::KeyW);
                 }
-                295 => {
+                172 => {
                     keys.release(KeyCode::KeyW);
                     keys.press(KeyCode::Space);
                 }
@@ -851,7 +851,7 @@ fn winter_drive() {
                     keys.release(KeyCode::KeyE);
                     keys.press(KeyCode::KeyS);
                 }
-                334 => {
+                322 => {
                     keys.release(KeyCode::KeyS);
                 }
                 355 => {
@@ -895,7 +895,7 @@ fn winter_drive() {
         Last,
         |mut frame: Local<u32>,
          riders: Query<&Transform, With<game_core::Player>>,
-         machines: Query<&game_player::Snowmobile>,
+         machines: Query<(&game_player::Snowmobile, &Transform), Without<game_core::Player>>,
          mut commands: Commands,
          mut exit: MessageWriter<AppExit>| {
             *frame += 1;
@@ -903,25 +903,28 @@ fn winter_drive() {
                 *frame,
                 50 | 130 | 170 | 280 | 345 | 390 | 418 | 455 | 469 | 509 | 544 | 574
             ) {
-                let (pose, sled) = (riders.single().unwrap(), machines.single().unwrap());
+                let (pose, (sled, machine)) =
+                    (riders.single().unwrap(), machines.single().unwrap());
                 println!(
-                    "{} {:?} parked={}",
+                    "{} {:?} parked={} machine {:?} {:.1} m/s",
                     *frame,
                     pose.translation,
-                    sled.rider.is_none()
+                    sled.rider.is_none(),
+                    machine.translation,
+                    sled.speed
                 );
                 commands
                     .spawn(Screenshot::primary_window())
                     .observe(save_to_disk(format!("target/winter-{}.png", *frame)));
                 match *frame {
-                    170 => assert!(pose.translation.z < -18. && pose.translation.y.is_finite()),
-                    280 => assert!(pose.translation.z < -50.),
+                    170 => assert!(pose.translation.z < -7. && pose.translation.y.is_finite()),
+                    280 => assert!(pose.translation.z < -18.),
                     390 => assert!(!sled.reverse),
                     418 => assert!(sled.reverse),
-                    455 => assert!(sled.ski_angle > 0.3),
+                    455 => assert!(sled.ski_angle > 0.3 && sled.speed < -1.),
                     345 => assert!(sled.rider.is_none()),
                     469 => assert!(
-                        sled.reverse && sled.rider.is_some() && pose.translation.x.abs() > 0.4
+                        sled.reverse && sled.rider.is_some() && pose.translation.x.abs() > 0.05
                     ),
                     _ => (),
                 }

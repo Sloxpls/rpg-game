@@ -6,7 +6,7 @@
 
 **M1.05 and M1.06 · Engine and transport independence verified.** Each app supplies its own scene environment and session protocol ID. Adding a game needs no change to the engine or the shared transport.
 
-**Version 0.1 of Winter Valley is the active list.** [V0.1.1](#version-01) is verified. [V0.1.2](#version-01) is verified. [V0.1.3](#version-01) is verified locally. [V0.1.4](#version-01) is verified locally. V0.1.5 is next and requires owner approval. The engine milestones below support it and are chosen when a step needs them.
+**Version 0.1 of Winter Valley is the active list.** [V0.1.1](#version-01) is verified. [V0.1.2](#version-01) is verified. [V0.1.3](#version-01) is verified locally. [V0.1.4](#version-01) is verified locally. [V0.1.4a](#version-01) is verified locally. The owner moved realistic driving ahead of fishing, so V0.1.4b is next and requires owner approval. The engine milestones below support it and are chosen when a step needs them.
 
 [Architecture](ARCHITECTURE.md) · [Module map](MODULES.md) · [Development checks](DEVELOPMENT.md#full-verification) · [Decision 013](decisions/013-engine-boundaries.md) · [Existing checkpoints](#existing-checkpoints)
 
@@ -20,13 +20,17 @@
 
 ## Version 0.1
 
-The goal is a complete loop for two players over the internet. Each drives to the same lake, drills, catches fish, brings them to a village, sells them, buys equipment and can continue later from a save. See [Game design](GAME_DESIGN.md). Hunting, building, weather, deep snow and dynamic prices come after 0.1.
+The goal is a complete loop for two players over the internet. Each drives to the same lake, drills, catches fish, brings them to a village, sells them, buys equipment and can continue later from a save. See [Game design](GAME_DESIGN.md). Hunting, building, weather and dynamic prices come after 0.1.
 
 - [x] **V0.1.1** Send inventories and commands over a reliable channel, separate from poses. Keep equipment working for host and guest, serve late guests and carry more than 640 bytes.
 - [x] **V0.1.2** Make the snowmobile its own object instead of a part of the player. Keep the current driving, parking and remounting unchanged.
 - [x] **V0.1.3** Give each player a snowmobile in multiplayer, simulated by its driver. Covers MP.10. Test simultaneous mount requests and departure while driving.
 - [x] **V0.1.3a** Improve the look of Winter Valley with light, sky, snow, ice, trees and softer shapes. Requested by the owner. Keep the terrain shape and collision unchanged.
 - [x] **V0.1.4** Add a lasting player identity, items with individual properties and a versioned world save that includes the seed. Keep a departing guest's belongings. Covers MP.13 and the needed parts of phase 14.
+- [x] **V0.1.4a** Simulate the snowmobile as a machine with weight, suspension, side grip and a driven track. Test slopes, jumps, walls, long turns and real terrain.
+- [ ] **V0.1.4b** Give ice, packed snow and powder their own grip and resistance. Add a snow depth to the whole world that machines sink into.
+- [ ] **V0.1.4c** Leave visible tracks that pack the snow and change later driving. Allow getting stuck.
+- [ ] **V0.1.4d** Share changed snow between players and store it in the world save.
 - [ ] **V0.1.5** Give lakes an identity and depth, drill holes and catch one species. Make the bite and hook setting feel immediate.
 - [ ] **V0.1.6** Add two more species, a village and a shop with fixed prices.
 
@@ -39,6 +43,8 @@ The goal is a complete loop for two players over the internet. Each drives to th
 **V0.1.3a verification.** On Windows, 115 workspace tests and the architecture, headless, feature and lint checks passed. Captures of the start, spruce, pine, birch, shore and lake views were inspected, and the winter drive and both multiplayer window probes passed. GPU time on an RTX 3060 at 1280 × 720 in an optimized build went from 0.8–1.3 ms to 1.1–1.4 ms. Building a wooded chunk in a development build went from about 2.5 ms to 7–9 ms, so streaming now builds one chunk per frame instead of two. Slower graphics cards were not tested.
 
 **V0.1.4 verification.** Local Windows tests restored the original guest's auger after restarting the host and connecting a different profile in the same slot. The guest wrote no world file. Tests also cover a non-default terrain seed, individual weight and condition, version 1 migration, autosave, locking and recovery. See [decision 016](decisions/016-world-saves.md). Persistent IDs cover players and items. Other entities and player positions remain open.
+
+**V0.1.4a verification.** On Windows, 132 workspace tests and the architecture, headless, feature and lint checks passed. Engine tests cover settling and holding on slopes, acceleration, braking, long turns at four speeds, a jump, a wall, a slope that is too steep, parking without terrain and smooth motion at 240 FPS. Eight machines crossed the streamed terrain for 20 seconds at full throttle without sinking or flying off. The slow-connection multiplayer game, the winter drive and both multiplayer window probes passed. The feel has not been judged by a person yet. Two separate networks and packet loss were not tested with this build.
 
 ## Phase index
 

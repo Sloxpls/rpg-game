@@ -1,8 +1,6 @@
 (
     snowmobile: (
-        forward_speed: 16.0, reverse_speed: 6.0,
-        throttle_time: 0.38, coast_time: 0.70, brake_time: 0.09,
-        max_ski_degrees: 29.0, steering_time: 0.075, turn_rate: 1.85,
+        max_ski_degrees: 29.0, steering_time: 0.12, turn_rate: 1.85,
     ),
     slow_speed: 2.0,
     jump_speed: 5.0,

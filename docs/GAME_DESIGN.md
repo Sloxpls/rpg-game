@@ -11,6 +11,7 @@ Prepare equipment, pack the snowmobile, explore, find a lake, drill, fish, hunt,
 ## Decisions
 
 - **World size.** Limit the world to 16 × 16 km. The terrain is generated from one shared seed. Single-precision coordinates lose the accuracy the controller needs somewhat beyond that distance.
+- **Driving feel.** Realistic but forgiving. Weight, suspension, grip and snow depth decide how a machine behaves, and the rider's balance helps within limits. Snow is a depth per place instead of voxels. See [decision 017](decisions/017-vehicle-physics.md).
 - **Snowmobile simulation.** The driver's computer simulates the machine being driven, so steering responds at once. The host decides ownership, fuel, cargo and every other lasting value, and can refuse impossible positions. See [decision 015](decisions/015-session-channels-and-vehicles.md).
 - **Everything else is host-authoritative.** This covers economy, items, catches, animals, buildings and world state.
 - **No hunger.** There is no hunger bar and no required eating. Cold and weather create the pressure.

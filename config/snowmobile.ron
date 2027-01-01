@@ -1,0 +1,26 @@
+(
+    // Machine and rider together. Metres, kilograms, newtons and seconds. Forward is -z.
+    mass: 355.,
+    center_of_mass: (0., 0.42, 0.03),
+    inertia: (190., 210., 65.),
+    hull: [
+        ((0.80, 0.34, 2.10), (0., 0.43, 0.12)),
+        ((0.70, 0.50, 0.90), (0., 0.76, -0.72)),
+        ((0.45, 0.60, 0.60), (0., 1.05, 0.20)),
+    ],
+    runners: [
+        (at: (-0.51, -0.90), kind: Steered, spring: 7200., damping: 720., travel: 0.26, sag: 0.08, side_grip: 1.35, glide: 0.05),
+        (at: (0.51, -0.90), kind: Steered, spring: 7200., damping: 720., travel: 0.26, sag: 0.08, side_grip: 1.35, glide: 0.05),
+        (at: (-0.22, -0.15), kind: Driven, spring: 7200., damping: 720., travel: 0.26, sag: 0.08, side_grip: 0.85, glide: 0.04),
+        (at: (0.22, -0.15), kind: Driven, spring: 7200., damping: 720., travel: 0.26, sag: 0.08, side_grip: 0.85, glide: 0.04),
+        (at: (-0.22, 0.98), kind: Driven, spring: 7200., damping: 720., travel: 0.26, sag: 0.08, side_grip: 1.35, glide: 0.04),
+        (at: (0.22, 0.98), kind: Driven, spring: 7200., damping: 720., travel: 0.26, sag: 0.08, side_grip: 1.35, glide: 0.04),
+    ],
+    belt: (
+        top_speed: 25., reverse_speed: 6.,
+        force: 2600., power: 42000., mass: 40.,
+        grip: 0.95, coast: 420., brake: 3200.,
+    ),
+    balance: (strength: 7000., damping: 700., limit: 1300., lean: 320.),
+    air_drag: 0.6,
+)

@@ -28,6 +28,11 @@ pub struct Player;
 #[derive(Component)]
 pub struct ExternalMotion;
 
+/// An actor that sits on something else. The carrier sets its transform, so the local controller
+/// skips it while its controls are still read here.
+#[derive(Component)]
+pub struct Carried;
+
 #[derive(Component)]
 pub struct MainCamera;
 

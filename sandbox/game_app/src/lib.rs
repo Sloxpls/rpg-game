@@ -5,4 +5,4 @@ pub mod controls;
 #[cfg(feature = "debug-tools")]
 pub mod debug_input;
 mod riding;
-pub use riding::sled_clearance;
+pub use riding::RidingPlugin;

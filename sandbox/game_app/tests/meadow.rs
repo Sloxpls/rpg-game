@@ -347,9 +347,14 @@ fn keyboard_heading_and_mouse_steering_survive_camera_follow() {
 fn winter_ride_brakes_parks_and_resets_on_reentry() {
     use game_core::Actions;
     use game_player::{RideActions, Snowmobile};
+    const BRAKE: RideActions = RideActions {
+        brake: true,
+        toggle_ride: false,
+        reverse: false,
+    };
     let area: Area = read_ron("../../content/areas/winter.ron").unwrap();
     let mut app = App::new();
-    app.add_plugins((MinimalPlugins, StatesPlugin))
+    app.add_plugins((MinimalPlugins, StatesPlugin, TransformPlugin))
         .insert_resource(area)
         .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_secs_f64(
             1. / 60.,
@@ -358,7 +363,12 @@ fn winter_ride_brakes_parks_and_resets_on_reentry() {
             WorldPlugin,
             SandboxPlayerPlugin,
             PlayerPlugin::load("../../config/movement.ron").unwrap(),
+            game_physics::SimulationPlugin,
+            game_physics::ControllerPlugin,
+            game_app::RidingPlugin::load("../../config/snowmobile.ron").unwrap(),
         ));
+    app.finish();
+    app.cleanup();
     app.update();
     let pose = |app: &mut App| {
         let world = app.world_mut();
@@ -373,18 +383,23 @@ fn winter_ride_brakes_parks_and_resets_on_reentry() {
             .unwrap();
         (player, sled.rider.is_none().then_some(*machine))
     };
-    assert_eq!(pose(&mut app), (Vec3::ZERO, None));
+    let started = |app: &mut App| {
+        let (player, parked) = pose(app);
+        assert!(player.length() < 0.1 && parked.is_none(), "{player:?}");
+    };
+    started(&mut app);
     app.world_mut().resource_mut::<Actions>().drive = 1.;
     for _ in 0..60 {
         app.update();
     }
     let moving = pose(&mut app).0;
-    assert!(moving.z < -9.);
-    app.world_mut().resource_mut::<RideActions>().brake = true;
-    for _ in 0..45 {
+    assert!(moving.z < -2., "{moving:?}");
+    app.insert_resource(BRAKE);
+    for _ in 0..100 {
         app.update();
     }
-    assert!(pose(&mut app).0.distance(moving) < 1.6);
+    let stopped = pose(&mut app).0;
+    assert!(stopped.distance(moving) < 5.);
     app.insert_resource(Actions::default());
     app.insert_resource(RideActions {
         toggle_ride: true,
@@ -392,6 +407,7 @@ fn winter_ride_brakes_parks_and_resets_on_reentry() {
     });
     app.update();
     let parked = pose(&mut app).1.unwrap();
+    assert!(parked.translation.distance(stopped) < 0.05);
     app.insert_resource(RideActions::default());
     app.insert_resource(Actions {
         drive: -1.,
@@ -406,7 +422,9 @@ fn winter_ride_brakes_parks_and_resets_on_reentry() {
         ..default()
     });
     app.update();
-    assert_eq!(pose(&mut app).1, Some(parked));
+    let (walker, still) = pose(&mut app);
+    assert!(still.unwrap().translation.distance(parked.translation) < 0.05);
+    assert!(walker.distance(parked.translation) > 2.);
     app.world_mut()
         .resource_mut::<NextState<Phase>>()
         .set(Phase::Loading);
@@ -419,5 +437,5 @@ fn winter_ride_brakes_parks_and_resets_on_reentry() {
         .resource_mut::<NextState<Phase>>()
         .set(Phase::Sandbox);
     app.update();
-    assert_eq!(pose(&mut app), (Vec3::ZERO, None));
+    started(&mut app);
 }

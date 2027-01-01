@@ -108,6 +108,7 @@ pub(super) fn play(
         sled.ski_angle = pose.steer;
         sled.reverse = pose.reverse;
         sled.grounded = pose.grounded;
+        (sled.speed, sled.slip, sled.skis) = default();
     }
 }
 

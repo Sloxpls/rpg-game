@@ -11,10 +11,10 @@ mod wilds;
 
 use bevy::prelude::*;
 use game_app::{
+    RidingPlugin,
     actors::SandboxPlayerPlugin,
     avatar::AvatarPlugin,
     controls::{Bindings, DesktopInputPlugin},
-    sled_clearance,
 };
 use game_camera::OrbitPlugin;
 use game_physics::SimulationPlugin;
@@ -157,9 +157,9 @@ fn build_area(
         PostUpdate,
         camera_clearance.in_set(game_camera::CheckSightLine),
     );
-    app.add_systems(
-        Update,
-        sled_clearance.in_set(game_physics::LimitPlayerMotion),
+    app.add_plugins(
+        RidingPlugin::load("config/snowmobile.ron")
+            .map_err(|e| context("game_app", "config/snowmobile.ron", e))?,
     );
     if id == "wilderness" {
         app.add_plugins(wilds::WildsPlugin);

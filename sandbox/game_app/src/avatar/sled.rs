@@ -7,6 +7,7 @@ pub(super) struct Rig {
     previous: Option<Vec3>,
     phase: f32,
     steering: f32,
+    skis: [f32; 2],
     warning: Option<f32>,
     emitted: u32,
     carry: f32,
@@ -16,7 +17,7 @@ pub(super) struct Rig {
 
 #[derive(Component)]
 pub(super) enum Part {
-    Ski,
+    Ski(usize),
     Lug(usize),
     Warning,
 }
@@ -123,11 +124,11 @@ pub(super) fn build_sled(
                 belt(i, 0.),
             ));
         }
-        for x in [-0.51, 0.51] {
+        for (side, x) in [-0.51, 0.51].into_iter().enumerate() {
             let ski = commands
                 .spawn((
                     ChildOf(body),
-                    Part::Ski,
+                    Part::Ski(side),
                     Visibility::default(),
                     Transform::from_xyz(x, 0.075, -0.79),
                 ))
@@ -189,6 +190,9 @@ pub(super) fn build_sled(
 impl Rig {
     fn advance(&mut self, pose: &Transform, sled: &Snowmobile, dt: f32) {
         self.steering = sled.ski_angle;
+        self.skis = sled.skis;
+        // A spinning track turns faster than the ground passes.
+        self.phase = (self.phase + sled.slip * dt).rem_euclid(LOOP);
         self.warning = if sled.reverse && sled.rider.is_some() {
             Some((self.warning.unwrap_or(0.) + dt) % 0.64)
         } else {
@@ -210,8 +214,8 @@ impl Rig {
         let travel = delta.dot(*pose.forward());
         self.phase = (self.phase + travel).rem_euclid(LOOP);
         self.speed = travel / dt;
-        if self.speed.abs() > 0.45 {
-            self.carry += travel.abs() * FLAKES_PER_METRE;
+        if self.speed.abs() > 0.45 || sled.slip.abs() > 2. {
+            self.carry += (travel.abs() + sled.slip.abs() * dt) * FLAKES_PER_METRE;
             self.emitted = (self.carry.floor() as u32).min(POOL);
             self.carry = self.carry.fract();
             self.seed = self.seed.wrapping_add(self.emitted);
@@ -237,7 +241,10 @@ pub(super) fn animate_parts(
             continue;
         };
         match part {
-            Part::Ski => pose.rotation = Quat::from_rotation_y(-rig.steering),
+            Part::Ski(side) => {
+                pose.rotation = Quat::from_rotation_y(-rig.steering);
+                pose.translation.y = 0.075 + rig.skis[*side];
+            }
             Part::Lug(i) => *pose = belt(*i, rig.phase),
             Part::Warning => {
                 *visible = if rig.warning.is_some_and(|t| t < 0.32) {

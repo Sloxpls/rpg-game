@@ -18,7 +18,7 @@ pub struct RemoteControl {
 }
 
 use bevy::prelude::*;
-use game_core::{Actions, BoxSize, ExternalMotion, Player, ViewYaw, Walkable, read_ron};
+use game_core::{Actions, BoxSize, Carried, ExternalMotion, Player, ViewYaw, Walkable, read_ron};
 use serde::Deserialize;
 
 #[derive(Resource, Clone, Copy, Deserialize)]
@@ -196,19 +196,22 @@ type Walker<'a> = (
     Option<&'a mut game_core::MotionRequest>,
     Option<&'a game_core::GroundContact>,
     Option<&'a mut RemoteControl>,
+    Has<Carried>,
 );
 
 fn walk(
-    time: Res<Time>,
+    mut commands: Commands,
+    (time, settings): (Res<Time>, Res<Movement>),
     (actions, ride_actions): (Res<Actions>, Res<RideActions>),
     yaw: Res<ViewYaw>,
     manual: Res<game_core::ManualYawDelta>,
-    settings: Res<Movement>,
     mut players: Query<Walker, (With<Player>, Without<ExternalMotion>)>,
     mut machines: riding::Machines,
 ) {
     let dt = time.delta_secs();
-    for (player, mut transform, bounds, mut steering, request, contact, remote) in &mut players {
+    for (player, mut transform, bounds, mut steering, request, contact, remote, carried) in
+        &mut players
+    {
         let (actions, yaw, manual, ride_actions) = match remote {
             Some(mut remote) => {
                 let sample = (
@@ -231,32 +234,26 @@ fn walk(
             && dt > 0.
             && contact.is_none_or(|c| c.normal.is_some() && !c.crouched)
         {
-            step_off =
-                riding::toggle_mount(&mut machines, player, &transform, contact, &mut steering);
+            step_off = riding::toggle_mount(&mut machines, player, &transform, &mut steering);
         }
         let mounted =
             riding::machine_of(&machines, player).and_then(|id| machines.get_mut(id).ok());
-        let riding = mounted.is_some();
+        if mounted.is_some() != carried {
+            if carried {
+                commands.entity(player).remove::<Carried>();
+            } else {
+                commands.entity(player).insert(Carried);
+            }
+        }
         let aiming = actions.orbit_held && dt > 0.;
         let mouse = if aiming { manual } else { 0. };
-        let (dir, speed, response) = if let Some((_, mut sled, _)) = mounted {
-            let output = settings.snowmobile.drive(
-                &mut sled,
-                &actions,
-                ride_actions,
-                mouse,
-                dt,
-                steering.velocity.dot(transform.forward().xz()),
-            );
-            transform.rotation =
-                (Quat::from_rotation_y(output.yaw) * transform.rotation).normalize();
-            steering.facing = transform.rotation;
-            (
-                transform.rotation * Vec3::NEG_Z,
-                output.speed,
-                output.response,
-            )
-        } else {
+        if let Some((_, mut sled, _)) = mounted {
+            settings
+                .snowmobile
+                .drive(&mut sled, &actions, ride_actions, mouse, dt);
+            continue;
+        }
+        let (dir, speed, response) = {
             let stick_dir = Quat::from_rotation_y(yaw) * Vec3::new(input.x, 0., input.y);
             let dir = if actions.drive != 0. || actions.turn != 0. || aiming {
                 let keyboard = -actions.turn * settings.turn_degrees_per_second.to_radians() * dt;
@@ -308,8 +305,8 @@ fn walk(
         }
         if let Some(mut request) = request {
             request.displacement = end - start;
-            request.crouch = !riding && actions.crouch;
-            request.jump_speed = if !riding && actions.jump {
+            request.crouch = actions.crouch;
+            request.jump_speed = if actions.jump {
                 settings.jump_speed
             } else {
                 0.

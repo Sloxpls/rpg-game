@@ -154,7 +154,7 @@ type Walker<'a> = (&'a Transform, &'a mut Gait, Option<&'a GroundContact>);
 fn animate(
     time: Res<Time>,
     mut walkers: Query<Walker, Without<Joint>>,
-    machines: Query<&Snowmobile>,
+    machines: Query<(&Snowmobile, &Transform), Without<Joint>>,
     mut joints: Query<(&Joint, &ChildOf, &mut Transform)>,
 ) {
     for (transform, mut gait, contact) in &mut walkers {
@@ -167,15 +167,28 @@ fn animate(
         gait.advance(transform.translation, time.delta_secs());
     }
     for (joint, parent, mut pose) in &mut joints {
-        if let Ok((_, gait, _)) = walkers.get(parent.parent()) {
-            if machines.iter().any(|s| s.rider == Some(parent.parent())) {
+        if let Ok((body, gait, _)) = walkers.get(parent.parent()) {
+            let x = match joint {
+                Joint::Torso => 0.,
+                Joint::Limb(sign, height) if *height < 1. => 0.15 * sign,
+                Joint::Limb(sign, _) => -0.36 * sign,
+            };
+            (pose.translation.x, pose.translation.z) = (x, 0.);
+            if let Some((sled, machine)) = machines
+                .iter()
+                .find(|(sled, _)| sled.rider == Some(parent.parent()))
+            {
                 let (y, angle) = match joint {
                     Joint::Torso => (0.77, -0.22),
                     Joint::Limb(_, height) if *height < 1. => (0.77, 0.87),
                     Joint::Limb(..) => (1.3, 1.06),
                 };
-                pose.translation.y = y;
-                pose.rotation = Quat::from_rotation_x(angle);
+                // The rider follows the machine's tilt and leans into the turn.
+                let tilt = body.rotation.inverse()
+                    * machine.rotation
+                    * Quat::from_rotation_z(-sled.ski_angle * 0.4);
+                pose.translation = tilt * Vec3::new(x, y, 0.);
+                pose.rotation = tilt * Quat::from_rotation_x(angle);
                 continue;
             }
             let swing = gait.stride.sin() * gait.swing;
