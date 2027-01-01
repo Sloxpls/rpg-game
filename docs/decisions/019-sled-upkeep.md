@@ -13,6 +13,6 @@
 ## Consequences
 
 - Sleds still return to the start with each session, so nobody is stranded for good. Saving positions later needs another way out, such as towing.
-- Belts and tool kits are limited until the shop in V0.1.6.
+- Belts and tool kits are used up. The [shop](020-village-and-shop.md) sells more since V0.1.6.
 - Wear travels with the complete shared state, at most every two seconds.
 - A modified guest can under-report its own use, as with its driving.

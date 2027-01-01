@@ -83,7 +83,7 @@ fn ice_fishing_window() {
                     (*frame, line),
                     (180, fishing::Line::Jigged(..))
                         | (335, fishing::Line::Bite(..))
-                        | (390, fishing::Line::Landed(_))
+                        | (390, fishing::Line::Landed(..))
                 ));
                 println!("Fishing {} {line:?}", *frame);
                 commands

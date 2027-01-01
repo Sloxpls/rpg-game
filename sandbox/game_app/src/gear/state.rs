@@ -9,7 +9,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-const VERSION: u8 = 4;
+const VERSION: u8 = 5;
 const OWNER: &str = "owner";
 
 #[derive(Serialize, Deserialize)]
@@ -24,6 +24,9 @@ struct World {
     /// Each player's own machine.
     #[serde(default)]
     sleds: BTreeMap<String, Sled>,
+    /// Each player's kronor.
+    #[serde(default)]
+    purses: BTreeMap<String, u32>,
 }
 #[derive(Deserialize)]
 struct OldBag(BTreeMap<Item, u16>);
@@ -69,6 +72,7 @@ impl World {
             chest,
             packs: BTreeMap::from([(OWNER.into(), pack)]),
             sleds: BTreeMap::new(),
+            purses: BTreeMap::new(),
         })
     }
     fn valid(&self, defs: &Catalog) -> bool {
@@ -83,6 +87,10 @@ impl World {
                 .iter()
                 .all(|(id, b)| known(id) && b.valid(defs, PACK))
             && self.sleds.iter().all(|(id, s)| known(id) && s.valid())
+            && self
+                .purses
+                .iter()
+                .all(|(id, money)| known(id) && *money <= super::shop::PURSE)
             && unique(
                 std::iter::once(&self.chest).chain(self.packs.values()),
                 self.next,
@@ -100,6 +108,8 @@ pub(super) struct Store {
     keys: BTreeMap<u64, String>,
     owners: BTreeMap<u8, u64>,
     sleds: BTreeMap<String, Sled>,
+    /// Money of players who are away.
+    purses: BTreeMap<String, u32>,
     pub recovered: bool,
     /// There was no earlier world to open.
     pub fresh: bool,
@@ -146,6 +156,10 @@ impl Store {
             }
             if world.version == 3 {
                 supply(&mut world.chest, &mut world.next, defs);
+                world.version = 4;
+            }
+            if world.version == 4 {
+                // Nobody had money yet.
                 world.version = VERSION;
             }
             if !world.valid(defs) {
@@ -194,6 +208,7 @@ impl Store {
         }
         store.offline = world.packs;
         store.sleds = world.sleds;
+        store.purses = world.purses;
         Ok((
             store,
             Camp {
@@ -220,11 +235,13 @@ impl Store {
                 && let Some(m) = camp.members.remove(id)
             {
                 self.offline.insert(key.clone(), m.pack);
+                self.purses.insert(key.clone(), m.money);
             }
         }
         for (&id, key) in &roster {
             camp.members.entry(id).or_insert_with(|| Member {
                 pack: self.offline.remove(key).unwrap_or_default(),
+                money: self.purses.remove(key).unwrap_or_default(),
                 ..Default::default()
             });
         }
@@ -272,11 +289,13 @@ impl Store {
         }
         debug_assert!(self.lock.is_some());
         let mut packs = self.offline.clone();
+        let mut purses = self.purses.clone();
         for (id, m) in &camp.members {
             let key = self.online.get(id).ok_or("Unbound player")?;
             if packs.insert(key.clone(), m.pack.clone()).is_some() {
                 return Err("Duplicate player".into());
             }
+            purses.insert(key.clone(), m.money);
         }
         let world = World {
             version: VERSION,
@@ -286,6 +305,7 @@ impl Store {
             chest: camp.chest.clone(),
             packs,
             sleds: self.garage(camp),
+            purses,
         };
         if !world.valid(defs) {
             return Err("Invalid world state".into());

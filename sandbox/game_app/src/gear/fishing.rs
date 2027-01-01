@@ -5,49 +5,104 @@ use bevy::prelude::*;
 use serde::{Deserialize, Serialize};
 
 const LIMIT: usize = 256;
-const PERCH: Item = 5;
-#[derive(Clone, Copy, Deserialize)]
+#[derive(Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct Perch {
+pub struct Fish {
     min_g: u32,
     max_g: u32,
     wait_s: f64,
     strike_s: f64,
+    /// It mostly bites between these depths in metres.
+    depth: (f32, f32),
+    /// Compared with other species at their best depth.
+    common: f32,
+    shape: f32,
+    /// How the bite feels.
+    bite: String,
+    /// Kronor for a kilo.
+    pub sell: u32,
 }
-impl Perch {
-    pub fn valid(self) -> bool {
+impl Fish {
+    pub fn valid(&self) -> bool {
         self.min_g > 0
             && self.min_g < self.max_g
             && self.max_g <= PACK
             && (2.0..=60.).contains(&self.wait_s)
             && (0.5..=5.).contains(&self.strike_s)
+            && self.depth.0 >= 0.
+            && self.depth.0 < self.depth.1
+            && self.depth.1.is_finite()
+            && (0.01..=100.).contains(&self.common)
+            && (0.001..=0.1).contains(&self.shape)
+            && !self.bite.trim().is_empty()
+            && (1..=10_000).contains(&self.sell)
+    }
+
+    // A fixed length-weight curve keeps old saves and individual fish consistent.
+    pub fn length_cm(&self, g: u32) -> f32 {
+        (g as f32 / self.shape).cbrt()
+    }
+
+    /// How likely this species is at a depth. Strays are rare but possible.
+    fn chance(&self, depth: f32) -> f32 {
+        let outside = (self.depth.0 - depth).max(depth - self.depth.1).max(0.);
+        self.common * (1. - outside / 2.5).max(0.03)
     }
 }
-// A fixed length-weight curve keeps old saves and individual fish consistent.
-pub fn length_cm(g: u32) -> f32 {
-    (g as f32 / 0.013).cbrt()
+
+/// Pick a species for a depth with a roll from 0 to 1.
+fn species(defs: &Catalog, depth: f32, roll: f32) -> Item {
+    let fish = || {
+        defs.0
+            .values()
+            .filter_map(|d| Some((d.id, d.fish.as_ref()?.chance(depth))))
+    };
+    let mut left = roll * fish().map(|(_, chance)| chance).sum::<f32>();
+    let mut last = 0;
+    for (kind, chance) in fish() {
+        last = kind;
+        left -= chance;
+        if left < 0. {
+            break;
+        }
+    }
+    last
 }
 
+/// A number from 0 to 1 that the host can derive again for the same event.
+fn chance(event: [u32; 4]) -> f32 {
+    let mut roll = 0_u32;
+    for part in event {
+        roll = (roll ^ part).wrapping_mul(0x9e3779b9);
+        roll = (roll ^ (roll >> 16)).wrapping_mul(0x7feb352d);
+        roll = (roll ^ (roll >> 15)).wrapping_mul(0x846ca68b);
+        roll ^= roll >> 16;
+    }
+    (roll >> 8) as f32 / 16_777_216.
+}
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Hole {
     pub point: [f32; 2],
     pub(super) lake: Option<[i32; 2]>,
 }
+/// Hole, time of the next event and the species that is coming.
 #[derive(Clone, Copy, Default, Debug, PartialEq, Serialize, Deserialize)]
 pub enum Line {
     #[default]
     Idle,
-    Waiting(usize, f64),
-    Jigged(usize, f64),
-    Bite(usize, f64),
+    Waiting(usize, f64, Item),
+    Jigged(usize, f64, Item),
+    Bite(usize, f64, Item),
     Missed,
-    Landed(u32),
+    Landed(Item, u32),
     Full,
 }
 impl Line {
-    pub(super) fn active(self) -> Option<(usize, f64)> {
+    pub(super) fn active(self) -> Option<(usize, f64, Item)> {
         match self {
-            Self::Waiting(i, t) | Self::Jigged(i, t) | Self::Bite(i, t) => Some((i, t)),
+            Self::Waiting(i, t, kind) | Self::Jigged(i, t, kind) | Self::Bite(i, t, kind) => {
+                Some((i, t, kind))
+            }
             _ => None,
         }
     }
@@ -59,13 +114,15 @@ pub enum Input {
     Jig = 6,
     Strike = 7,
 }
-pub fn valid(c: &Camp) -> bool {
+pub fn valid(c: &Camp, defs: &Catalog) -> bool {
+    let known = |kind| defs.0.get(&kind).is_some_and(|d| d.fish.is_some());
     c.holes.len() <= LIMIT
         && c.holes.iter().all(|h| Vec2::from(h.point).is_finite())
-        && c.members.values().all(|m| {
-            m.line
+        && c.members.values().all(|m| match m.line {
+            Line::Landed(kind, _) => known(kind),
+            line => line
                 .active()
-                .is_none_or(|(i, t)| i < c.holes.len() && t.is_finite())
+                .is_none_or(|(i, t, kind)| i < c.holes.len() && t.is_finite() && known(kind)),
         })
 }
 fn has(m: &Member, kind: Item) -> bool {
@@ -138,8 +195,8 @@ pub fn input(c: &Camp, m: &Member, at: Vec3, jig: bool) -> Option<Input> {
     })
 }
 
-pub fn advance(m: &mut Member, holes: &[Hole], at: Vec3, now: f64, rules: Perch) -> bool {
-    let Some((i, t)) = m.line.active() else {
+pub fn advance(m: &mut Member, holes: &[Hole], at: Vec3, now: f64, defs: &Catalog) -> bool {
+    let Some((i, t, kind)) = m.line.active() else {
         return false;
     };
     if !at.is_finite()
@@ -152,7 +209,8 @@ pub fn advance(m: &mut Member, holes: &[Hole], at: Vec3, now: f64, rules: Perch)
         m.line = if matches!(m.line, Line::Bite(..)) {
             Line::Missed
         } else {
-            Line::Bite(i, now + rules.strike_s)
+            let strike = defs.0[&kind].fish.as_ref().map_or(1., |f| f.strike_s);
+            Line::Bite(i, now + strike, kind)
         };
     } else {
         return false;
@@ -189,7 +247,15 @@ impl Camp {
         let Some(p) = lakes::spot(self.seed, at) else {
             return false;
         };
-        let rules = defs.0[&PERCH].perch.unwrap();
+        let fish = |kind: Item| defs.0.get(&kind).and_then(|d| d.fish.as_ref());
+        let roll = |i: usize, channel: u32| {
+            chance([
+                self.seed,
+                self.next,
+                i as u32 | (channel << 16),
+                seq ^ (id as u32).rotate_left(16),
+            ])
+        };
         let near = nearest(&self.holes, p);
         let op = command as u32;
         match (op, m.line) {
@@ -204,29 +270,31 @@ impl Camp {
             (5, line) if line.active().is_none() && tackle(m) => {
                 let Some(i) = near else { return false };
                 let depth = lakes::depth(self.seed, self.holes[i].point.into());
-                let factor = 0.65 + 0.07 * (depth - 4.).abs().min(9.) as f64;
-                m.line = Line::Waiting(i, now + rules.wait_s * factor);
+                let kind = species(defs, depth, roll(i, 1));
+                let Some(rules) = fish(kind) else {
+                    return false;
+                };
+                let patience = 0.7 + 0.6 * f64::from(roll(i, 2));
+                m.line = Line::Waiting(i, now + rules.wait_s * patience, kind);
             }
-            (6, Line::Waiting(i, t)) => m.line = Line::Jigged(i, now + (t - now) * 0.45),
-            (7, Line::Bite(i, end))
+            (6, Line::Waiting(i, t, kind)) => {
+                m.line = Line::Jigged(i, now + (t - now) * 0.45, kind)
+            }
+            (7, Line::Bite(i, end, kind))
                 if now < end && tackle(m) && p.distance(self.holes[i].point.into()) <= 1.6 =>
             {
-                let mut roll = self.seed
-                    ^ self.next.wrapping_mul(0x9e3779b9)
-                    ^ (i as u32)
-                    ^ seq.rotate_left(13);
-                roll = (roll ^ (roll >> 16)).wrapping_mul(0x7feb352d);
-                roll = (roll ^ (roll >> 15)).wrapping_mul(0x846ca68b);
-                let g = rules.min_g + (roll ^ (roll >> 16)) % (rules.max_g - rules.min_g + 1);
-                if !m
-                    .pack
-                    .insert(defs, PACK, self.next, Instance::new(PERCH, g))
-                {
+                let Some(rules) = fish(kind) else {
+                    return false;
+                };
+                // Most fish are small, and a big one is worth remembering.
+                let size = roll(i, 3).powi(2);
+                let g = rules.min_g + ((rules.max_g - rules.min_g) as f32 * size).round() as u32;
+                if !m.pack.insert(defs, PACK, self.next, Instance::new(kind, g)) {
                     m.line = Line::Full;
                     return false;
                 }
                 self.next += 1;
-                m.line = Line::Landed(g);
+                m.line = Line::Landed(kind, g);
                 m.success = true;
                 return true;
             }
@@ -238,7 +306,7 @@ impl Camp {
     }
 }
 
-pub fn hint(c: &Camp, m: &Member, at: Vec3) -> Option<String> {
+pub fn hint(c: &Camp, defs: &Catalog, m: &Member, at: Vec3) -> Option<String> {
     let p = lakes::spot(c.seed, at)?;
     let Some(i) = nearest(&c.holes, p) else {
         return Some(format!(
@@ -256,13 +324,21 @@ pub fn hint(c: &Camp, m: &Member, at: Vec3) -> Option<String> {
     let tip = match m.line {
         Line::Waiting(..) => "Line down    J   Jig     F   Strike",
         Line::Jigged(..) => "Jig moving...   Watch for a bite",
-        Line::Bite(..) => ">>>   BITE !    F   STRIKE   <<<",
+        Line::Bite(_, _, kind) => {
+            let feel = defs.0[&kind].fish.as_ref().map_or("", |f| &f.bite);
+            return Some(format!(
+                "{lake}   {depth:.1} m\n>>>   BITE !   {feel}    F   STRIKE   <<<"
+            ));
+        }
         Line::Missed => "Missed!    F   Lower jig again",
         Line::Full => "Backpack full",
-        Line::Landed(g) => {
+        Line::Landed(kind, g) => {
+            let caught = &defs.0[&kind];
+            let length = caught.fish.as_ref().map_or(0., |f| f.length_cm(g));
+            let worth = defs.worth(Instance::new(kind, g)).unwrap_or(0);
             return Some(format!(
-                "{lake}   {depth:.1} m\nPerch   {g} g   {:.1} cm     F   Fish again",
-                length_cm(g)
+                "{lake}   {depth:.1} m\n{}   {g} g   {length:.1} cm   {worth} kr     F   Fish again",
+                caught.name
             ));
         }
         Line::Idle if !tackle(m) => "Need ice rod and jig",
@@ -300,15 +376,9 @@ mod tests {
             for (op, t) in [
                 (Input::Drill, now),
                 (Input::Lower, now + 0.1),
-                (Input::Strike, now + 10.),
+                (Input::Strike, now + 12.),
             ] {
-                advance(
-                    c.members.get_mut(&ID).unwrap(),
-                    &c.holes,
-                    at,
-                    t,
-                    defs.0[&5].perch.unwrap(),
-                );
+                advance(c.members.get_mut(&ID).unwrap(), &c.holes, at, t, &defs);
                 seq += 1;
                 let action = input(&c, &c.members[&ID], at, false).unwrap();
                 assert_eq!(action as u8, op as u8);
@@ -316,21 +386,19 @@ mod tests {
                 assert!(c.members[&ID].success);
             }
             assert_eq!(c.holes.len(), index + 1);
-            assert!(matches!(c.members[&ID].line, Line::Landed(_)));
+            assert!(matches!(c.members[&ID].line, Line::Landed(..)));
         }
     }
     #[test]
     fn host_checks_ice_gear_distance_time_and_capacity() {
         let defs = Catalog::load("../../content/items.ron").unwrap();
         let mut c = Camp::fresh(&defs);
-
-        let rules = defs.0[&5].perch.unwrap();
         c.members.insert(ID, Member::default());
         let send = |c: &mut Camp, op, seq, at, now| {
             c.fish(&defs, ID, at, Action::Fish(op).request(seq), now)
         };
         let tick = |c: &mut Camp, at, now| {
-            advance(c.members.get_mut(&ID).unwrap(), &c.holes, at, now, rules)
+            advance(c.members.get_mut(&ID).unwrap(), &c.holes, at, now, &defs)
         };
         send(&mut c, Input::Drill, 1, AT, 0.);
         assert!(c.holes.is_empty());
@@ -349,15 +417,17 @@ mod tests {
         assert!(tick(&mut c, AT + Vec3::X * 4., 1.1));
         assert_eq!(c.members[&ID].line, Line::Idle);
         send(&mut c, Input::Lower, 11, AT, 2.);
-        tick(&mut c, AT, 12.);
         tick(&mut c, AT, 14.);
+        tick(&mut c, AT, 17.);
         assert_eq!(c.members[&ID].line, Line::Missed);
-        send(&mut c, Input::Lower, 12, AT, 15.);
-        tick(&mut c, AT, 25.);
-        assert!(send(&mut c, Input::Strike, 13, AT, 25.1));
-        assert!(!send(&mut c, Input::Strike, 13, AT, 25.1));
+        send(&mut c, Input::Lower, 12, AT, 18.);
+        tick(&mut c, AT, 30.);
+        assert!(send(&mut c, Input::Strike, 13, AT, 30.1));
+        assert!(!send(&mut c, Input::Strike, 13, AT, 30.1));
         assert_eq!(c.next, 16);
-        assert_eq!(c.members[&ID].pack.0[&15].kind, 5);
+        let caught = c.members[&ID].pack.0[&15];
+        assert_eq!(c.members[&ID].line, Line::Landed(caught.kind, caught.grams));
+        assert!(defs.worth(caught).is_some());
         c.members
             .get_mut(&ID)
             .unwrap()
@@ -366,21 +436,54 @@ mod tests {
             .get_mut(&15)
             .unwrap()
             .grams = PACK - 5165;
-        send(&mut c, Input::Lower, 14, AT, 26.);
-        tick(&mut c, AT, 36.);
-        assert!(!send(&mut c, Input::Strike, 15, AT, 36.1));
+        send(&mut c, Input::Lower, 14, AT, 31.);
+        tick(&mut c, AT, 43.);
+        assert!(!send(&mut c, Input::Strike, 15, AT, 43.1));
         assert_eq!(c.members[&ID].line, Line::Full);
         assert_eq!(c.next, 16);
         assert!(c.valid(&defs));
     }
     #[test]
-    fn invalid_perch_settings_fail_loading() {
+    fn depth_decides_the_species_and_big_fish_are_rare() {
+        let defs = Catalog::load("../../content/items.ron").unwrap();
+        let share = |depth: f32, kind: Item| {
+            let caught = (0..1000).filter(|i| species(&defs, depth, *i as f32 / 1000.) == kind);
+            caught.count() as f32 / 1000.
+        };
+        let (perch, pike, whitefish) = (5, 9, 10);
+        assert!(share(1., pike) > 0.5 && share(1., whitefish) < 0.05);
+        let most = share(4.5, pike).max(share(4.5, whitefish));
+        assert!(share(4.5, perch) > most * 1.5);
+        assert!(share(10., whitefish) > 0.8 && share(10., pike) < 0.1);
+        // Every species can be caught in the first lake.
+        let depths: Vec<_> = (0..30)
+            .map(|i| lakes::depth(crate::wilds::DEFAULT_SEED, Vec2::new(72., -86. + i as f32)))
+            .collect();
+        for kind in [perch, pike, whitefish] {
+            assert!(
+                depths
+                    .iter()
+                    .any(|&depth| depth > 0.3 && share(depth, kind) > 0.4)
+            );
+        }
+        // The rolls are spread evenly and differ between neighbouring events.
+        let rolls: Vec<_> = (0..4000).map(|i| chance([7, i / 50, i % 50, 3])).collect();
+        for tenth in 0..10 {
+            let count = rolls.iter().filter(|r| (**r * 10.) as i32 == tenth).count();
+            assert!((330..470).contains(&count), "{tenth}: {count}");
+        }
+    }
+    #[test]
+    fn invalid_fish_settings_fail_loading() {
         let path = std::env::temp_dir().join(format!("perch-{}.ron", std::process::id()));
         let data = include_str!("../../../../content/items.ron");
         for invalid in [
             data.replace("1.4", "0.0"),
             data.replace("1350", "10"),
-            data.replace("6.0", "NaN"),
+            data.replace("wait_s: 6.0", "wait_s: NaN"),
+            data.replace("(1.5, 7.0)", "(7.0, 1.5)"),
+            data.replace("sell: 90", "sell: 0"),
+            data.replace("buy: Some(700)", "buy: Some(0)"),
         ] {
             std::fs::write(&path, invalid).unwrap();
             assert!(Catalog::load(path.to_str().unwrap()).is_err());

@@ -1,4 +1,4 @@
-use super::{land::*, sector};
+use super::{land::*, sector, village::VILLAGE};
 use bevy::{
     asset::RenderAssetUsages,
     prelude::*,
@@ -15,6 +15,7 @@ const SPRUCE: [u8; 3] = [37, 100, 92];
 const PINE: [u8; 3] = [112, 147, 86];
 const BIRCH: [u8; 3] = [214, 171, 89];
 const WATER: [u8; 3] = [63, 153, 196];
+const HOUSES: [u8; 3] = [148, 48, 168];
 
 #[derive(Resource, Default)]
 pub(super) struct Atlas {
@@ -107,6 +108,7 @@ fn open(commands: &mut Commands, atlas: &mut Atlas, images: &mut Assets<Image>) 
                             ("Pine", PINE),
                             ("Birch", BIRCH),
                             ("Ice", WATER),
+                            ("Village", HOUSES),
                         ] {
                             legend.spawn((
                                 Node {
@@ -201,6 +203,30 @@ fn marker(data: &mut [u8], pos: Vec2, forward: Vec2, local: bool) {
     }
 }
 
+/// A square for the village. Beyond the map it stays at the edge in its direction.
+fn sign(data: &mut [u8], pos: Vec2) {
+    let limit = WIDTH as f32 / 2. - 7.;
+    let out = pos - Vec2::splat(WIDTH as f32 / 2.);
+    let out = out * (limit / out.abs().max_element().max(limit));
+    let centre = (out + Vec2::splat(WIDTH as f32 / 2.)).as_ivec2();
+    for dy in -5..=5_i32 {
+        for dx in -5..=5_i32 {
+            let point = centre + IVec2::new(dx, dy);
+            let index = ((point.y * WIDTH + point.x) * 4) as usize;
+            let rim = dx.abs().max(dy.abs()) > 3;
+            data[index..index + 3].copy_from_slice(&if rim { [12, 31, 37] } else { HOUSES });
+        }
+    }
+}
+
+/// Distance and compass direction to the village.
+fn heading(here: Vec2) -> String {
+    let way = VILLAGE - here;
+    let eighth = (way.x.atan2(-way.y) / std::f32::consts::FRAC_PI_4).round() as i32;
+    let name = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"][eighth.rem_euclid(8) as usize];
+    format!("Village {:.1} km {name}", way.length() / 1000.)
+}
+
 pub(super) fn update(
     mut commands: Commands,
     keys: Res<ButtonInput<KeyCode>>,
@@ -243,17 +269,20 @@ pub(super) fn update(
         return;
     };
     data.copy_from_slice(&atlas.base);
+    let on_map = |at: Vec2| (at - centre) / METRES + Vec2::splat(WIDTH as f32 / 2.);
+    sign(data, on_map(VILLAGE));
     for (actor, local) in &players {
-        let pixel = (actor.translation.xz() - centre) / METRES + Vec2::splat(WIDTH as f32 / 2.);
+        let pixel = on_map(actor.translation.xz());
         marker(data, pixel, actor.forward().xz().normalize_or_zero(), local);
     }
     if let Some(caption) = atlas.caption {
         commands.entity(caption).insert(Text::new(format!(
-            "{}    /    E {:.0}    N {:.0}    /    {:.0} m",
+            "{}    /    E {:.0}    N {:.0}    /    {:.0} m    /    {}",
             biome(seed, here, height(seed, here)).name(),
             here.x,
             -here.y,
-            pose.translation.y
+            pose.translation.y,
+            heading(here)
         )));
     }
 }
@@ -266,4 +295,12 @@ fn atlas_matches_lake_and_clips_remote_markers() {
     let old = map.clone();
     marker(&mut map, Vec2::splat(-200.), Vec2::NEG_Y, false);
     assert_eq!(map, old);
+    // The village far to the north stays on the upper edge.
+    sign(&mut map, Vec2::new(150., -900.));
+    let marked: Vec<_> = (0..(WIDTH * WIDTH) as usize)
+        .filter(|i| map[i * 4..i * 4 + 3] == HOUSES)
+        .collect();
+    assert!(marked.len() == 49 && marked.iter().all(|i| i / (WIDTH as usize) < 12));
+    assert_eq!(heading(VILLAGE + Vec2::Y * 1234.), "Village 1.2 km N");
+    assert_eq!(heading(VILLAGE + Vec2::NEG_ONE * 100.), "Village 0.1 km SE");
 }

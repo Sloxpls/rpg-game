@@ -51,11 +51,21 @@ Press **I** to open the backpack. Near the woodpile or supply cache at the start
 
 ### Ice fishing
 
-Take the hand auger, ice rod and one jig from the supply cache. New worlds have two rods, so a second angler only needs a rod and jig. Older saves keep their number of rods. Try the lake east of camp near X 72, Z -86. Park and walk onto flat ice until the depth appears.
+Take the hand auger, ice rod and one jig from the supply cache. New worlds have two rods, so a second angler only needs a rod and jig. Older saves keep their number of rods. The shop sells more. Try the lake east of camp near X 72, Z -86. Park and walk onto flat ice until the depth appears.
 
 - Select the hand auger and **left-click** on the ice when the green ring appears. Move more than 1.6 m from existing holes into at least 0.3 m of water. Select the ice rod and **left-click** to lower the jig and again to strike. **F** still chooses the action for you. Anyone can use a drilled hole.
-- Tap **J** once per drop to attract perch sooner. Watch the lower left corner for the orange **BITE** cue and press **F** within 1.4 seconds. Striking early or late misses the fish. Walk away to stop.
-- Each perch takes space in the backpack. Its saved weight determines the displayed length. Holes last until the host leaves the world.
+- Tap **J** once per drop to attract fish sooner. Watch the lower left corner for the orange **BITE** cue and press **F** at once. You have 1.0 to 1.4 seconds, depending on the species. Striking early or late misses the fish.
+- Depth decides what bites. Pike hunt in the shallows down to about 3.5 m and pull hard. Perch give quick taps between 1.5 and 7 m. Whitefish nibble faintly below 6 m. Strays are possible. All three live in the first lake.
+- Walk away to stop.
+- Most fish are small. Each fish takes space in the backpack. Its saved weight determines the displayed length. Holes last until the host leaves the world.
+
+### Village and shop
+
+The village lies 1.1 km north of the start, past the first lake. The map (**M**) marks it in purple and shows its distance and direction. Walk up to the counter of the yellow house and press **E** (**F** if a sled is within reach).
+
+- The shop buys fish by weight and sells equipment at fixed prices. **Shift-click** or drag an item across to trade one. **Enter** sells all your fish. Hover over a fish to see its value.
+- Each player has their own money, shown at the top of the backpack. It is saved with the world.
+- Adjust prices and fish in [items.ron](content/items.ron).
 
 ### Fuel, belts and repairs
 
@@ -65,17 +75,17 @@ The panel in the lower right corner shows speed, fuel, drive belt and engine whi
 - The belt lasts about an hour at full throttle. A spinning track wears it much faster. A broken belt also stops the sled.
 - Hard crashes damage the sled. Below 50 % it loses power, but it always limps home.
 - At the red drums and workbench by the start, park within nine metres, step off and press **E** (**F** if a sled is within reach) to refuel and repair for free. This also fills the fuel cans in your backpack.
-- Bring spares on long trips. The supply cache has two 5 litre fuel cans, two belts and two tool kits. Step off, select one and **left-click** beside the sled. A tool kit restores half of the engine. Belts and tool kits are used up, and there is no shop to buy more yet. Older worlds get these spares once, as far as the cache has room.
+- Bring spares on long trips. The supply cache has two 5 litre fuel cans, two belts and two tool kits. Step off, select one and **left-click** beside the sled. A tool kit restores half of the engine. Belts and tool kits are used up. The village shop sells more. Older worlds get these spares once, as far as the cache has room.
 
 Every player has their own sled, and its condition is saved with the world. Adjust the numbers in [upkeep.ron](config/upkeep.ron).
 
 ### Winter Valley saves
 
-Singleplayer uses `saves/winter-solo.ron`. The first run imports an existing `saves/winter-gear.ron` and leaves the original intact. Host Game uses a separate `saves/winter-host.ron`. The game saves the terrain seed, woodpile, supply cache, backpacks and sled condition after equipment changes, and wear every 30 seconds. Player and sled positions reset. New worlds use the original terrain seed.
+Singleplayer uses `saves/winter-solo.ron`. The first run imports an existing `saves/winter-gear.ron` and leaves the original intact. Host Game uses a separate `saves/winter-host.ron`. The game saves the terrain seed, woodpile, supply cache, backpacks, money and sled condition after equipment changes, and wear every 30 seconds. Player and sled positions reset. New worlds use the original terrain seed.
 
 Tracks in the snow are kept in `winter-solo.snow` and `winter-host.snow` beside those files. They are saved every 30 seconds while someone drives and when you leave the world. Everyone in a session sees the same tracks, also players who join late. Delete the `.snow` and `.snow.bak` files while the game is closed to get untouched snow back.
 
-Both players need the updated game. Version 1 and 2 saves receive slots automatically. Once saved as version 4, use the updated build to open the world. Return to the same host with the same Windows account on the same PC to recover your gear. The host keeps your pack while you are away. Your private guest identity lives in `%LOCALAPPDATA%\WinterValley\player.key`. Keep it private and back it up before moving computers. Losing it gives you a new identity.
+Both players need the updated game. Version 1 and 2 saves receive slots automatically. Once saved as version 5, use the updated build to open the world. Return to the same host with the same Windows account on the same PC to recover your gear. The host keeps your pack while you are away. Your private guest identity lives in `%LOCALAPPDATA%\WinterValley\player.key`. Keep it private and back it up before moving computers. Losing it gives you a new identity.
 
 A successful replacement keeps the previous save as `.ron.bak`. If recovery succeeds, the damaged file is copied to `.ron.damaged`. If **Save unavailable** appears, progress in that session will not persist. Close other copies of the game and check the save files before continuing.
 

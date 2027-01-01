@@ -471,7 +471,13 @@ fn each_driver_simulates_its_own_machine_across_a_slow_connection() {
 
 #[test]
 fn returning_profile_restores_gear_after_host_restart() {
-    use crate::gear::SaveFolder;
+    use crate::{
+        gear::{
+            SaveFolder,
+            model::{Catalog, Instance},
+        },
+        wilds::village,
+    };
     let dir = std::env::temp_dir().join(format!(
         "wv-rejoin-{}-{}",
         std::process::id(),
@@ -545,14 +551,67 @@ fn returning_profile_restores_gear_after_host_restart() {
             .0
             .contains_key(&2)
     });
+    // Sell a catch in the village and buy a jig from the shelf.
+    let defs = Catalog::load("../../content/items.ron").unwrap();
+    let counter = village::counter(h.world().resource::<Camp>().seed);
+    move_player(&mut h, id, counter);
+    until(&mut h, &mut g, |_, g| poses(g)[1].1.distance(counter) < 1.5);
+    {
+        let mut camp = h.world_mut().resource_mut::<Camp>();
+        let serial = camp.next;
+        camp.next += 1;
+        let pike = Instance {
+            slot: 20,
+            ..Instance::new(9, 4000)
+        };
+        let m = camp.members.get_mut(&id).unwrap();
+        m.pack.0.insert(serial, pike);
+        m.money = 1;
+    }
+    tap(&mut g, KeyCode::KeyF);
+    let money = |g: &App| g.world().resource::<Camp>().members[&id].money;
+    g.world_mut()
+        .get_mut::<Window>(window)
+        .unwrap()
+        .set_cursor_position(None);
+    let worth = defs.worth(Instance::new(9, 4000)).unwrap();
+    let shelf = defs.stock().0[&4].slot;
+    // The host's idling machine makes it send the state now and then.
+    until(&mut h, &mut g, |_, g| money(g) == 1);
+    tap(&mut g, KeyCode::Enter);
+    until(&mut h, &mut g, |_, g| money(g) == worth + 1);
+    g.world_mut()
+        .get_mut::<Window>(window)
+        .unwrap()
+        .set_cursor_position(Some(layout.pos(36 + shelf) + Vec2::splat(layout.cell / 2.)));
+    g.world_mut()
+        .resource_mut::<ButtonInput<KeyCode>>()
+        .press(KeyCode::ShiftLeft);
+    g.world_mut()
+        .resource_mut::<ButtonInput<MouseButton>>()
+        .press(MouseButton::Left);
+    g.update();
+    g.world_mut()
+        .resource_mut::<ButtonInput<KeyCode>>()
+        .reset_all();
+    g.world_mut()
+        .resource_mut::<ButtonInput<MouseButton>>()
+        .reset_all();
+    let left = worth + 1 - defs.price(4).unwrap();
+    until(&mut h, &mut g, |_, g| money(g) == left);
+    tap(&mut g, KeyCode::KeyI);
     stop(h, g);
     let (h, g, id) = start("bob.key");
+    assert_eq!(g.world().resource::<Camp>().members[&id].money, 0);
     assert!(g.world().resource::<Camp>().members[&id].pack.0.is_empty());
     assert!(!g.world().resource::<Camp>().chest.0.contains_key(&2));
     stop(h, g);
     let (h, g, id) = start("alice.key");
     let auger = g.world().resource::<Camp>().members[&id].pack.0[&2];
     assert_eq!((auger.kind, auger.slot), (2, 8));
+    let me = &g.world().resource::<Camp>().members[&id];
+    assert_eq!(me.money, left);
+    assert!(me.pack.0.values().any(|unit| unit.kind == 4));
     stop(h, g);
     assert!(!dir.join("client").exists());
     std::fs::remove_dir_all(dir).unwrap();
@@ -623,7 +682,7 @@ fn shared_ice_hole_and_independent_catches() {
             .resource::<Camp>()
             .members
             .values()
-            .all(|m| matches!(m.line, Line::Landed(_)))
+            .all(|m| matches!(m.line, Line::Landed(..)))
     });
     assert_eq!(*h.world().resource::<Camp>(), *g.world().resource::<Camp>());
     assert_eq!(h.world().resource::<Camp>().next, 17);

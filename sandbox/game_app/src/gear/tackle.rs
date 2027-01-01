@@ -39,7 +39,7 @@ pub(super) fn animate(
         let Some(m) = camp.members.get(&id) else {
             continue;
         };
-        let Some((i, _)) = m.line.active() else {
+        let Some((i, ..)) = m.line.active() else {
             continue;
         };
         let hole = surface(camp.holes[i].point.into());

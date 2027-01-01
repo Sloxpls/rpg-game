@@ -8,6 +8,7 @@ mod share;
 mod sky;
 mod surface;
 mod trail;
+pub(crate) mod village;
 
 use bevy::prelude::*;
 use game_camera::CameraTarget;

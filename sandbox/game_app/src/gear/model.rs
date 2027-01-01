@@ -24,10 +24,13 @@ pub struct Definition {
     #[serde(default)]
     pub variable_weight: bool,
     #[serde(default)]
-    pub perch: Option<super::fishing::Perch>,
+    pub fish: Option<super::fishing::Fish>,
+    /// The shop sells it at this price in kronor.
+    #[serde(default)]
+    pub buy: Option<u32>,
 }
 #[derive(Resource)]
-pub struct Catalog(pub BTreeMap<Item, Definition>);
+pub struct Catalog(pub BTreeMap<Item, Definition>, Bag);
 impl Catalog {
     pub fn load(path: &str) -> Result<Self, String> {
         let items: Vec<Definition> = game_core::read_ron(path)?;
@@ -38,24 +41,43 @@ impl Catalog {
                 || row.name.trim().is_empty()
                 || !(1..=CHEST).contains(&row.grams)
                 || row.stack == 0
+                || row
+                    .buy
+                    .is_some_and(|price| !(1..=super::shop::PURSE).contains(&price))
                 || defs.insert(id, row).is_some()
             {
                 return Err(format!("{path}: duplicate or invalid item {id}"));
             }
         }
-        let catalog = Self(defs);
-        if !catalog
-            .0
-            .get(&5)
-            .is_some_and(|d| d.variable_weight && d.perch.is_some_and(|p| p.valid()))
-        {
-            return Err(format!("{path}: invalid perch settings for item 5"));
+        let mut stock = Bag::default();
+        for (d, slot) in defs.values().filter(|d| d.buy.is_some()).zip(0..) {
+            let unit = Instance::new(d.id, d.grams);
+            stock.0.insert(d.id.into(), Instance { slot, ..unit });
         }
+        if stock.0.len() > usize::from(SLOTS) {
+            return Err(format!("{path}: too many goods for the shop"));
+        }
+        for d in defs.values() {
+            if let Some(fish) = &d.fish
+                && !(d.variable_weight && fish.valid())
+            {
+                return Err(format!("{path}: invalid fish settings for item {}", d.id));
+            }
+        }
+        if !defs.values().any(|d| d.fish.is_some()) {
+            return Err(format!("{path}: no fish"));
+        }
+        let catalog = Self(defs, stock);
         if !(1..=8).all(|id| catalog.0.contains_key(&id)) || !Camp::fresh(&catalog).valid(&catalog)
         {
             return Err(format!("{path}: invalid starting supplies"));
         }
         Ok(catalog)
+    }
+
+    /// The shop's shelf. The serial number of an article is its item number.
+    pub fn stock(&self) -> &Bag {
+        &self.1
     }
 }
 /// Serial numbers are scoped to a world. The low command byte selects the action.
@@ -162,6 +184,7 @@ pub enum Target {
     Wood,
     Chest,
     Service,
+    Shop,
 }
 pub fn target(pos: Vec3) -> Option<Target> {
     if pos.distance(PILE) <= 2.35 {
@@ -170,6 +193,8 @@ pub fn target(pos: Vec3) -> Option<Target> {
         Some(Target::Chest)
     } else if pos.distance(SERVICE_POINT) <= 2.35 {
         Some(Target::Service)
+    } else if pos.xz().distance(crate::wilds::village::SHOP) <= 3. {
+        Some(Target::Shop)
     } else {
         None
     }
@@ -186,10 +211,17 @@ pub enum Action {
     Service,
     /// Use a carried item on the nearest machine.
     Use(Serial),
+    Buy(Item),
+    Sell(Serial),
+    /// Sell every fish in the backpack.
+    SellAll,
 }
 /// Low command bytes after the 144 that move items.
 pub const SERVICE: u8 = 152;
 pub const USE: u8 = 153;
+pub const BUY: u8 = 154;
+pub const SELL: u8 = 155;
+pub const SELL_ALL: u8 = 156;
 impl Action {
     pub fn request(self, seq: u32) -> u64 {
         let op = match self {
@@ -197,6 +229,9 @@ impl Action {
             Self::Gather => 1,
             Self::Service => u64::from(SERVICE),
             Self::Use(id) => u64::from(USE) | (u64::from(id) << 8),
+            Self::Buy(kind) => u64::from(BUY) | (u64::from(kind) << 8),
+            Self::Sell(id) => u64::from(SELL) | (u64::from(id) << 8),
+            Self::SellAll => u64::from(SELL_ALL),
             Self::Move(id, to, chest) => {
                 (u64::from(id) << 8) | (8 + u64::from(to) + if chest { 72 } else { 0 })
             }
@@ -212,6 +247,9 @@ pub struct Member {
     pub pack: Bag,
     pub ack: u32,
     pub success: bool,
+    /// Kronor.
+    #[serde(default)]
+    pub money: u32,
     #[serde(default)]
     pub line: super::fishing::Line,
 }
@@ -255,7 +293,7 @@ impl Camp {
         }
     }
     pub fn valid(&self, defs: &Catalog) -> bool {
-        super::fishing::valid(self)
+        super::fishing::valid(self, defs)
             && self.logs <= 12
             && self.sleds.len() <= game_network::CAPACITY
             && self.sleds.values().all(super::sled::Sled::valid)
@@ -265,7 +303,10 @@ impl Camp {
             )
             && self.chest.valid(defs, CHEST)
             && self.members.len() <= game_network::CAPACITY
-            && self.members.values().all(|m| m.pack.valid(defs, PACK))
+            && self
+                .members
+                .values()
+                .all(|m| m.pack.valid(defs, PACK) && m.money <= super::shop::PURSE)
     }
     /// Only call on the host with an authenticated player's simulated position.
     pub fn apply(&mut self, defs: &Catalog, player: u64, at: Vec3, request: u64) -> bool {

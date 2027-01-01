@@ -124,6 +124,9 @@ pub(super) fn draw(
         Some(Target::Service) => {
             let _ = write!(line, "\n{key}   Refuel and repair");
         }
+        Some(Target::Shop) if !panel.open => {
+            let _ = write!(line, "\n{key}   Open shop  ({} kr)", me.money);
+        }
         Some(Target::Chest) if !panel.open => {
             let _ = write!(line, "\n{key}   Open supply cache");
         }
@@ -134,7 +137,7 @@ pub(super) fn draw(
     }
     if !panel.open
         && !machines.carries(player)
-        && let Some(hint) = fishing::hint(&camp, me, pose.translation)
+        && let Some(hint) = fishing::hint(&camp, &defs, me, pose.translation)
     {
         let _ = write!(line, "\n{hint}");
     }

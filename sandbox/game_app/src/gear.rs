@@ -4,6 +4,7 @@ mod grid;
 mod icons;
 pub(crate) mod inventory;
 pub(crate) mod model;
+mod shop;
 pub(crate) mod sled;
 mod slots;
 mod state;
@@ -168,12 +169,20 @@ fn nearby(pose: &Transform, riding: bool) -> Option<Target> {
         target(pose.translation)
     }
 }
+/// The bag that the backpack is shown together with.
+fn beside<'a>(at: Option<Target>, camp: &'a Camp, defs: &'a Catalog) -> Option<&'a Bag> {
+    match at {
+        Some(Target::Chest) => Some(&camp.chest),
+        Some(Target::Shop) => Some(defs.stock()),
+        _ => None,
+    }
+}
 fn input(
     keys: Res<ButtonInput<KeyCode>>,
     devices: inventory::Devices,
     mut ride: ResMut<RideActions>,
     (players, machines): (LocalWalker, Snowmobiles),
-    camp: Res<Camp>,
+    (camp, defs): (Res<Camp>, Res<Catalog>),
     (mut panel, mut request): (ResMut<Panel>, ResMut<Request>),
     #[cfg(feature = "debug-tools")] debug: Option<Res<game_app::debug_input::DebugControls>>,
 ) {
@@ -202,7 +211,7 @@ fn input(
                 ride.toggle_ride = false;
                 action = Some(Action::Gather);
             }
-            Some(Target::Chest) => {
+            Some(Target::Chest | Target::Shop) => {
                 ride.toggle_ride = false;
                 panel.open = !panel.open;
                 panel.ui.drag = None;
@@ -219,7 +228,8 @@ fn input(
         && !devices.1.pressed(MouseButton::Right)
         && devices.0.single().is_ok_and(|w| w.focused);
     let at_chest = at == Some(Target::Chest);
-    if let Some(gesture) = inventory::read(devices, &keys, &mut panel, me, &camp, at_chest) {
+    let other = beside(at, &camp, &defs);
+    if let Some(gesture) = inventory::read(devices, &keys, &mut panel, me, other) {
         action = Some(gesture);
     }
     if panel.open {
@@ -230,6 +240,17 @@ fn input(
             && let Some(&id) = camp.chest.0.keys().next()
         {
             action = Some(Action::Take(id));
+        }
+        if at == Some(Target::Shop) {
+            if keys.just_pressed(KeyCode::Enter) {
+                action = Some(Action::SellAll);
+            }
+            action = action.and_then(|action| {
+                shop::gesture(&defs, me, action).unwrap_or_else(|reason| {
+                    panel.notice = reason;
+                    None
+                })
+            });
         }
     }
     let jig = keys.just_pressed(KeyCode::KeyJ);
@@ -359,7 +380,7 @@ fn sync(
             changed = true;
         }
         for (&id, m) in members {
-            changed |= fishing::advance(m, holes, position(id), now, defs.0[&5].perch.unwrap());
+            changed |= fishing::advance(m, holes, position(id), now, &defs);
         }
         for (id, command) in commands {
             // Without an actor the player is out of reach, and the request is refused.
@@ -368,6 +389,8 @@ fn sync(
             let dirty = if matches!(command as u8, SERVICE | USE) {
                 let machine = garage.nearest(at);
                 camp.repair(&garage.tuning, id, at, command, machine)
+            } else if (BUY..=SELL_ALL).contains(&(command as u8)) {
+                camp.trade(&defs, id, at, command)
             } else if (4..=7).contains(&(command as u32)) {
                 camp.fish(&defs, id, at, command, now)
             } else {
@@ -405,6 +428,13 @@ fn sync(
                 (true, _) => "Done",
                 (false, SERVICE) => "Nothing to fix. Park the sled closer",
                 (false, _) => "Not needed, empty or too far from a sled",
+            }
+        } else if (BUY..=SELL_ALL).contains(&(request.command as u8)) {
+            match (m.success, request.command as u8) {
+                (true, BUY) => "Bought",
+                (true, _) => "Sold",
+                (false, BUY) => "No room in the backpack for that",
+                (false, _) => "The shop did not buy that",
             }
         } else if m.success {
             "Item moved"
