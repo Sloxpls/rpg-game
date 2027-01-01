@@ -134,8 +134,10 @@ fn sprint_cannot_cross_a_thin_wall_even_during_long_frames() {
 }
 
 #[test]
-fn action_driven_walker_crosses_uneven_ground_and_steers_less_in_air() {
-    use game_core::{Actions, BodyKind, BoxSize, GroundContact, Locomotion, Player, Walkable};
+fn action_driven_walker_crosses_uneven_ground_and_steers_less_in_air_without_a_sled() {
+    use game_core::{
+        Actions, BodyKind, BoxSize, GroundContact, Locomotion, Player, Snowmobile, Walkable,
+    };
     let mut app = App::new();
     app.add_plugins((
         MinimalPlugins,
@@ -175,11 +177,13 @@ fn action_driven_walker_crosses_uneven_ground_and_steers_less_in_air() {
     app.insert_resource(Actions {
         movement: Vec2::X,
         slow: true,
+        toggle_ride: true,
         ..default()
     });
     let mut peak = 0.0_f32;
     for _ in 0..150 {
         app.update();
+        assert!(app.world().get::<Snowmobile>(id).is_none());
         peak = peak.max(pos(&app).y);
     }
     assert!(

@@ -9,7 +9,7 @@ pub mod debug;
 mod contacts;
 mod controller;
 mod queries;
-pub use controller::ControllerPlugin;
+pub use controller::{ControllerPlugin, LimitPlayerMotion};
 mod settings;
 pub use queries::{Hit, SceneQuery};
 pub use settings::PhysicsSettings;

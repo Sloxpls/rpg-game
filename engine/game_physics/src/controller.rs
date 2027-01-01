@@ -2,6 +2,11 @@ use super::*;
 use game_core::{GroundContact, MotionRequest, Player, SteerPlayer};
 
 pub struct ControllerPlugin;
+
+/// Adjust steering requests after capsule resize and before collision resolution.
+#[derive(SystemSet, Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct LimitPlayerMotion;
+
 impl Plugin for ControllerPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Limits>()
@@ -9,12 +14,8 @@ impl Plugin for ControllerPlugin {
                 Update,
                 attach.after(game_core::SpawnPlayer).before(SteerPlayer),
             )
-            .add_systems(
-                Update,
-                (resize, sled_clearance, move_player)
-                    .chain()
-                    .after(SteerPlayer),
-            );
+            .configure_sets(Update, LimitPlayerMotion.after(resize).before(move_player))
+            .add_systems(Update, (resize, move_player).chain().after(SteerPlayer));
     }
 }
 
@@ -118,35 +119,6 @@ fn resize(
         ground.crouched = request.crouch;
         ground.ceiling = false;
         commands.entity(id).insert(capsule(request.crouch));
-    }
-}
-
-// Keep the skis and rear track clear of walls in the direction of travel.
-// The regular capsule sweep still owns ground contact, sliding and slopes.
-fn sled_clearance(
-    scene: super::SceneQuery,
-    mut riders: Query<(&Transform, &game_core::Snowmobile, &mut MotionRequest)>,
-) {
-    for (pose, sled, mut request) in &mut riders {
-        if sled.parked.is_some() {
-            continue;
-        }
-        let delta = request.displacement;
-        let Ok(dir) = Dir3::new(Vec3::new(delta.x, 0., delta.y)) else {
-            continue;
-        };
-        let alignment = pose.forward().dot(*dir);
-        let reach = 0.6 + if alignment >= 0. { 1.15 } else { 0.55 } * alignment.abs();
-        let radius = 0.25;
-        let length = delta.length();
-        if let Some(hit) = scene.sphere(
-            pose.translation + Vec3::Y * 1.1,
-            dir,
-            length + reach - radius,
-            radius,
-        ) {
-            request.displacement *= ((hit.distance + radius - reach) / length).clamp(0., 1.);
-        }
     }
 }
 

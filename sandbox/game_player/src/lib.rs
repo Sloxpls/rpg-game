@@ -1,4 +1,6 @@
 //! Sandbox locomotion. Does not read hardware, own a camera or create meshes.
+mod riding;
+
 use bevy::prelude::*;
 use game_core::{
     Actions, BoxSize, NetworkPlay, Phase, Player, RemoteControl, RemotePlayer, Replica,
@@ -205,95 +207,57 @@ fn walk(
             None => (*actions, yaw.0, manual.0),
         };
         let input = actions.movement.clamp_length_max(1.0);
-        let stick_dir = Quat::from_rotation_y(yaw) * Vec3::new(input.x, 0., input.y);
-        let speed = if actions.sprint {
-            settings.sprint_speed
-        } else {
-            settings.walk_speed
-        };
         let mut step_off = Vec2::ZERO;
         let riding = machine.is_some_and(|mut sled| {
             if actions.toggle_ride
                 && dt > 0.
                 && contact.is_none_or(|c| c.normal.is_some() && !c.crouched)
             {
-                match sled.parked {
-                    Some(parked) if parked.translation.distance(transform.translation) > 2. => {
-                        return false;
-                    }
-                    Some(_) => sled.parked = None,
-                    None => {
-                        step_off = (transform.rotation * Vec3::X).xz() * 1.1;
-                        let normal = contact.and_then(|c| c.normal).unwrap_or(Vec3::Y);
-                        sled.parked = Some((*transform).with_rotation(
-                            Quat::from_rotation_arc(Vec3::Y, normal) * transform.rotation,
-                        ));
-                    }
-                }
-                steering.velocity = Vec2::ZERO;
+                step_off = riding::toggle_mount(&mut sled, &transform, contact, &mut steering);
             }
             sled.parked.is_none()
         });
-        let speed = if actions.slow || actions.crouch || contact.is_some_and(|c| c.crouched) {
-            settings.slow_speed
-        } else {
-            speed
-        };
         let aiming = actions.orbit_held && dt > 0.;
-        let dir = if riding {
-            let throttle = (actions.drive - input.y).clamp(-1., 1.);
-            let turn = (actions.turn + input.x).clamp(-1., 1.);
-            let mouse = if aiming { manual } else { 0. };
-            transform.rotation =
-                (Quat::from_rotation_y(mouse - turn * 1.85 * dt) * transform.rotation).normalize();
-            steering.facing = transform.rotation;
-            transform.rotation * Vec3::NEG_Z * throttle
-        } else if actions.drive != 0. || actions.turn != 0. || aiming {
-            let keyboard = -actions.turn * settings.turn_degrees_per_second.to_radians() * dt;
-            let mouse = if aiming { manual } else { 0. };
-            // Integrate heading directly so releasing a key stops angular motion immediately.
-            let rotation = Quat::from_rotation_y(keyboard + mouse) * transform.rotation;
-            transform.rotation = rotation.normalize();
-            steering.facing = transform.rotation;
-            if input != Vec2::ZERO {
-                stick_dir
-            } else {
-                transform.rotation * Vec3::NEG_Z * actions.drive
-            }
+        let mouse = if aiming { manual } else { 0. };
+        let (dir, speed, response) = if riding {
+            riding::drive(&mut transform, &mut steering, actions, input, mouse, dt)
         } else {
-            if input != Vec2::ZERO {
-                steering.facing = Quat::from_rotation_y((-stick_dir.x).atan2(-stick_dir.z));
-            }
-            transform.rotation = transform
-                .rotation
-                .slerp(steering.facing, -(-dt / settings.turn_time).exp_m1());
-            stick_dir
+            let stick_dir = Quat::from_rotation_y(yaw) * Vec3::new(input.x, 0., input.y);
+            let dir = if actions.drive != 0. || actions.turn != 0. || aiming {
+                let keyboard = -actions.turn * settings.turn_degrees_per_second.to_radians() * dt;
+                // Integrate heading directly so releasing a key stops angular motion immediately.
+                let rotation = Quat::from_rotation_y(keyboard + mouse) * transform.rotation;
+                transform.rotation = rotation.normalize();
+                steering.facing = transform.rotation;
+                if input != Vec2::ZERO {
+                    stick_dir
+                } else {
+                    transform.rotation * Vec3::NEG_Z * actions.drive
+                }
+            } else {
+                if input != Vec2::ZERO {
+                    steering.facing = Quat::from_rotation_y((-stick_dir.x).atan2(-stick_dir.z));
+                }
+                transform.rotation = transform
+                    .rotation
+                    .slerp(steering.facing, -(-dt / settings.turn_time).exp_m1());
+                stick_dir
+            };
+            let speed = if actions.slow || actions.crouch || contact.is_some_and(|c| c.crouched) {
+                settings.slow_speed
+            } else if actions.sprint {
+                settings.sprint_speed
+            } else {
+                settings.walk_speed
+            };
+            let response = if dir == Vec3::ZERO {
+                settings.steering_time * 0.55
+            } else {
+                settings.steering_time
+            };
+            (dir, speed, response)
         };
         let start = transform.translation.xz();
-        let speed = if riding {
-            if actions.brake {
-                0.
-            } else if actions.drive - input.y < 0. {
-                6.
-            } else {
-                16.
-            }
-        } else {
-            speed
-        };
-        let response = if riding {
-            if actions.brake {
-                0.09
-            } else if dir == Vec3::ZERO {
-                0.7
-            } else {
-                0.38
-            }
-        } else if dir == Vec3::ZERO {
-            settings.steering_time * 0.55
-        } else {
-            settings.steering_time
-        };
         let response = if contact.is_some_and(|c| c.normal.is_none()) {
             response / settings.air_control
         } else {

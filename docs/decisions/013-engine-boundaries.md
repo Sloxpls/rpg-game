@@ -18,6 +18,8 @@ A candidate in `engine/` remains provisional while it contains the specific depe
 
 ## Example of a later split
 
+The first M1.02 change keeps sled clearance in the app. The physics controller provides `LimitPlayerMotion` between capsule resize and motion resolution, and the app uses the existing sphere query there. This keeps the sled dimensions with the consumer and allows a headless walker to compose the controller without the clearance system. The shared mounted state still serves player spawning and presentation.
+
 Today `game_world` and `game_player` agree on `game_core::SnowmobileStart`. Simply moving that type to `game_player` would force the world loader to import a sibling, violating the current check. Instead, the world loader could expose a sandbox spawn descriptor and the app could pass the mounted start to the player plugin before `SpawnPlayer`. Test the first frame and re-entry so that this bridge cannot create a second actor or mount a guest.
 
 Apply the same test to a proposed shared capability. If both games need to interact with nearby objects, the engine can supply a distance or line-of-sight query. Each game chooses eligible targets, costs and outcomes. Only move selection rules into shared gameplay once the two uses agree. Keep the dependency direction explicit.

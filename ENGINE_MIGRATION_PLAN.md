@@ -27,7 +27,7 @@ The audit at `28cfc59` found nine packages in one workspace, one desktop binary 
 | `game_core` | [`engine/game_core`](engine/game_core/) | Keep shared contracts small. Move sandbox phases, ride state, session policy and game-specific actions to their owners. |
 | `game_camera` | [`engine/game_camera`](engine/game_camera/) | Reuse orbit math. Let the consumer select the target instead of assuming a local `Player` without `RemotePlayer`. |
 | `game_input` | [`engine/game_input`](engine/game_input/) | Separate device sampling from the sandbox bindings that map jump to brake and E to ride. |
-| `game_physics` | [`engine/game_physics`](engine/game_physics/) | Keep Avian, queries and capsule resolution. Separate the sled clearance rule and the choice of which actors simulate locally. |
+| `game_physics` | [`engine/game_physics`](engine/game_physics/) | Keep Avian, queries and capsule resolution. M1.02 moved sled clearance to the app. The choice of which actors simulate locally still needs separation. |
 | `game_rendering` | [`engine/game_rendering`](engine/game_rendering/) | Retain material loading, quality and GPU utilities. Isolate the avatar, sled model, grass selection and scene defaults. |
 | `game_world` | [`sandbox/game_world`](sandbox/game_world/) | The box schema, area path, walkable start and mounted flag describe this sandbox. Extract shared loading only when another world needs it. |
 | `game_player` | [`sandbox/game_player`](sandbox/game_player/) | Walking, riding, bounds and guest spawning share code. Separate walking from vehicle and session decisions with parity tests. |

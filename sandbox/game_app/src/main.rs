@@ -6,6 +6,7 @@ mod menu;
 mod multiplayer;
 #[cfg(feature = "profile-systems")]
 mod profiler;
+mod riding;
 
 use bevy::prelude::*;
 use game_camera::OrbitPlugin;
@@ -133,6 +134,10 @@ fn build_area(
     app.add_systems(
         PostUpdate,
         camera_clearance.in_set(game_camera::CheckSightLine),
+    );
+    app.add_systems(
+        Update,
+        riding::sled_clearance.in_set(game_physics::LimitPlayerMotion),
     );
     if shader_preview {
         app.add_plugins(game_rendering::ShaderPreviewPlugin);

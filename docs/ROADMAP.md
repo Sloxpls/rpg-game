@@ -2,7 +2,7 @@
 
 **M1.01 · Package move verified.** Five packages now live in `engine/` and four in `sandbox/`. The [package map](../ENGINE_MIGRATION_PLAN.md#step-2-package-move) describes what each package still owns. Winter Valley remains the playable sandbox.
 
-**Next proposed batch — M1.02, isolate riding from walking.** Await owner approval. Start with a walking test that omits sled state and use the winter drive as the riding baseline. MP.04 remains open for public relay and two-network testing.
+**M1.02 · Sandbox policy separation in progress.** The riding batch moved sled clearance to the app and covered headless walking without sled state. Review the remaining ownership of mounted start, input bindings and presentation in subsequent batches. MP.04 remains open for public relay and two-network testing.
 
 [Architecture](ARCHITECTURE.md) · [Module map](MODULES.md) · [Development checks](DEVELOPMENT.md#full-verification) · [Decision 013](decisions/013-engine-boundaries.md) · [Existing checkpoints](#existing-checkpoints)
 
@@ -19,7 +19,7 @@
 | Milestone | Outcome | Status and related work |
 | --- | --- | --- |
 | M0 | [Audit](../ENGINE_MIGRATION_PLAN.md#step-1-audit) and [boundary proposal](decisions/013-engine-boundaries.md) | Review complete. |
-| M1 | [Workspace and consumer boundaries](#m1-workspace-and-consumer-boundaries) | M1.01 verified. M1.02 proposed next. Preserve phases 0–4, graphics through 5.27 and walking co-op. |
+| M1 | [Workspace and consumer boundaries](#m1-workspace-and-consumer-boundaries) | M1.01 verified. M1.02 in progress. Preserve phases 0–4, graphics through 5.27 and walking co-op. |
 | M2 | [Physics validation](#m2-through-m5-simulation) | Extend phase 3 with measurements and missing cases. |
 | M3 | Reusable mechanics | Compare with current winter driving. Requires M2 evidence. |
 | M4 | Object definitions and characters | Build from 4, 6, 7 and 11. |
@@ -38,6 +38,8 @@
 **M1.01 verification on Windows against `f96d0b8`.** All 44 Rust files, the lockfile, configuration, content and assets matched by hash. After normalizing paths, Cargo reported the same nine packages, 14 targets, 14 local dependencies and features. Workspace, architecture, headless and feature checks passed before and after the move. Both runs passed 73 regular tests and all ten desktop probes run separately, including local host and guest windows. Both launchers worked.
 
 All nine winter positions and parked states, 30 camera measurements and six framing images matched exactly. Live overlays and session startup varied with timing. The public-relay diagnostic stays separate under MP.04.
+
+**M1.02 riding batch.** The sandbox player owns mounted controls and parking in its riding module. The app supplies sled clearance between capsule resize and motion resolution. A headless regression test walks across uneven ground with no sled state, even with ride input. The desktop winter probe matched all nine recorded positions, parked states and course screenshots from M1.01. Mounted spawn and sled presentation still use shared sled state. Other ownership changes remain open.
 
 ## M2 through M5 simulation
 
