@@ -109,13 +109,13 @@ impl Steering {
 
 fn spawn(
     mut commands: Commands,
-    surfaces: Query<(&Transform, &BoxSize), Added<Walkable>>,
+    surfaces: Query<(&Transform, &BoxSize, Has<game_core::SnowmobileStart>), Added<Walkable>>,
     settings: Res<Movement>,
 ) {
-    for (surface, size) in &surfaces {
+    for (surface, size, ride) in &surfaces {
         let center = surface.translation.xz();
         let half = (size.0.xz() * 0.5 - Vec2::splat(settings.edge_margin)).max(Vec2::ZERO);
-        commands.spawn((
+        let mut player = commands.spawn((
             DespawnOnExit(Phase::Sandbox),
             Player,
             Steering::default(),
@@ -125,6 +125,9 @@ fn spawn(
             },
             Transform::from_translation(surface.translation + Vec3::Y * size.0.y * 0.5),
         ));
+        if ride {
+            player.insert(game_core::Snowmobile::default());
+        }
     }
 }
 
@@ -134,6 +137,7 @@ type Walker<'a> = (
     &'a mut Steering,
     Option<&'a mut game_core::MotionRequest>,
     Option<&'a game_core::GroundContact>,
+    Option<&'a mut game_core::Snowmobile>,
 );
 
 fn walk(
@@ -152,14 +156,45 @@ fn walk(
         settings.walk_speed
     };
     let dt = time.delta_secs();
-    for (mut transform, bounds, mut steering, request, contact) in &mut players {
+    for (mut transform, bounds, mut steering, request, contact, machine) in &mut players {
+        let mut step_off = Vec2::ZERO;
+        let riding = machine.is_some_and(|mut sled| {
+            if actions.toggle_ride
+                && dt > 0.
+                && contact.is_none_or(|c| c.normal.is_some() && !c.crouched)
+            {
+                match sled.parked {
+                    Some(parked) if parked.translation.distance(transform.translation) > 2. => {
+                        return false;
+                    }
+                    Some(_) => sled.parked = None,
+                    None => {
+                        step_off = (transform.rotation * Vec3::X).xz() * 1.1;
+                        let normal = contact.and_then(|c| c.normal).unwrap_or(Vec3::Y);
+                        sled.parked = Some((*transform).with_rotation(
+                            Quat::from_rotation_arc(Vec3::Y, normal) * transform.rotation,
+                        ));
+                    }
+                }
+                steering.velocity = Vec2::ZERO;
+            }
+            sled.parked.is_none()
+        });
         let speed = if actions.slow || actions.crouch || contact.is_some_and(|c| c.crouched) {
             settings.slow_speed
         } else {
             speed
         };
         let aiming = actions.orbit_held && dt > 0.;
-        let dir = if actions.drive != 0. || actions.turn != 0. || aiming {
+        let dir = if riding {
+            let throttle = (actions.drive - input.y).clamp(-1., 1.);
+            let turn = (actions.turn + input.x).clamp(-1., 1.);
+            let mouse = if aiming { manual.0 } else { 0. };
+            transform.rotation =
+                (Quat::from_rotation_y(mouse - turn * 1.85 * dt) * transform.rotation).normalize();
+            steering.facing = transform.rotation;
+            transform.rotation * Vec3::NEG_Z * throttle
+        } else if actions.drive != 0. || actions.turn != 0. || aiming {
             let keyboard = -actions.turn * settings.turn_degrees_per_second.to_radians() * dt;
             let mouse = if aiming { manual.0 } else { 0. };
             // Integrate heading directly so releasing a key stops angular motion immediately.
@@ -181,7 +216,26 @@ fn walk(
             stick_dir
         };
         let start = transform.translation.xz();
-        let response = if dir == Vec3::ZERO {
+        let speed = if riding {
+            if actions.brake {
+                0.
+            } else if actions.drive - input.y < 0. {
+                6.
+            } else {
+                16.
+            }
+        } else {
+            speed
+        };
+        let response = if riding {
+            if actions.brake {
+                0.09
+            } else if dir == Vec3::ZERO {
+                0.7
+            } else {
+                0.38
+            }
+        } else if dir == Vec3::ZERO {
             settings.steering_time * 0.55
         } else {
             settings.steering_time
@@ -191,7 +245,7 @@ fn walk(
         } else {
             response
         };
-        let next = start + steering.advance(dir.xz() * speed, dt, response);
+        let next = start + step_off + steering.advance(dir.xz() * speed, dt, response);
         let end = next.clamp(bounds.min, bounds.max);
         if end.x != next.x {
             steering.velocity.x = 0.;
@@ -201,8 +255,8 @@ fn walk(
         }
         if let Some(mut request) = request {
             request.displacement = end - start;
-            request.crouch = actions.crouch;
-            request.jump_speed = if actions.jump {
+            request.crouch = !riding && actions.crouch;
+            request.jump_speed = if !riding && actions.jump {
                 settings.jump_speed
             } else {
                 0.

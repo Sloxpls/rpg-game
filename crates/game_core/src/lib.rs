@@ -31,6 +31,15 @@ pub struct Walkable;
 #[derive(Component)]
 pub struct Player;
 
+/// A parked machine keeps its world pose while the rider walks away.
+#[derive(Component, Default)]
+pub struct Snowmobile {
+    pub parked: Option<Transform>,
+}
+
+#[derive(Component)]
+pub struct SnowmobileStart;
+
 #[derive(Component)]
 pub struct MainCamera;
 
@@ -50,6 +59,8 @@ pub struct Actions {
     pub sprint: bool,
     pub slow: bool,
     pub jump: bool,
+    pub toggle_ride: bool,
+    pub brake: bool,
     pub crouch: bool,
     pub orbit_held: bool,
     pub orbit: Vec2,

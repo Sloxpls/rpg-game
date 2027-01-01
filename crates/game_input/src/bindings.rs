@@ -13,7 +13,13 @@ pub struct Bindings {
     pub(super) jump: KeyCode,
     pub(super) crouch: Vec<KeyCode>,
     pub(super) preset: KeyCode,
+    #[serde(default = "ride_key")]
+    pub(super) ride: KeyCode,
     pub(super) dead_zone: f32,
+}
+
+fn ride_key() -> KeyCode {
+    KeyCode::KeyE
 }
 
 impl Default for Bindings {
@@ -29,6 +35,7 @@ impl Default for Bindings {
             jump: Space,
             crouch: vec![ControlLeft, ControlRight],
             preset: KeyC,
+            ride: ride_key(),
             dead_zone: 0.18,
         }
     }
@@ -53,6 +60,7 @@ impl Bindings {
             self.slow,
             self.jump,
             self.preset,
+            self.ride,
         ]
         .iter()
         .chain(&self.sprint)

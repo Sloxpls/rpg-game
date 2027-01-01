@@ -63,6 +63,8 @@ fn read_controls(
         turn: keyboard.x,
         drive: -keyboard.y,
         jump: keys.just_pressed(bindings.jump),
+        toggle_ride: keys.just_pressed(bindings.ride),
+        brake: keys.pressed(bindings.jump),
         slow: keys.pressed(bindings.slow),
         crouch: bindings.crouch.iter().any(|key| keys.pressed(*key)),
         sprint: bindings.sprint.iter().any(|key| keys.pressed(*key)),

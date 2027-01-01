@@ -3,6 +3,6 @@
     sprint: [ShiftLeft, ShiftRight],
     slow: AltLeft, jump: Space,
     crouch: [ControlLeft, ControlRight],
-    preset: KeyC,
+    preset: KeyC, ride: KeyE,
     dead_zone: 0.18,
 )

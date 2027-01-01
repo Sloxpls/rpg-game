@@ -30,21 +30,32 @@ fn context(module: &str, content: &str, error: String) -> String {
 fn build_app(visible: bool) -> Result<App, String> {
     let settings = display::Settings::load("config/window.ron")
         .map_err(|e| context("game_app", "config/window.ron", e))?;
-    build_configured(visible, settings)
+    build_area(visible, settings, "assets", "winter")
 }
 
+#[cfg(all(test, feature = "debug-tools"))]
 fn build_configured(visible: bool, settings: display::Settings) -> Result<App, String> {
     build_with_assets(visible, settings, "assets")
 }
 
+#[cfg(all(test, feature = "debug-tools"))]
 fn build_with_assets(
     visible: bool,
     settings: display::Settings,
     asset_root: &str,
 ) -> Result<App, String> {
+    build_area(visible, settings, asset_root, "meadow")
+}
+
+fn build_area(
+    visible: bool,
+    settings: display::Settings,
+    asset_root: &str,
+    id: &str,
+) -> Result<App, String> {
     let quality = settings.graphics.quality()?;
     let shader_preview = settings.graphics.shader_preview;
-    let area = Area::load("meadow").map_err(|e| context("game_world", "meadow", e))?;
+    let area = Area::load(id).map_err(|e| context("game_world", id, e))?;
     let window = settings.window(visible);
     // All sandbox content is resolved from the workspace working directory.
     // Bevy otherwise bases its asset root on CARGO_MANIFEST_DIR or the executable.

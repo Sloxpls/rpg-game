@@ -65,3 +65,7 @@ Keyboard A/D uses turn_degrees_per_second (150 by default). W/S drives along the
 Movement settings use metres and seconds. Slow speed is 2 m/s, ordinary travel is 4 m/s and sprinting is 8 m/s. The launch speed is 5 m/s. Air control scales steering response to 22 percent by default. The physics adapter keeps a 0.35 m radius and changes capsule height from 1.8 to 1.2 m when crouching. An upward sweep checks headroom before standing.
 
 The controller section of physics.ron limits slopes to 45 degrees, steps to 0.25 m and downward snap to 0.18 m by default. GroundContact exposes the surface normal, headroom and movement state. The visual rig reads those states and eases back from a landing over the next few frames. MovingPlatform on a box takes a constant translation velocity in m/s. Rotation and network synchronization remain outside this controller.
+
+## Snowmobile
+
+The area supplies the mounted start. game_input maps controls to actions and game_player handles riding, braking and parking. game_physics sweeps the existing controller and checks clearance in the direction of travel. game_rendering poses the rider and draws the sled. A parked sled has no separate physics body.

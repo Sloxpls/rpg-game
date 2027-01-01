@@ -18,6 +18,10 @@ struct Object {
     dynamic: bool,
     #[serde(default)]
     walkable: bool,
+    #[serde(default)]
+    pitch_degrees: f32,
+    #[serde(default)]
+    snowmobile: bool,
 }
 
 impl Area {
@@ -39,6 +43,9 @@ impl Area {
         }
         for (i, obj) in self.objects.iter().enumerate() {
             if (obj.walkable && (obj.dynamic || obj.size[0] < 2. || obj.size[2] < 2.))
+                || (obj.snowmobile && !obj.walkable)
+                || !(-45.0..=45.0).contains(&obj.pitch_degrees)
+                || (obj.walkable && obj.pitch_degrees != 0.)
                 || !valid_id(&obj.material)
                 || !obj.center.iter().all(|v| v.is_finite())
                 || !obj.size.iter().all(|v| v.is_finite() && *v > 0.0)
@@ -71,7 +78,8 @@ fn spawn_area(mut commands: Commands, area: Res<Area>) {
     for obj in &area.objects {
         let mut entity = commands.spawn((
             DespawnOnExit(Phase::Sandbox),
-            Transform::from_translation(obj.center.into()),
+            Transform::from_translation(obj.center.into())
+                .with_rotation(Quat::from_rotation_x(obj.pitch_degrees.to_radians())),
             BoxSize(obj.size.into()),
             SurfaceMaterial(obj.material.clone()),
             if obj.dynamic {
@@ -82,6 +90,9 @@ fn spawn_area(mut commands: Commands, area: Res<Area>) {
         ));
         if obj.walkable {
             entity.insert(Walkable);
+        }
+        if obj.snowmobile {
+            entity.insert(game_core::SnowmobileStart);
         }
     }
 }
@@ -94,6 +105,12 @@ mod tests {
     fn rejects_invalid_geometry() {
         let mut area: Area = read_ron("../../content/areas/test.ron").unwrap();
         assert!(area.validate("test").is_ok());
+        area.objects[0].pitch_degrees = f32::NAN;
+        assert!(area.validate("test").is_err());
+        area.objects[0].pitch_degrees = 0.;
+        area.objects[0].snowmobile = true;
+        assert!(area.validate("test").is_err());
+        area.objects[0].snowmobile = false;
         area.objects[0].size[0] = 0.0;
         assert!(area.validate("test").is_err());
     }

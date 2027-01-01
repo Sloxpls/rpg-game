@@ -277,3 +277,7 @@ Run `cargo test -p game_app --bin game_app sprint_cannot_cross` for a 2 cm wall 
 The GPU smoke test exercises the F5 commands for a live resize from 1280 × 720 to 3440 × 1440, a VSync request change and a 30 FPS cap. It times 30 frames, captures debug-smoke-815.png and restores the original size. The frame limiter sleeps on real time at the end of the app schedule. A busy renderer, the operating system timer resolution and VSync can all lower the observed rate.
 
 The window component test checks three display modes and invalid requests. For an interactive monitor check use F5 and enter `mode borderless`, `mode fullscreen` and `mode windowed`. Check the taskbar, input focus and the restored client size.
+
+## Winter drive smoke test
+
+Run `cargo test -p game_app --bin game_app winter_drive -- --ignored --nocapture` with a graphics adapter and desktop session. Inspect `target/winter-*.png` for the hill climb, wall stop, dismount, remount, camera views and collision overlay. The original debug window test still uses the meadow.

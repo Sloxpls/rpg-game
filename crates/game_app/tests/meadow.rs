@@ -335,3 +335,73 @@ fn keyboard_heading_and_mouse_steering_survive_camera_follow() {
         assert!((pose(&app).translation - aimed.translation).dot(*aimed.forward()) > 3.);
     }
 }
+
+#[test]
+fn winter_ride_brakes_parks_and_resets_on_reentry() {
+    use game_core::{Actions, Snowmobile};
+    let area: Area = read_ron("../../content/areas/winter.ron").unwrap();
+    let mut app = App::new();
+    app.add_plugins((MinimalPlugins, StatesPlugin))
+        .insert_resource(area)
+        .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_secs_f64(
+            1. / 60.,
+        )))
+        .add_plugins((
+            WorldPlugin,
+            PlayerPlugin::load("../../config/movement.ron").unwrap(),
+        ));
+    for _ in 0..4 {
+        app.update();
+    }
+    let pose = |app: &mut App| {
+        let world = app.world_mut();
+        let (transform, sled) = world
+            .query::<(&Transform, &Snowmobile)>()
+            .single(world)
+            .unwrap();
+        (transform.translation, sled.parked)
+    };
+    assert_eq!(pose(&mut app), (Vec3::ZERO, None));
+    app.world_mut().resource_mut::<Actions>().drive = 1.;
+    for _ in 0..60 {
+        app.update();
+    }
+    let moving = pose(&mut app).0;
+    assert!(moving.z < -9.);
+    app.world_mut().resource_mut::<Actions>().brake = true;
+    for _ in 0..45 {
+        app.update();
+    }
+    assert!(pose(&mut app).0.distance(moving) < 1.6);
+    app.insert_resource(Actions {
+        toggle_ride: true,
+        ..default()
+    });
+    app.update();
+    let parked = pose(&mut app).1.unwrap();
+    app.insert_resource(Actions {
+        drive: -1.,
+        ..default()
+    });
+    for _ in 0..60 {
+        app.update();
+    }
+    app.insert_resource(Actions {
+        toggle_ride: true,
+        ..default()
+    });
+    app.update();
+    assert_eq!(pose(&mut app).1, Some(parked));
+    app.world_mut()
+        .resource_mut::<NextState<Phase>>()
+        .set(Phase::Loading);
+    app.update();
+    let world = app.world_mut();
+    assert_eq!(world.query::<&Snowmobile>().iter(world).count(), 0);
+    app.insert_resource(Actions::default());
+    app.world_mut()
+        .resource_mut::<NextState<Phase>>()
+        .set(Phase::Sandbox);
+    app.update();
+    assert_eq!(pose(&mut app), (Vec3::ZERO, None));
+}

@@ -137,7 +137,9 @@ fn shader_probe() {
 #[ignore = "requires a desktop GPU and workspace working directory"]
 fn debug_window() {
     std::env::set_current_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/../..")).unwrap();
-    run_smoke(build_app(false).unwrap());
+    run_smoke(
+        build_configured(false, display::Settings::load("config/window.ron").unwrap()).unwrap(),
+    );
 }
 
 #[test]
@@ -818,4 +820,96 @@ fn drive(
             AppExit::error()
         });
     }
+}
+
+#[test]
+#[ignore = "requires a desktop GPU"]
+fn winter_drive() {
+    std::env::set_current_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/../..")).unwrap();
+    let mut app = build_app(false).unwrap();
+    app.insert_resource(bevy::time::TimeUpdateStrategy::ManualDuration(
+        std::time::Duration::from_secs_f64(1. / 60.),
+    ));
+    app.add_systems(
+        PreUpdate,
+        (|mut frame: Local<u32>, mut keys: ResMut<ButtonInput<KeyCode>>| {
+            *frame += 1;
+            match *frame {
+                60 => {
+                    keys.press(KeyCode::KeyW);
+                }
+                295 => {
+                    keys.release(KeyCode::KeyW);
+                    keys.press(KeyCode::Space);
+                }
+                310 => {
+                    keys.release(KeyCode::Space);
+                    keys.press(KeyCode::KeyE);
+                }
+                311 => {
+                    keys.release(KeyCode::KeyE);
+                    keys.press(KeyCode::KeyS);
+                }
+                334 => {
+                    keys.release(KeyCode::KeyS);
+                }
+                355 => {
+                    keys.press(KeyCode::KeyE);
+                }
+                356 => {
+                    keys.release(KeyCode::KeyE);
+                    keys.press(KeyCode::KeyS);
+                    keys.press(KeyCode::KeyD);
+                }
+                400 => {
+                    keys.release(KeyCode::KeyD);
+                    keys.release(KeyCode::KeyS);
+                }
+                410 | 450 => {
+                    keys.press(KeyCode::KeyC);
+                }
+                411 | 451 => {
+                    keys.release(KeyCode::KeyC);
+                }
+                485 => {
+                    keys.press(KeyCode::F2);
+                }
+                _ => (),
+            }
+        })
+        .after(bevy::input::InputSystems)
+        .before(game_core::ReadActions),
+    );
+    app.add_systems(
+        Last,
+        |mut frame: Local<u32>,
+         riders: Query<(&Transform, &game_core::Snowmobile)>,
+         mut commands: Commands,
+         mut exit: MessageWriter<AppExit>| {
+            *frame += 1;
+            if matches!(*frame, 50 | 130 | 170 | 280 | 345 | 405 | 445 | 480 | 510) {
+                let (pose, sled) = riders.single().unwrap();
+                println!(
+                    "{} {:?} parked={}",
+                    *frame,
+                    pose.translation,
+                    sled.parked.is_some()
+                );
+                commands
+                    .spawn(Screenshot::primary_window())
+                    .observe(save_to_disk(format!("target/winter-{}.png", *frame)));
+                match *frame {
+                    170 => assert!(pose.translation.y > 2.7),
+                    280 => assert!((-46.9..-46.6).contains(&pose.translation.z)),
+                    345 => assert!(sled.parked.is_some()),
+                    405 => assert!(sled.parked.is_none() && pose.translation.x.abs() > 0.4),
+                    _ => (),
+                }
+            }
+            if *frame == 535 {
+                exit.write(AppExit::Success);
+            }
+        },
+    );
+    assert_eq!(app.run(), AppExit::Success);
 }
