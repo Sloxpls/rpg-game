@@ -18,7 +18,6 @@ pub(super) struct Rig {
     carry: f32,
     speed: f32,
     depth: f32,
-    seed: u32,
 }
 
 #[derive(Component)]
@@ -50,25 +49,7 @@ const DISTANCE_BEAM: Headlight = Headlight {
 };
 const FULL_BEAM_SPEED: f32 = 24.;
 
-#[derive(Component)]
-pub(super) struct Snow {
-    body: Entity,
-    slot: u32,
-    /// Seconds left to live.
-    life: f32,
-    size: f32,
-    velocity: Vec3,
-    spin: Vec3,
-    /// Height of the snow where the clump was thrown up.
-    floor: f32,
-}
-
 const LUGS: usize = 22;
-/// Snow clumps per machine, and how many of them fly up per metre in shallow snow.
-const POOL: u32 = 240;
-const FLAKES_PER_METRE: f32 = 7.;
-/// Seconds a clump takes to melt into the snow after it lands.
-const MELT: f32 = 0.35;
 const RUN: f32 = 1.25;
 const RADIUS: f32 = 0.15;
 const ARC: f32 = PI * RADIUS;
@@ -156,30 +137,6 @@ pub(super) fn build_sled(
             emissive: LinearRgba::rgb(1.3, 0., 0.),
             ..default()
         });
-        let powder = materials.add(StandardMaterial {
-            base_color: Color::srgb(0.95, 0.98, 1.),
-            emissive: LinearRgba::rgb(0.85, 0.95, 1.1),
-            ..default()
-        });
-        for slot in 0..POOL {
-            commands.spawn((
-                Snow {
-                    body,
-                    slot,
-                    life: 0.,
-                    size: 0.,
-                    velocity: Vec3::ZERO,
-                    spin: Vec3::ZERO,
-                    floor: 0.,
-                },
-                DespawnOnExit(game_world::Phase::Sandbox),
-                bevy::light::NotShadowCaster,
-                Mesh3d(cube.clone()),
-                MeshMaterial3d(powder.clone()),
-                Transform::default(),
-                Visibility::Hidden,
-            ));
-        }
         for i in 0..LUGS {
             commands.spawn((
                 ChildOf(body),
@@ -257,6 +214,10 @@ pub(super) fn build_sled(
 }
 
 impl Rig {
+    pub(super) fn snow_output(&self) -> (u32, f32, f32) {
+        (self.emitted, self.speed, self.depth)
+    }
+
     fn advance(&mut self, pose: &Transform, sled: &Snowmobile, dt: f32) {
         self.steering = sled.ski_angle;
         self.skis = sled.skis;
@@ -285,14 +246,16 @@ impl Rig {
         self.travel += travel;
         self.phase = (self.phase + travel).rem_euclid(LOOP);
         self.speed = travel / dt;
-        if self.speed.abs() > 0.45 || sled.slip.abs() > 2. {
-            self.carry += (travel.abs() + sled.slip.abs() * dt)
-                * FLAKES_PER_METRE
-                * (0.3 + sled.sink * 14.).min(4.);
-            self.depth = sled.sink;
-            self.emitted = (self.carry.floor() as u32).min(POOL);
+        self.depth = sled.sink.max(0.);
+        let track_speed = (self.speed + sled.slip).abs();
+        if track_speed > 0.45 {
+            let powder = (self.depth / 0.28).clamp(0., 1.);
+            let rate = (track_speed * (2.5 + powder * 5.5)).min(155.);
+            self.carry += rate * dt.min(0.1);
+            self.emitted = self.carry.floor() as u32;
             self.carry = self.carry.fract();
-            self.seed = self.seed.wrapping_add(self.emitted);
+        } else {
+            self.carry = 0.;
         }
     }
 }
@@ -360,77 +323,6 @@ pub(super) fn animate_parts(
                 }
             }
         }
-    }
-}
-
-// World-space pool. No per-frame entity creation or material allocation.
-pub(super) fn spray(
-    time: Res<Time>,
-    rigs: Query<(&Rig, &Transform), Without<Snow>>,
-    mut particles: Query<(&mut Snow, &mut Transform, &mut Visibility)>,
-) {
-    let dt = time.delta_secs();
-    for (mut snow, mut pose, mut visible) in &mut particles {
-        let Ok((rig, body)) = rigs.get(snow.body) else {
-            continue;
-        };
-        let index = (rig.seed % POOL + POOL - snow.slot) % POOL;
-        if index < rig.emitted {
-            let n = (rig.seed.wrapping_sub(index) % 4096) as f32;
-            let lateral = (n * 2.4).sin();
-            let lift = (n * 1.73).cos() * 0.5 + 0.5;
-            let dir = rig.speed.signum();
-            let strength = (rig.speed.abs() / 16.).min(1.);
-            let deep = (rig.depth / 0.28).min(1.);
-            let back = dir * index as f32 / FLAKES_PER_METRE / (1. + deep * 3.);
-            // In a turn the outer ski throws every third clump to the side.
-            let turn = rig.steering * strength * 6.;
-            let (from, throw) = if n as u32 % 3 == 0 && turn.abs() > 0.15 {
-                let out = -turn.signum();
-                let push = turn.abs().min(1.) * (1. + deep);
-                (
-                    Vec3::new(out * 0.55, 0.06, -0.7 + back),
-                    Vec3::new(out * (1.2 + lift * 2.6) * push, 0.9 + lift * 1.6, 0.4),
-                )
-            } else {
-                let start = if dir > 0. { 1.13 } else { -0.41 };
-                (
-                    Vec3::new(lateral * 0.23, 0.12, start + back),
-                    Vec3::new(
-                        lateral * (1.45 + deep * 0.6),
-                        0.8 + lift * (1.65 + deep * 2.2) + strength,
-                        dir * (0.6 + strength * 2. + lift * deep * 2.),
-                    ),
-                )
-            };
-            pose.translation = body.translation + body.rotation * from;
-            pose.rotation = Quat::from_euler(EulerRot::XYZ, n, n * 1.3, n * 0.7);
-            snow.velocity = body.rotation * throw;
-            snow.spin = Vec3::new(lateral, lift, -lateral) * 9.;
-            // Mostly fine grains with a few larger clumps.
-            snow.size = 0.018 + 0.026 * lift.powi(2) + 0.045 * deep * lift.powi(8);
-            snow.floor = body.translation.y + rig.depth;
-            snow.life = 2.;
-            *visible = Visibility::Inherited;
-        }
-        if snow.life <= 0. {
-            continue;
-        }
-        snow.life -= dt;
-        if snow.life <= 0. {
-            *visible = Visibility::Hidden;
-            continue;
-        }
-        snow.velocity.y -= 9.81 * dt;
-        let step = snow.velocity * dt;
-        if snow.life > MELT {
-            pose.translation += step;
-            pose.rotation = Quat::from_scaled_axis(snow.spin * dt) * pose.rotation;
-            if snow.velocity.y < 0. && pose.translation.y < snow.floor {
-                snow.life = MELT;
-            }
-        }
-        pose.scale = Vec3::splat(snow.size * (snow.life / MELT).min(1.));
     }
 }
 
@@ -539,4 +431,20 @@ fn track_follows_ground_travel_only_and_warning_flashes() {
     rig.advance(&pose, &sled, 0.1);
     assert!(rig.warning.is_none());
     assert!(belt(0, -0.01).translation.distance(belt(0, 0.).translation) < 0.011);
+}
+
+#[test]
+fn track_powder_follows_slip_even_when_machine_is_stuck() {
+    let mut rig = Rig::default();
+    let mut sled = Snowmobile::ridden_by(Entity::PLACEHOLDER);
+    sled.grounded = true;
+    sled.sink = 0.30;
+    sled.slip = 16.;
+    let pose = Transform::default();
+    rig.advance(&pose, &sled, 0.1);
+    rig.advance(&pose, &sled, 0.1);
+    assert!(rig.snow_output().0 > 0);
+    sled.grounded = false;
+    rig.advance(&pose, &sled, 0.1);
+    assert_eq!(rig.snow_output().0, 0);
 }

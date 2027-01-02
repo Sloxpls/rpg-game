@@ -7,6 +7,7 @@ mod outfit;
 mod rider;
 mod shape;
 mod sled;
+mod snow_dust;
 pub use exhaust::smoke_texture;
 pub use outfit::{Garment, Headwear, Jacket, Outfit, RemoteOutfit};
 pub use rider::RIDER_MODEL;
@@ -17,6 +18,7 @@ pub struct AvatarPlugin;
 impl Plugin for AvatarPlugin {
     fn build(&self, app: &mut App) {
         exhaust::install(app);
+        snow_dust::install(app);
         app.init_resource::<Outfit>()
             .add_systems(
                 PostUpdate,
@@ -28,7 +30,6 @@ impl Plugin for AvatarPlugin {
                     sled::update_headlights,
                     sled::animate_parts,
                     sled::drive,
-                    sled::spray,
                     animate,
                     rider::load,
                     rider::spawn,
