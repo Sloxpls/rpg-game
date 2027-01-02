@@ -6,15 +6,14 @@ publish = false
 
 [features]
 default = ["desktop"]
-desktop = ["bevy/3d", "bevy/keyboard", "dep:game_camera", "dep:game_rendering", "game_sessions/desktop"]
+desktop = ["bevy/3d", "bevy/keyboard", "dep:game_desktop", "game_sessions/desktop"]
 
 [dependencies]
 bevy.workspace = true
 game_core.workspace = true
 game_sessions.workspace = true
 game_physics = { path = "../../engine/game_physics" }
-game_camera = { path = "../../engine/game_camera", optional = true }
-game_rendering = { path = "../../engine/game_rendering", optional = true }
+game_desktop = { workspace = true, optional = true }
 
 [[bin]]
 name = "game_rpg"

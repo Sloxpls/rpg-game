@@ -4,6 +4,10 @@ Finished checkpoints and what was verified at the time. Open this only to look u
 
 ## Engine separation
 
+- [x] **M1.20** Start every new game from one shared desktop package, `game_desktop`, and describe how in [Start a new game](NEW_GAME.md). Requested by the owner.
+
+**M1.20 verification.** On Windows, the workspace tests, lint, architecture, headless and no-debug checks passed. Both prototypes opened in singleplayer, kept running for 12 seconds without warnings and were closed. Nobody has played them by hand since the change.
+
 - [x] **M1.19** Let the engine's tests use settings and assets of their own. Requested by the owner.
 
 **M1.19 verification.** On Windows, the workspace tests, lint, architecture, headless and no-debug checks passed. The engine's tests read copies in each package's `fixtures/` folder, and the architecture check rejects game paths in `engine/` and `shared/`. Each game now tests its own window, camera and material files through `check_materials`, which also finds missing textures.

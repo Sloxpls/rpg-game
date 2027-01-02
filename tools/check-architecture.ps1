@@ -20,6 +20,7 @@ foreach ($package in $packages) {
         '^games/[^/]+/Cargo.toml$' { 'game'; break }
         '^shared/game_network/Cargo.toml$' { 'transport'; break }
         '^shared/game_sessions/Cargo.toml$' { 'sessions'; break }
+        '^shared/game_desktop/Cargo.toml$' { 'desktop'; break }
         default { throw "Unclassified workspace package $($package.name) at $path" }
     }
 }
@@ -28,8 +29,9 @@ function Assert-LocalDependency([string]$from, [string]$to) {
     $sourceGroup = $class[$from]
     $targetGroup = $class[$to]
     $allowed = switch ($sourceGroup) {
-        'game' { $targetGroup -in 'engine', 'sessions' }
-        'sandbox-app' { $targetGroup -in 'engine', 'sandbox', 'transport', 'sessions' }
+        'game' { $targetGroup -in 'engine', 'sessions', 'desktop' }
+        'sandbox-app' { $targetGroup -in 'engine', 'sandbox', 'transport', 'sessions', 'desktop' }
+        'desktop' { $targetGroup -in 'engine', 'sessions' }
         'sessions' { $to -in 'game_core', 'game_network' }
         'transport' { $false }
         default { $to -eq 'game_core' -and $targetGroup -eq 'engine' }
@@ -49,12 +51,15 @@ foreach ($package in $packages) {
 }
 
 # Reusable code must not read the files of one game. Tests use the package's own fixtures folder.
-$gamePath = '\.\./\.\./|"(config|content|assets|saves)/'
-if ('"../../config/window.ron"' -notmatch $gamePath -or '"config/a.ron"' -notmatch $gamePath -or
+# A folder below a game's root, which the game passes in, is fine in shared/.
+$gamePath = '\.\./\.\./'
+$ownFolder = '"(config|content|assets|saves)/'
+if ('"../../config/window.ron"' -notmatch $gamePath -or '"config/a.ron"' -notmatch $ownFolder -or
     '"fixtures/window.ron"' -match $gamePath) { throw 'The game path rule is broken' }
 $sources = Get-ChildItem engine, shared -Recurse -Filter *.rs
 if (!$sources) { throw 'No engine sources found' }
-$found = $sources | Select-String -Pattern $gamePath
+$found = @($sources | Select-String -Pattern $gamePath)
+$found += @(Get-ChildItem engine -Recurse -Filter *.rs | Select-String -Pattern $ownFolder)
 if ($found) { throw "Engine or shared code reads a game's files - $found" }
 
 # Exercise the same policy with forbidden edges without mutating Cargo manifests.
@@ -66,7 +71,9 @@ foreach ($edge in @(
     @('game_rendering', 'game_world'),
     @('game_sessions', 'game_player'),
     @('game_core', 'game_sessions'),
-    @('game_network', 'game_core')
+    @('game_network', 'game_core'),
+    @('game_desktop', 'game_player'),
+    @('game_camera', 'game_desktop')
 )) {
     $from, $to = $edge
     try {
@@ -84,7 +91,7 @@ if ($transportTree -match '^bevy(_[a-z0-9_]+)? ') { throw 'game_network must sta
 
 # A full workspace build unifies Bevy features and can hide an accidental GPU dependency.
 $games = @($packages.name | Where-Object { $class[$_] -eq 'game' } | Sort-Object)
-$headlessWorkspace = @('--workspace', '--exclude', 'game_app', '--exclude', 'game_rendering')
+$headlessWorkspace = @('--workspace', '--exclude', 'game_app', '--exclude', 'game_rendering', '--exclude', 'game_desktop')
 foreach ($game in $games) { $headlessWorkspace += @('--exclude', $game) }
 
 function Test-HeadlessSelection([string[]]$selection) {
@@ -102,4 +109,4 @@ Test-HeadlessSelection $headlessWorkspace
 foreach ($game in $games) {
     Test-HeadlessSelection @('-p', $game, '--no-default-features')
 }
-Write-Output "Checked $($packages.Count) packages, eight forbidden edges and all headless selections."
+Write-Output "Checked $($packages.Count) packages, ten forbidden edges and all headless selections."

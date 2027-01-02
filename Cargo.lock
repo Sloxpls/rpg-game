@@ -3448,6 +3448,7 @@ dependencies = [
  "game_audio",
  "game_camera",
  "game_core",
+ "game_desktop",
  "game_input",
  "game_network",
  "game_physics",
@@ -3483,6 +3484,18 @@ dependencies = [
  "bevy",
  "ron",
  "serde",
+]
+
+[[package]]
+name = "game_desktop"
+version = "0.1.0"
+dependencies = [
+ "bevy",
+ "game_camera",
+ "game_core",
+ "game_physics",
+ "game_rendering",
+ "game_sessions",
 ]
 
 [[package]]
@@ -3538,10 +3551,9 @@ name = "game_rpg"
 version = "0.1.0"
 dependencies = [
  "bevy",
- "game_camera",
  "game_core",
+ "game_desktop",
  "game_physics",
- "game_rendering",
  "game_sessions",
 ]
 
@@ -3559,10 +3571,9 @@ name = "game_snowmobile"
 version = "0.1.0"
 dependencies = [
  "bevy",
- "game_camera",
  "game_core",
+ "game_desktop",
  "game_physics",
- "game_rendering",
  "game_sessions",
 ]
 

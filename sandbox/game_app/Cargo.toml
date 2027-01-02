@@ -30,4 +30,5 @@ game_rendering = { path = "../../engine/game_rendering" }
 game_world = { path = "../game_world" }
 game_network.workspace = true
 game_sessions.workspace = true
+game_desktop.workspace = true
 game_audio = { path = "../../engine/game_audio" }

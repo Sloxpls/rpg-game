@@ -163,12 +163,8 @@ fn build_area(
         presentation,
         GrassPlugin,
         AvatarPlugin,
+        game_desktop::CameraClearancePlugin,
     ));
-
-    app.add_systems(
-        PostUpdate,
-        camera_clearance.in_set(game_camera::CheckSightLine),
-    );
 
     app.add_plugins(
         RidingPlugin::load("config/snowmobile.ron")
@@ -191,14 +187,6 @@ fn build_area(
     app.add_plugins(debug::DebugPlugin);
 
     Ok(app)
-}
-
-fn camera_clearance(scene: game_physics::SceneQuery, mut line: ResMut<game_camera::SightLine>) {
-    if let Ok(direction) = Dir3::new(line.offset) {
-        line.obstruction = scene
-            .sphere(line.pivot, direction, line.offset.length(), 0.35)
-            .map(|hit| hit.distance);
-    }
 }
 
 #[cfg(all(test, feature = "debug-tools"))]

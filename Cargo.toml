@@ -10,6 +10,7 @@ ron = "=0.12.3"
 wgpu = { version = "=30.0.2", default-features = false }
 game_core = { path = "engine/game_core" }
 game_network = { path = "shared/game_network" }
+game_desktop = { path = "shared/game_desktop" }
 game_sessions = { path = "shared/game_sessions" }
 
 [profile.dev]

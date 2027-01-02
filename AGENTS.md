@@ -22,6 +22,7 @@ Open the one relevant guide below, including when starting at the repository roo
 | Menu and lobby | `app/menu.rs`, `app/menu/lobby.rs` (session, status texts), `app/menu/pause.rs` (Esc during play), looks in `app/menu/view.rs` | `menu` |
 | Debug tools (F1–F5) | `app/debug.rs`, `app/debug/console.rs` | `debug` |
 | Prototypes | `games/rpg/src/`, `games/snowmobile/src/`, `shared/game_sessions/src/lib.rs` | `-p game_rpg`, `-p game_snowmobile` |
+| Start a new game | [Guide](docs/NEW_GAME.md), `shared/game_desktop/src/lib.rs` | `-p game_desktop` |
 | App startup | `app/main.rs` | [full verification](docs/DEVELOPMENT.md#full-verification) |
 | Key bindings | `config/controls.ron`, `app/controls.rs` | `-p game_app --lib controls` |
 
@@ -48,7 +49,7 @@ Decide where new code goes before writing it. Take the first answer that fits.
 
 Save files go through `game_storage`. Move existing code in its own commit, without changing how the game plays.
 
-- Keep one Cargo workspace. `game_app` composes engine and sandbox packages. Apps under `games/` depend locally on engine packages and the shared session adapter. `game_app` can also use the shared transport directly. Keep the transport Bevy-free and shared session code independent of every game. Other engine and sandbox feature packages can depend locally only on `game_core`. Update the architecture check and headless CI selection together when additional composition roots are approved.
+- Keep one Cargo workspace. `game_app` composes engine and sandbox packages. Apps under `games/` depend locally on engine packages, the shared session adapter and the shared desktop startup. `game_app` can also use the shared transport directly. Keep the transport Bevy-free and shared session code independent of every game. Other engine and sandbox feature packages can depend locally only on `game_core`. Update the architecture check and headless CI selection together when additional composition roots are approved.
 - Keep shared contracts small. Start in the owning module. Extract a crate for a concrete isolation benefit. Share gameplay only after two use cases demonstrate the same requirement. Future games and the sandbox may consume the engine. The engine must remain independent of games, the sandbox and optional gameplay.
 - Keep Avian in `game_physics` and visual asset resolution in `game_rendering`. Keep simulation testable without a window, renderer, audio device, physical input or live session. Translate devices into actions. Keep authoritative motion separate from visual interpolation.
 - Preserve offline singleplayer and the existing local host model. Keep network I/O off the frame loop. Never log invitations or tokens. Use stable IDs and versioned formats for future saves. Keep session IDs and Bevy entities transient.
