@@ -44,7 +44,10 @@ impl Plugin for AudioControlsPlugin {
             .init_resource::<VolumeControl>()
             .init_resource::<MusicDrag>()
             .add_systems(OnEnter(Phase::Menu), open)
-            .add_systems(Update, (adjust, adjust_music).chain().run_if(in_state(Phase::Menu)))
+            .add_systems(
+                Update,
+                (adjust, adjust_music).chain().run_if(in_state(Phase::Menu)),
+            )
             .add_systems(OnExit(Phase::Menu), (save, reset_music_drag));
     }
 }
@@ -178,9 +181,10 @@ fn open(mut commands: Commands) {
 }
 fn persist(control: &mut VolumeControl, settings: &AudioSettings) {
     if control.dirty {
-        let result = std::fs::create_dir_all(control.path.parent().unwrap_or(std::path::Path::new(".")))
-            .map_err(|error| error.to_string())
-            .and_then(|_| settings.save(&control.path));
+        let result =
+            std::fs::create_dir_all(control.path.parent().unwrap_or(std::path::Path::new(".")))
+                .map_err(|error| error.to_string())
+                .and_then(|_| settings.save(&control.path));
         match result {
             Ok(()) => {
                 control.dirty = false;
@@ -267,13 +271,21 @@ mod tests {
     fn local_volume_preserves_shared_engine_gains() {
         let path = std::env::temp_dir().join(format!("volume-override-{}.ron", std::process::id()));
         let mut settings = AudioSettings::default();
-        let local = AudioSettings { master: 0.1, music: 0.2, idle: 0.9, ..default() };
+        let local = AudioSettings {
+            master: 0.1,
+            music: 0.2,
+            idle: 0.9,
+            ..default()
+        };
         local.save(&path).unwrap();
         apply_volumes(&mut settings, path.to_str().unwrap());
         std::fs::remove_file(path).unwrap();
         assert_eq!((settings.master, settings.music), (0.1, 0.2));
         assert_eq!(settings.idle, AudioSettings::default().idle);
-        assert_eq!(VolumeControl::default().path, PathBuf::from("saves/audio.ron"));
+        assert_eq!(
+            VolumeControl::default().path,
+            PathBuf::from("saves/audio.ron")
+        );
     }
     #[test]
     fn slider_drags_clamps_and_persists_all_gains() {
@@ -378,7 +390,6 @@ fn volume_slider_window() {
     std::fs::remove_file(path).unwrap();
 }
 
-
 #[allow(clippy::too_many_arguments)]
 fn adjust_music(
     mouse: Res<ButtonInput<MouseButton>>,
@@ -391,9 +402,7 @@ fn adjust_music(
     mut labels: Query<&mut Text, With<MusicLabel>>,
 ) {
     for cursor in &tracks {
-        if cursor.cursor_over()
-            && mouse.just_pressed(MouseButton::Left)
-        {
+        if cursor.cursor_over() && mouse.just_pressed(MouseButton::Left) {
             drag.0 = true;
         }
 
@@ -407,8 +416,7 @@ fn adjust_music(
         }
 
         let keyboard = cursor.cursor_over()
-            && (keys.just_pressed(KeyCode::ArrowLeft)
-                || keys.just_pressed(KeyCode::ArrowRight));
+            && (keys.just_pressed(KeyCode::ArrowLeft) || keys.just_pressed(KeyCode::ArrowRight));
 
         if keyboard {
             value = (value
@@ -417,7 +425,7 @@ fn adjust_music(
                 } else {
                     -0.05
                 })
-                .clamp(0.0, 1.0);
+            .clamp(0.0, 1.0);
         }
 
         if value.is_finite() && value != settings.music {
@@ -425,9 +433,7 @@ fn adjust_music(
             control.dirty = true;
         }
 
-        if (drag.0 && !mouse.pressed(MouseButton::Left))
-            || keyboard
-        {
+        if (drag.0 && !mouse.pressed(MouseButton::Left)) || keyboard {
             drag.0 = false;
             persist(&mut control, &settings);
         }

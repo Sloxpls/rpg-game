@@ -1,12 +1,9 @@
 use bevy::{
-    audio::{
-        AudioPlayer, AudioSink, AudioSinkPlayback,
-        PlaybackMode, PlaybackSettings, Volume,
-    },
+    audio::{AudioPlayer, AudioSink, AudioSinkPlayback, PlaybackMode, PlaybackSettings, Volume},
     prelude::*,
 };
-use game_world::Phase;
 use game_app::AudioSettings;
+use game_world::Phase;
 
 const MUSIC_PATH: &str = "audio/music/menu_theme.wav";
 
@@ -52,11 +49,7 @@ fn update_music(
     time: Res<Time<Real>>,
     settings: Res<AudioSettings>,
     phase: Res<State<Phase>>,
-    mut players: Query<(
-        Entity,
-        &mut MenuMusic,
-        Option<&mut AudioSink>,
-    )>,
+    mut players: Query<(Entity, &mut MenuMusic, Option<&mut AudioSink>)>,
 ) {
     let in_menu = *phase.get() == Phase::Menu;
     let dt = time.delta_secs();
@@ -64,18 +57,14 @@ fn update_music(
     for (entity, mut music, sink) in &mut players {
         if in_menu {
             if sink.is_some() {
-                music.gain =
-                    (music.gain + dt / FADE_IN).min(1.0);
+                music.gain = (music.gain + dt / FADE_IN).min(1.0);
             }
         } else {
-            music.gain =
-                (music.gain - dt / FADE_OUT).max(0.0);
+            music.gain = (music.gain - dt / FADE_OUT).max(0.0);
         }
 
         if let Some(mut sink) = sink {
-            sink.set_volume(Volume::Linear(
-                settings.music * music.gain,
-            ));
+            sink.set_volume(Volume::Linear(settings.music * music.gain));
         }
 
         if !in_menu && music.gain <= 0.0 {
