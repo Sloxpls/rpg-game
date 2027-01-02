@@ -125,10 +125,14 @@ fn spawn_herds(
     time: Res<Time>,
     stream: Option<Res<Stream>>,
     mut wildlife: ResMut<Wildlife>,
-    assets: Res<AssetServer>,
+    assets: Option<Res<AssetServer>>,
     players: Query<&Transform, With<Player>>,
     animals: Query<(Entity, &Reindeer, &Transform)>,
 ) {
+    let Some(assets) = assets else {
+        return;
+    };
+
     let Some(seed) = stream.and_then(|s| s.seed) else {
         return;
     };
