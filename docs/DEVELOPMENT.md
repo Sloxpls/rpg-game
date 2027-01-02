@@ -266,9 +266,9 @@ The original GPU comparisons used Windows, an RTX 3060, Vulkan and driver 621.47
 
 ## Camera framing
 
-Run `cargo run -p game_app --example camera_framing` from the repository root with a GPU and the stock meadow and camera settings. The example uses offscreen targets and synthetic desktop input. It writes six preset views to `target/framing-<width>-<preset>.png`. Compare each pair at the same height and inspect the avatar and horizon.
+Run `cargo run -p game_app --example camera_framing` from the repository root with a GPU and the stock meadow and camera settings. The example uses offscreen targets and synthetic desktop input. It writes the four views at both widths to `target/framing-<width>-<preset>.png`. Compare each pair at the same height and inspect the avatar and horizon.
 
-The check compares 2560 x 1440 and 3440 x 1440. For each preset it checks the starting view, 5 m and 14 m zoom limits, mouse motion of 200 by 80 pixels and heading retention when motion stops. It compares projected feet, a point 1.85 m above them and a 2 m lateral offset to within 0.1 pixel. The wider view should add 440 pixels per side. Physical mouse sensitivity and OS display scaling require a separate manual check.
+The check compares 2560 x 1440 and 3440 x 1440. The orbit views check initial framing, both zoom limits, mouse motion and heading retention. They compare three points around the avatar to within 0.1 pixel. The first-person check covers eye height, avatar visibility, mouse pitch and position during scroll input. The wider view should add 440 pixels per side. Physical mouse sensitivity and OS display scaling require a separate manual check.
 
 ## GPU frame time
 

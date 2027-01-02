@@ -1,7 +1,8 @@
-//! Third-person orbit math. The rendering plugin supplies a tagged camera transform.
+//! Player camera placement. The rendering plugin supplies a tagged camera transform.
 use bevy::prelude::*;
 use game_core::{
-    Actions, Carried, ClaimActions, MainCamera, ReadActions, VerticalFov, ViewYaw, read_ron,
+    Actions, Carried, ClaimActions, GroundContact, MainCamera, ReadActions, VerticalFov, ViewYaw,
+    read_ron,
 };
 use serde::Deserialize;
 
@@ -10,6 +11,14 @@ use serde::Deserialize;
 struct Preset {
     distance: f32,
     pitch: f32,
+}
+
+#[derive(Clone, Copy, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct FirstPerson {
+    standing_height: f32,
+    crouching_height: f32,
+    seated_height: f32,
 }
 
 #[derive(Resource, Clone, Deserialize)]
@@ -30,6 +39,8 @@ struct Orbit {
     max_pitch: f32,
     #[serde(default)]
     presets: Vec<Preset>,
+    #[serde(default)]
+    first_person: Option<FirstPerson>,
 }
 
 impl Orbit {
@@ -92,7 +103,17 @@ const LOOK: f32 = 1.;
 #[derive(Component)]
 pub struct CameraTarget;
 
+/// Actor currently viewed at eye level, for consumers that hide their local avatar.
+#[derive(Resource, Default)]
+pub struct FirstPersonView(pub Option<Entity>);
+
+const FIRST_PERSON_PITCH_LIMIT: f32 = 1.4;
+
 pub struct OrbitPlugin(Orbit);
+
+/// Computes the camera pose from the current target transform.
+#[derive(SystemSet, Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct FollowCamera;
 
 /// Optional adapter hook between the desired orbit and final camera placement.
 #[derive(SystemSet, Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -154,6 +175,15 @@ impl OrbitPlugin {
                 ));
             }
         }
+        if let Some(eyes) = config.first_person
+            && !(eyes.crouching_height > 0.
+                && eyes.crouching_height <= eyes.standing_height
+                && eyes.standing_height.is_finite()
+                && eyes.seated_height > 0.
+                && eyes.seated_height.is_finite())
+        {
+            return Err(format!("{path}: invalid first_person eye heights"));
+        }
         Ok(Self(config))
     }
 }
@@ -175,6 +205,7 @@ impl Plugin for OrbitPlugin {
             .init_resource::<game_core::ManualYawDelta>()
             .add_systems(PreUpdate, turn.after(ReadActions).after(ClaimActions))
             .init_resource::<SightLine>()
+            .init_resource::<FirstPersonView>()
             .configure_sets(
                 PostUpdate,
                 CheckSightLine.before(TransformSystems::Propagate),
@@ -182,7 +213,7 @@ impl Plugin for OrbitPlugin {
             .add_systems(
                 PostUpdate,
                 (
-                    follow.before(CheckSightLine),
+                    follow.in_set(FollowCamera).before(CheckSightLine),
                     resolve
                         .after(CheckSightLine)
                         .before(TransformSystems::Propagate),
@@ -199,21 +230,34 @@ fn turn(
     mut manual: ResMut<game_core::ManualYawDelta>,
     mut chase: ResMut<Chase>,
 ) {
+    let first_person_slot = settings.presets.len() + 1;
     if actions.next_camera_preset {
         // Slot zero restores the startup framing, even after manual adjustments.
-        chase.preset = (chase.preset + 1) % (settings.presets.len() + 1);
+        let was_first_person = chase.preset == first_person_slot;
+        let slots = first_person_slot + usize::from(settings.first_person.is_some());
+        chase.preset = (chase.preset + 1) % slots;
         let preset = match chase.preset {
             0 => Preset {
                 distance: settings.distance,
                 pitch: settings.initial_pitch,
             },
+            n if n == first_person_slot => Preset {
+                distance: settings.distance,
+                pitch: 0.,
+            },
             n => settings.presets[n - 1],
         };
+        if was_first_person || chase.preset == first_person_slot {
+            chase.pitch = preset.pitch;
+        }
         chase.requested_distance = preset.distance;
         chase.requested_pitch = preset.pitch;
     }
-    chase.requested_distance = (chase.requested_distance - actions.zoom * settings.zoom_step)
-        .clamp(settings.min_distance, settings.max_distance);
+    let first_person = chase.preset == first_person_slot;
+    if !first_person {
+        chase.requested_distance = (chase.requested_distance - actions.zoom * settings.zoom_step)
+            .clamp(settings.min_distance, settings.max_distance);
+    }
     let sensitivity = settings.sensitivity * speed.0;
     manual.0 = -actions.orbit.x * sensitivity;
     if actions.orbit != Vec2::ZERO {
@@ -221,8 +265,12 @@ fn turn(
         chase.look += manual.0;
         chase.look_time = LOOK;
         if actions.orbit.y != 0. {
-            chase.pitch = (chase.pitch + actions.orbit.y * sensitivity)
-                .clamp(settings.min_pitch, settings.max_pitch);
+            let (min, max) = if first_person {
+                (-FIRST_PERSON_PITCH_LIMIT, FIRST_PERSON_PITCH_LIMIT)
+            } else {
+                (settings.min_pitch, settings.max_pitch)
+            };
+            chase.pitch = (chase.pitch + actions.orbit.y * sensitivity).clamp(min, max);
             chase.requested_pitch = chase.pitch;
         }
     }
@@ -254,10 +302,15 @@ fn turn(
     }
 }
 
-type Followed<'a> = (&'a Transform, Has<Carried>);
+type Followed<'a> = (
+    Entity,
+    &'a Transform,
+    Has<Carried>,
+    Option<&'a GroundContact>,
+);
 
 fn follow(
-    mut line: ResMut<SightLine>,
+    (mut line, mut view): (ResMut<SightLine>, ResMut<FirstPersonView>),
     (settings, field): (Res<Orbit>, Res<VerticalFov>),
     time: Res<Time>,
     actions: Res<Actions>,
@@ -266,7 +319,8 @@ fn follow(
     mut cameras: Query<&mut Transform, (With<MainCamera>, Without<CameraTarget>)>,
 ) {
     *line = SightLine::default();
-    let Ok((player, carried)) = players.single() else {
+    view.0 = None;
+    let Ok((entity, player, carried, contact)) = players.single() else {
         chase.focus = None;
         chase.previous_input = Vec2::ZERO;
         chase.reverse_delay = 0.;
@@ -285,9 +339,30 @@ fn follow(
     } else if chase.look_time == 0. {
         chase.look *= (-dt / settings.follow_time).exp();
     }
+    let back = player.rotation * Vec3::Z;
+    let heading = back.x.atan2(back.z) + chase.look;
+    if let Some(eyes) = settings.first_person
+        && chase.preset == settings.presets.len() + 1
+    {
+        chase.focus = None;
+        chase.yaw = heading;
+        let height = if carried {
+            eyes.seated_height
+        } else if contact.is_some_and(|contact| contact.crouched) {
+            eyes.crouching_height
+        } else {
+            eyes.standing_height
+        };
+        let rotation = Quat::from_rotation_y(heading) * Quat::from_rotation_x(-chase.pitch);
+        for mut camera in &mut cameras {
+            *camera = Transform::from_translation(player.translation + Vec3::Y * height)
+                .with_rotation(rotation);
+            view.0 = Some(entity);
+        }
+        return;
+    }
     if (carried || (!actions.orbit_held && actions.orbit == Vec2::ZERO)) && follow_dt > 0. {
-        let back = player.rotation * Vec3::Z;
-        let error = back.x.atan2(back.z) + chase.look - chase.yaw;
+        let error = heading - chase.yaw;
         let shortest = error.sin().atan2(error.cos());
         let limit = 240_f32.to_radians() * follow_dt;
         let step = shortest * -(-follow_dt / settings.follow_time).exp_m1();
@@ -314,6 +389,81 @@ fn follow(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn cycles_to_eye_level_and_back_to_chase() {
+        let mut plugin = OrbitPlugin::load("fixtures/camera.ron").unwrap();
+        plugin.0.first_person = Some(FirstPerson {
+            standing_height: 1.65,
+            crouching_height: 1.1,
+            seated_height: 1.42,
+        });
+        let mut app = App::new();
+        app.add_plugins((MinimalPlugins, plugin));
+        let origin = Vec3::new(4., 2., 8.);
+        let target = app
+            .world_mut()
+            .spawn((CameraTarget, Transform::from_translation(origin)))
+            .id();
+        let camera = app
+            .world_mut()
+            .spawn((MainCamera, Transform::default()))
+            .id();
+        let pose = |app: &App| *app.world().get::<Transform>(camera).unwrap();
+        let active = |app: &App| app.world().resource::<FirstPersonView>().0;
+        app.update();
+        for expected in [None, None, Some(target)] {
+            app.world_mut().resource_mut::<Actions>().next_camera_preset = true;
+            app.update();
+            assert_eq!(active(&app), expected);
+            app.world_mut().resource_mut::<Actions>().next_camera_preset = false;
+            app.update();
+        }
+        assert_eq!(pose(&app).translation, origin + Vec3::Y * 1.65);
+        assert_eq!(*pose(&app).forward(), Vec3::NEG_Z);
+        assert_eq!(app.world().resource::<SightLine>().offset, Vec3::ZERO);
+
+        app.world_mut().entity_mut(target).insert(GroundContact {
+            crouched: true,
+            ..default()
+        });
+        let mut actions = app.world_mut().resource_mut::<Actions>();
+        actions.zoom = 10.;
+        actions.orbit.y = -100.;
+        app.update();
+        assert_eq!(pose(&app).translation, origin + Vec3::Y * 1.1);
+        assert!(pose(&app).forward().y > 0.3);
+
+        app.world_mut().entity_mut(target).insert((
+            Carried,
+            Transform::from_translation(origin + Vec3::X)
+                .with_rotation(Quat::from_rotation_y(std::f32::consts::FRAC_PI_2)),
+        ));
+        app.world_mut().resource_mut::<Actions>().orbit = Vec2::ZERO;
+        app.update();
+        assert_eq!(pose(&app).translation, origin + Vec3::X + Vec3::Y * 1.42);
+        assert!(pose(&app).forward().x < -0.9);
+
+        app.world_mut().entity_mut(camera).remove::<MainCamera>();
+        app.update();
+        assert_eq!(active(&app), None);
+        app.world_mut().entity_mut(camera).insert(MainCamera);
+        app.update();
+        assert_eq!(active(&app), Some(target));
+
+        let mut actions = app.world_mut().resource_mut::<Actions>();
+        actions.zoom = 0.;
+        actions.next_camera_preset = true;
+        app.update();
+        assert_eq!(active(&app), None);
+        let state = app.world().resource::<Chase>();
+        assert_eq!(state.requested_distance, 8.);
+        assert_eq!(
+            state.requested_pitch,
+            app.world().resource::<Orbit>().initial_pitch
+        );
+        assert!(app.world().resource::<SightLine>().offset.length() > 5.);
+    }
 
     #[test]
     fn invalid_presets_identify_the_offending_entry() {

@@ -12,9 +12,10 @@
     initial_pitch: 0.349066,
     min_pitch: 0.06,
     max_pitch: 1.21,
-    // C cycles through these views and back to the startup distance and pitch.
+    // C cycles through these views, first person, and back to the startup view.
     presets: [
         (distance: 12.0, pitch: 0.610865), // Overview, 35 degrees
         (distance: 5.5, pitch: 0.209440),  // Close, 12 degrees
     ],
+    first_person: Some((standing_height: 1.65, crouching_height: 1.10, seated_height: 1.42)),
 )

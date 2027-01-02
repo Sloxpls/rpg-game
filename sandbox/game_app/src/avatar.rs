@@ -1,4 +1,5 @@
-use bevy::{app::AnimationSystems, prelude::*};
+use bevy::{app::AnimationSystems, camera::visibility::VisibilitySystems, prelude::*};
+use game_camera::{CheckSightLine, FirstPersonView};
 use game_core::{GroundContact, Locomotion, Player};
 use game_player::{PlaceSnowmobiles, Snowmobile};
 
@@ -47,7 +48,30 @@ impl Plugin for AvatarPlugin {
                     .after(AnimationSystems)
                     .after(rider::drive)
                     .before(TransformSystems::Propagate),
+            )
+            .add_systems(
+                PostUpdate,
+                show_players
+                    .after(avatar)
+                    .after(CheckSightLine)
+                    .before(VisibilitySystems::VisibilityPropagate),
             );
+    }
+}
+
+type PlayerAvatar = (With<Player>, With<Gait>);
+
+fn show_players(
+    view: Option<Res<FirstPersonView>>,
+    mut players: Query<(Entity, &mut Visibility), PlayerAvatar>,
+) {
+    let first_person = view.and_then(|view| view.0);
+    for (entity, mut visibility) in &mut players {
+        visibility.set_if_neq(if first_person == Some(entity) {
+            Visibility::Hidden
+        } else {
+            Visibility::Inherited
+        });
     }
 }
 

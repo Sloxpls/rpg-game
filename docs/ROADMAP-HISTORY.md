@@ -496,6 +496,7 @@ Part of M7. Keep singleplayer offline and simulation on the local host. The prot
 - [x] **1.13** Handle obstructions between the avatar and camera, including narrow doorways.
 - [x] **1.14** Press C to cycle smoothly through default, overview and close views. Verified invalid settings, held-key behavior and heading preservation in tests. Checked the full cycle in the rendered meadow at 1280 × 720.
 - [x] **1.15** Compared 3440 x 1440 with 2560 x 1440 using the [GPU framing check](DEVELOPMENT.md#camera-framing). All three presets matched within 0.1 pixel at startup, both zoom limits, during right-drag and after release.
+- [x] **1.16** Add first person to the C camera cycle in Winter Valley. Tests cover standing, crouching and seated eye height, mouse pitch, avatar visibility and returning to chase. Checked the rendered meadow at 2560 x 1440 and 3440 x 1440, and seated and crouched views in Winter Valley at 1280 x 720.
 
 ## Phase 2
 

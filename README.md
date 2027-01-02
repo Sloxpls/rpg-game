@@ -143,9 +143,9 @@ On foot, hold W to move forward or S to back up. Hold A or D to walk sideways. O
 
 Adjust the mouse with `sensitivity` in config/camera.ron.
 
-Press **C** to cycle from the default view (8 m, 20°) to overview (12 m, 35°), close (5.5 m, 12°) and back. Each switch restores the selected distance and angle while preserving your heading. You can still scroll and move the mouse to fine-tune the view.
+Press **C** to cycle from the default chase view (8 m, 20°) through overview (12 m, 35°), close (5.5 m, 12°) and first person, then back to chase. First person works on foot and while riding. Move the mouse to look around.
 
-Scroll up to move closer and down to see more of the landscape. The camera starts 8 metres from its pivot and zooms smoothly between 5 and 14 metres. Adjust [movement speeds](config/movement.ron) and [camera settings](config/camera.ron) and restart the game to test them.
+In an orbit view, scroll up to move closer and down to see more of the landscape. The camera zooms smoothly between 5 and 14 metres. Adjust [movement speeds](config/movement.ron) and [camera settings](config/camera.ron) and restart the game to test them.
 
 ## Workspace today
 

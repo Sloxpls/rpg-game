@@ -68,8 +68,8 @@ fn input(probe: Res<Probe>, mut keys: ResMut<ButtonInput<KeyCode>>) {
         36 => (&[KeyW, KeyD], &[Space]),
         82 => (&[Space], &[KeyE]),
         83 => (&[KeyE], &[]),
-        112 | 175 | 248 => (&[], &[KeyC]),
-        113 | 176 | 249 => (&[KeyC], &[]),
+        46 | 48 | 50 | 74 | 112 | 175 | 248 | 260 => (&[], &[KeyC]),
+        47 | 49 | 51 | 75 | 113 | 176 | 249 | 261 => (&[KeyC], &[]),
         145 | 276 => (&[], &[KeyW]),
         193 => (&[], &[ShiftLeft]),
         229 => (&[ShiftLeft, KeyW], &[]),
@@ -92,9 +92,11 @@ struct View<'w, 's> {
     models: Res<'w, Assets<Gltf>>,
     graphs: Res<'w, Assets<AnimationGraph>>,
     animators: Query<'w, 's, (&'static AnimationGraphHandle, &'static AnimationTransitions)>,
-    players: Query<'w, 's, Entity, With<game_core::Player>>,
+    players: Query<'w, 's, &'static Transform, With<game_camera::CameraTarget>>,
+    camera: Query<'w, 's, &'static Transform, With<game_core::MainCamera>>,
     animation_players: Query<'w, 's, Entity, With<AnimationPlayer>>,
     meshes: Query<'w, 's, &'static InheritedVisibility, With<SkinnedMesh>>,
+    first_person: Res<'w, game_camera::FirstPersonView>,
 }
 
 fn check(
@@ -146,16 +148,30 @@ fn check(
     }
     if let Some(label) = match probe.frame {
         28 => Some("chase"),
+        65 => Some("first-person"),
         135 => Some("overview"),
         188 => Some("close"),
         218 => Some("sprint"),
+        255 => Some("first-person-crouch"),
         276 => Some("crouch"),
         301 => Some("crouch-walk"),
         _ => None,
     } {
-        assert!(
+        let first_person = matches!(probe.frame, 65 | 255);
+        assert_eq!(view.first_person.0.is_some(), first_person);
+        if first_person {
+            let eye_height = match probe.frame {
+                255 => 1.10,
+                _ if meadow => 1.65,
+                _ => 1.42,
+            };
+            let expected = view.players.single().unwrap().translation + Vec3::Y * eye_height;
+            assert!(view.camera.single().unwrap().translation.distance(expected) < 0.001);
+        }
+        assert_eq!(
             view.meshes.iter().any(|visibility| visibility.get()),
-            "The player has an animation but no visible skinned mesh"
+            !first_person,
+            "The skinned rider's visibility must match the camera view"
         );
         let area = if meadow { "meadow" } else { "winter" };
         commands

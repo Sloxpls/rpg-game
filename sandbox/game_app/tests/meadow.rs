@@ -49,25 +49,37 @@ fn camera_presets_blend_once_per_press_and_wrap_without_turning() {
         .get_mut::<Transform>(actor)
         .unwrap()
         .rotation = Quat::from_rotation_y(heading.x.atan2(heading.y));
-    let mut previous = 8.;
-    for (distance, pitch) in [(12., 35_f32), (5.5, 12.), (8., 20.)] {
+    let mut previous = Some(8.);
+    for orbit in [Some((12., 35_f32)), Some((5.5, 12.)), None, Some((8., 20.))] {
         let mut keys = app.world_mut().resource_mut::<ButtonInput<KeyCode>>();
         keys.release(KeyCode::KeyC);
         keys.press(KeyCode::KeyC);
         app.update();
         let first = offset(&app).length();
-        assert!((first - previous) * (distance - first) > 0.);
+        if let (Some((distance, _)), Some(previous)) = (orbit, previous) {
+            assert!((first - previous) * (distance - first) > 0.);
+        }
         app.world_mut()
             .resource_mut::<ButtonInput<KeyCode>>()
             .clear();
         for _ in 0..30 {
             app.update();
         }
+        let camera_view = app.world().resource::<game_camera::FirstPersonView>().0;
+        let Some((distance, pitch)) = orbit else {
+            let pose = app.world().get::<Transform>(camera).unwrap();
+            assert_eq!(camera_view, Some(actor));
+            assert_eq!(pose.translation, Vec3::Y * 1.65);
+            assert!(pose.forward().xz().dot(-heading) > 0.999);
+            previous = None;
+            continue;
+        };
+        assert_eq!(camera_view, None);
         let view = offset(&app);
         assert!((view.length() - distance).abs() < 0.001);
         assert!((view.normalize().y - pitch.to_radians().sin()).abs() < 0.001);
         assert!(view.xz().normalize().dot(heading) > 0.999);
-        previous = distance;
+        previous = Some(distance);
     }
 }
 

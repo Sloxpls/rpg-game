@@ -83,7 +83,7 @@ fn main() -> Result<(), String> {
             .single(world)
             .unwrap();
         world.entity_mut(camera).insert(target);
-        for preset in ["default", "overview", "close"] {
+        for preset in ["default", "overview", "close", "first-person"] {
             for case in ["start", "near", "far", "drag", "release"] {
                 for frame in 0..20 {
                     apps.main.world_mut().insert_resource(Step {
@@ -140,7 +140,7 @@ fn drive(
 fn measure(
     step: Res<Step>,
     camera: Query<(&Camera, &GlobalTransform, &RenderTarget), With<MainCamera>>,
-    player: Query<&GlobalTransform, With<Player>>,
+    player: Query<(&GlobalTransform, &Visibility), With<Player>>,
     mut commands: Commands,
     mut reference: Local<Vec<Vec3>>,
 ) {
@@ -152,7 +152,25 @@ fn measure(
         camera.physical_viewport_size(),
         Some(UVec2::new(step.width, HEIGHT))
     );
-    let feet = player.single().unwrap().translation();
+    let (player, visibility) = player.single().unwrap();
+    let feet = player.translation();
+    let dragged = matches!(step.case, "drag" | "release");
+    if step.preset == "first-person" {
+        assert_eq!(*visibility, Visibility::Hidden);
+        assert!(pose.translation().distance(feet + Vec3::Y * 1.65) < 0.001);
+        let expected_pitch: f32 = if dragged { -0.32 } else { 0. };
+        assert!((pose.forward().y - expected_pitch.sin()).abs() < 0.001);
+        if step.case == "start" {
+            commands
+                .spawn(Screenshot::image(target.as_image().unwrap().clone()))
+                .observe(save_to_disk(format!(
+                    "target/framing-{}-{}.png",
+                    step.width, step.preset
+                )));
+        }
+        return;
+    }
+    assert_eq!(*visibility, Visibility::Inherited);
     let project = |p| camera.world_to_viewport(pose, p).unwrap();
     let bottom = project(feet);
     let top = project(feet + Vec3::Y * 1.85);
@@ -178,7 +196,6 @@ fn measure(
     assert!((offset.length() - expected).abs() < 0.001);
     let yaw = offset.x.atan2(offset.z);
     let elevation = offset.normalize().y.asin();
-    let dragged = matches!(step.case, "drag" | "release");
     assert!((elevation - pitch.to_radians() - if dragged { 0.32 } else { 0. }).abs() < 0.001);
     assert!((yaw - if dragged { -0.8 } else { 0. }).abs() < 0.001);
     let side = project(feet + pose.right() * 2.).x - center;

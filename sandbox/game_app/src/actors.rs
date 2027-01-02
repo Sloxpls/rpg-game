@@ -1,7 +1,7 @@
 use bevy::prelude::*;
-use game_camera::CameraTarget;
+use game_camera::{CameraTarget, FollowCamera};
 use game_core::{ExternalMotion, Player, PreparePlayer, SpawnPlayer, SteerPlayer};
-use game_player::{RemotePlayer, Snowmobile};
+use game_player::{PlaceSnowmobiles, RemotePlayer, Snowmobile};
 use game_world::{Phase, SnowmobileStart};
 
 /// Session identity on the app side of the network worker.
@@ -19,6 +19,7 @@ pub struct SandboxPlayerPlugin;
 impl Plugin for SandboxPlayerPlugin {
     fn build(&self, app: &mut App) {
         app.configure_sets(Update, PreparePlayer.after(SpawnPlayer).before(SteerPlayer))
+            .configure_sets(PostUpdate, FollowCamera.after(PlaceSnowmobiles))
             .add_systems(Update, prepare_local_player.in_set(PreparePlayer));
     }
 }
