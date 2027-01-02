@@ -22,11 +22,24 @@ impl AssetRoots {
         }
     }
 
+    pub(super) fn with_shared(local: PathBuf, shared: PathBuf) -> Self {
+        Self {
+            local,
+            shared: Some(shared),
+        }
+    }
+
+    /// A relative folder in the local directory, then in the shared one.
+    pub(super) fn folders(&self, relative: &Path) -> impl Iterator<Item = PathBuf> {
+        let roots = [Some(&self.local), self.shared.as_ref()];
+        roots
+            .into_iter()
+            .flatten()
+            .map(move |root| root.join(relative))
+    }
+
     pub(super) fn register(app: &mut App, local: &str, shared: PathBuf) -> Self {
-        let roots = Self {
-            local: local.into(),
-            shared: Some(shared.clone()),
-        };
+        let roots = Self::with_shared(local.into(), shared.clone());
         let local_root = roots.local.clone();
         let source = AssetSourceBuilder::platform_default(local, None).with_reader(move || {
             Box::new(LibraryReader {

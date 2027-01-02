@@ -48,6 +48,15 @@ foreach ($package in $packages) {
     }
 }
 
+# Reusable code must not read the files of one game. Tests use the package's own fixtures folder.
+$gamePath = '\.\./\.\./|"(config|content|assets|saves)/'
+if ('"../../config/window.ron"' -notmatch $gamePath -or '"config/a.ron"' -notmatch $gamePath -or
+    '"fixtures/window.ron"' -match $gamePath) { throw 'The game path rule is broken' }
+$sources = Get-ChildItem engine, shared -Recurse -Filter *.rs
+if (!$sources) { throw 'No engine sources found' }
+$found = $sources | Select-String -Pattern $gamePath
+if ($found) { throw "Engine or shared code reads a game's files - $found" }
+
 # Exercise the same policy with forbidden edges without mutating Cargo manifests.
 foreach ($edge in @(
     @('game_rpg', 'game_player'),

@@ -152,7 +152,10 @@ mod tests {
     }
 
     #[test]
-    fn window_settings_are_valid() {
+    fn settings_and_materials_are_valid() {
         DisplayPlugin::load("config/window.ron").unwrap();
+        OrbitPlugin::load("config/camera.ron").unwrap();
+        let problems = game_rendering::check_materials("assets", "../../assets/shared");
+        assert!(problems.is_empty(), "{problems:#?}");
     }
 }

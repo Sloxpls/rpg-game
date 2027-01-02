@@ -305,7 +305,7 @@ mod tests {
 
     #[test]
     fn invalid_presets_identify_the_offending_entry() {
-        let mut config = OrbitPlugin::load("../../config/camera.ron").unwrap().0;
+        let mut config = OrbitPlugin::load("fixtures/camera.ron").unwrap().0;
         for (distance, pitch) in [(15., 0.3), (8., -0.1), (f32::NAN, 0.3), (8., f32::INFINITY)] {
             config.presets[1] = Preset { distance, pitch };
             let error = OrbitPlugin::validate("camera.ron", config.clone())
@@ -321,7 +321,7 @@ mod tests {
         for first in [true, false] {
             let mut app = App::new();
             let claim = |mut actions: ResMut<Actions>| actions.zoom = 0.;
-            let orbit = || OrbitPlugin::load("../../config/camera.ron").unwrap();
+            let orbit = || OrbitPlugin::load("fixtures/camera.ron").unwrap();
             app.add_plugins(MinimalPlugins);
             if first {
                 app.add_plugins(orbit());
@@ -342,7 +342,7 @@ mod tests {
     #[test]
     fn lens_and_zoom_follow_settings_and_reject_invalid_limits() {
         let mut app = App::new();
-        let plugin = OrbitPlugin::load("../../config/camera.ron").unwrap();
+        let plugin = OrbitPlugin::load("fixtures/camera.ron").unwrap();
         let config = plugin.0.clone();
         assert!(
             !Orbit {
@@ -387,7 +387,7 @@ mod tests {
         let mut app = App::new();
         app.add_plugins((
             MinimalPlugins,
-            OrbitPlugin::load("../../config/camera.ron").unwrap(),
+            OrbitPlugin::load("fixtures/camera.ron").unwrap(),
         ))
         .insert_resource(bevy::time::TimeUpdateStrategy::ManualDuration(
             std::time::Duration::from_millis(20),
@@ -421,7 +421,7 @@ mod tests {
     #[test]
     fn orbit_clamps_and_leaves_other_cameras_alone() {
         let mut app = App::new();
-        let plugin = OrbitPlugin::load("../../config/camera.ron").unwrap();
+        let plugin = OrbitPlugin::load("fixtures/camera.ron").unwrap();
         let config = plugin.0.clone();
         app.add_plugins((MinimalPlugins, plugin));
         let origin = Vec3::new(5., 0., 2.);

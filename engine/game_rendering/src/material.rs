@@ -9,6 +9,9 @@ use std::{
     time::SystemTime,
 };
 
+mod check;
+pub use check::check_materials;
+
 #[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq)]
 #[serde(rename_all = "snake_case")]
 enum OpacityMode {
@@ -168,8 +171,12 @@ fn texture(server: &AssetServer, id: &Option<String>, srgb: bool) -> Option<Hand
             .with_settings(move |settings: &mut ImageLoaderSettings| {
                 settings.is_srgb = srgb;
             })
-            .load(format!("textures/{role}/{id}.png")),
+            .load(texture_path(role, id)),
     )
+}
+
+fn texture_path(role: &str, id: &str) -> String {
+    format!("textures/{role}/{id}.png")
 }
 
 fn fallback() -> StandardMaterial {
@@ -376,7 +383,7 @@ mod tests {
         let roots = AssetRoots::register(
             &mut app,
             local.to_str().unwrap(),
-            Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/shared"),
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("fixtures/shared"),
         );
         let stone = Definition::load(&roots, "stone").unwrap();
         assert_eq!(stone.base_color, [0.53, 0.48, 0.39]);
@@ -403,22 +410,6 @@ mod tests {
         assert!(Definition::load(&roots, "absent").is_err());
         std::fs::remove_dir(folder).unwrap();
         std::fs::remove_dir(local).unwrap();
-    }
-
-    #[test]
-    fn shipped_legacy_materials_are_valid() {
-        for id in ["floor", "sample", "grass"] {
-            let def = Definition::load(&AssetRoots::local("../../assets".into()), id).unwrap();
-            assert_eq!(def.roughness, 0.5);
-            assert_eq!(def.metallic, 0.);
-            assert!(def.base_color_texture.is_none());
-            assert!(def.normal_map_texture.is_none());
-            assert!(def.depth_map_texture.is_none());
-            assert_eq!(def.emissive, [0.; 3]);
-            assert!(def.emissive_texture.is_none());
-            assert_eq!(def.opacity, 1.);
-            assert_eq!(def.alpha_mode, OpacityMode::Opaque);
-        }
     }
 
     #[test]

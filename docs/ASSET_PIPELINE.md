@@ -14,6 +14,8 @@ Use the same relative path in either root. The game file wins. If absent, the re
 
 [Stone](../assets/shared/materials/stone.ron) and [snowpack](../assets/shared/materials/snowpack.ron) keep their original IDs. For a different stone color in one game, put `materials/stone.ron` under that game's asset root. Textures use the same lookup independently. Keep game rules and physical surfaces outside this library.
 
+Each game has a test that calls `game_rendering::check_materials` with its own and the shared directory. It reports invalid values and missing textures without opening a window.
+
 ## Material IDs
 
 Use lowercase ASCII letters, digits and underscores for stable IDs. The renderer maps `sample` to `assets/materials/sample.ron`. Store three normalized sRGB channels as a tuple, for example `(0.25, 0.55, 1.0)`, or use the named PBR fields below. Objects with the same ID share a `StandardMaterial` handle.

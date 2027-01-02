@@ -10,6 +10,7 @@ mod quality;
 mod shader_preview;
 mod sky;
 pub use environment::Environment;
+pub use material::check_materials;
 pub use quality::Quality;
 pub use shader_preview::{SHADER_PREVIEW_PATH, ShaderPreviewPlugin};
 pub use sky::sky_dome;

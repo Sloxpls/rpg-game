@@ -46,7 +46,7 @@ fn same_fixed_steps_at_different_display_rates() {
         app.add_plugins((
             MinimalPlugins,
             TransformPlugin,
-            game_physics::PhysicsSettings::load("../../config/physics.ron").unwrap(),
+            game_physics::PhysicsSettings::load("fixtures/physics.ron").unwrap(),
             SimulationPlugin,
         ));
         app.finish();

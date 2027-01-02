@@ -3,7 +3,7 @@ use bevy::time::TimeUpdateStrategy;
 use game_core::ExternalMotion;
 use std::time::Duration;
 
-const CONFIG: &str = "../../config/snowmobile.ron";
+const CONFIG: &str = "fixtures/tracked.ron";
 
 struct Rig {
     app: App,

@@ -2,6 +2,12 @@
 
 Finished checkpoints and what was verified at the time. Open this only to look up an old ID or an earlier measurement. Current work is in the [roadmap](ROADMAP.md) and open ideas are in the [backlog](ROADMAP-BACKLOG.md).
 
+## Engine separation
+
+- [x] **M1.19** Let the engine's tests use settings and assets of their own. Requested by the owner.
+
+**M1.19 verification.** On Windows, the workspace tests, lint, architecture, headless and no-debug checks passed. The engine's tests read copies in each package's `fixtures/` folder, and the architecture check rejects game paths in `engine/` and `shared/`. Each game now tests its own window, camera and material files through `check_materials`, which also finds missing textures.
+
 ## Version 0.1
 
 The goal was a complete loop for two players over the internet. Each drives to the same lake, drills, catches fish, brings them to a village, sells them, buys equipment and can continue later from a save. See [Game design](GAME_DESIGN.md).

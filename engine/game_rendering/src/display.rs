@@ -349,7 +349,7 @@ mod tests {
     #[test]
     fn rejects_invalid_changes_and_applies_valid_modes() {
         let mut world = World::new();
-        let config = Settings::load("../../config/window.ron").unwrap();
+        let config = Settings::load("fixtures/window.ron").unwrap();
         let id = world.spawn((config.window(false), PrimaryWindow)).id();
         world.insert_resource(config);
         for words in [
@@ -380,7 +380,7 @@ mod tests {
         assert_eq!(window.physical_width(), 3440);
         assert_eq!(window.present_mode, PresentMode::AutoNoVsync);
         assert_eq!(world.resource::<Settings>().fps_limit, 60);
-        assert!(Settings::load("../../config/physics.ron").is_err());
+        assert!(Settings::load("Cargo.toml").is_err());
     }
 }
 
@@ -390,7 +390,7 @@ mod graphics_tests {
 
     #[test]
     fn plugin_applies_the_chosen_settings() {
-        let mut settings = Settings::load("../../config/window.ron").unwrap();
+        let mut settings = Settings::load("fixtures/window.ron").unwrap();
         settings.width = 1920;
         settings.graphics.render_percent = 75;
         settings.graphics.anisotropy = 8;

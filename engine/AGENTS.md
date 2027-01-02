@@ -14,4 +14,4 @@ Use `cargo test --locked` with the package arguments below. For a vehicle change
 | Walking and collision | `engine/game_physics/src/controller.rs` and `queries.rs` | `-p game_physics` |
 | Vehicle dynamics | `engine/game_physics/src/vehicle.rs` | `-p game_physics vehicle` |
 
-Keep game-specific settings in the caller. Check [dependency direction](../docs/ARCHITECTURE.md#dependency-direction) before changing an interface.
+Keep game-specific settings in the caller. Tests here read the package's own `fixtures/` folder, never a game's `config/` or `assets/`, and the architecture check enforces it. Check [dependency direction](../docs/ARCHITECTURE.md#dependency-direction) before changing an interface.
