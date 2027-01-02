@@ -1,4 +1,4 @@
-# 022 Regional terrain in Winter Valley
+# 023 Regional terrain in Winter Valley
 
 V0.1.8 targets 75% woodland and 25% open land across many seeds, including
 about 3% high mountains. Count frozen lakes separately. Local trips can

@@ -27,7 +27,7 @@ The goal was a complete loop for two players over the internet. Each drives to t
 
 **V0.1.7a verification.** The 74 active game_app binary tests passed, including separate catches over a local connection, full backpacks, duplicate commands, pickup by another player and expiration. The desktop fishing probe shortens the simulated wait and exercises the strike, reeling, handoff, stick, ground drop, pickup, inventory drag, second pickup and deletion. The host tracks up to 32 drops for five minutes. Unstored catches and ground fish are session-only. Both players need the updated build. Separate networks and long-session balance remain untested.
 
-- [x] **V0.1.8** Expand woodland and fell regions, add rare high mountains, forest scarps and a 200 m buffer around the village and spawn. See [regional terrain](decisions/022-regional-terrain.md).
+- [x] **V0.1.8** Expand woodland and fell regions, add rare high mountains, forest scarps and a 200 m buffer around the village and spawn. See [regional terrain](decisions/023-regional-terrain.md).
 
 **V0.1.8 verification.** All 79 active game_app binary tests and the separate winter_drive desktop probe passed. Across four seeds, 409,600 samples yielded 74.97% woodland, 22.03% fell and 3.00% high mountains after excluding lakes. The default mountain near (-1362, -5605) has a gentler northern approach than its eastern face. Riding to the summit remains untested.
 
