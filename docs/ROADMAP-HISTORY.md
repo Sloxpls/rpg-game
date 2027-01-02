@@ -24,6 +24,16 @@ Finished checkpoints and what was verified at the time. Open this only to look u
 
 **M1.19 verification.** On Windows, the workspace tests, lint, architecture, headless and no-debug checks passed. The engine's tests read copies in each package's `fixtures/` folder, and the architecture check rejects game paths in `engine/` and `shared/`. Each game now tests its own window, camera and material files through `check_materials`, which also finds missing textures.
 
+## Physics validation
+
+- [x] **M2.01** Record a repeatable physics scene without a window, with fixed inputs, tolerances and the cost of a step. See the [physics baseline](PHYSICS_BASELINE.md).
+
+**M2.01 verification.** On Windows, all workspace checks passed. 600 steps give identical end positions at 30, 60 and 144 FPS. A step takes 0.19 ms (median) and 1.0 ms (99 %) on a Ryzen 9 7900X in a release build. Other processors were not tested.
+
+- [x] **M2.02** Test mass, force, torque, joints, spring sag and damping against their formulas. Limits are in the [physics baseline](PHYSICS_BASELINE.md).
+
+**M2.02 verification.** On Windows, all workspace checks passed. Everything except joints stays within 1.1 % of its formula. Joints are switched off in Avian's build here and would silently do nothing. In tests, a chain holds light loads, and a 100 kg load needs 24 substeps instead of 6. No change of solver is needed for the current games.
+
 ## Version 0.1
 
 The goal was a complete loop for two players over the internet. Each drives to the same lake, drills, catches fish, brings them to a village, sells them, buys equipment and can continue later from a save. See [Game design](GAME_DESIGN.md).

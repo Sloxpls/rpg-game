@@ -1,0 +1,52 @@
+# Physics baseline
+
+Numbers to compare with before and after a change to the physics, Avian or the vehicle. The scenes are fixed in code, so anyone can repeat them.
+
+## The scene
+
+[baseline.rs](../engine/game_physics/tests/baseline.rs) runs 600 steps at 60 Hz. 100 boxes of 1 m fall in four shifted layers, while one tracked vehicle settles, drives at 60 % throttle, turns and brakes. The inputs are counted in physics steps. It uses the engine's own [fixtures](../engine/game_physics/fixtures/), so tuning a game does not change it.
+
+| Check | Result | Tolerance in the test |
+| --- | --- | --- |
+| Same run twice at 60 FPS | Identical | 1 cm |
+| 30 and 144 FPS against 60 FPS | Identical end positions | 1 cm |
+| Boxes at rest | Bottom layer at 0.4998 m, top at 3.4995 m, fastest 1.4 mm/s | 0.45 m, 4.6 m, 0.1 m/s |
+
+Repeatability between different processors or operating systems has not been tested. Avian has a separate feature for it.
+
+## Cost of a step
+
+Run it alone: `cargo test --release --locked -p game_physics --test baseline tick_cost -- --ignored --nocapture`. It prints five passes.
+
+| Date and setup | Median | 95 % | 99 % |
+| --- | --- | --- | --- |
+| 2027-01-02, Ryzen 9 7900X, Windows 11, Rust 1.101, Avian 0.8.0 | 0.19 ms | 0.85 ms | 1.0 ms |
+
+A step at 60 Hz may take 16.7 ms. The high values come from the boxes while they fall on each other. Compare only on the same computer, and treat changes below 10 % as noise.
+
+## Forces against formulas
+
+[forces.rs](../engine/game_physics/tests/forces.rs) measures two seconds with six substeps.
+
+| Scene | Largest error | Tolerance |
+| --- | --- | --- |
+| Fall of 1 and 1000 kg | 0.14 % | 1 % |
+| Force on 1, 10 and 1000 kg, torque on 1 and 100 kg·m² | Under 0.01 % | 1 % |
+| Linear and angular damping of 0.1, 0.4 and 2 | 1.1 % at 2 | 2 % |
+| Vehicle springs with 100 and 200 kg more | 0.5 % | 5 % |
+
+The drop, slide, bounce, thin wall, slope, step and platform cases are in [drop.rs](../engine/game_physics/tests/drop.rs) and [contacts.rs](../engine/game_physics/src/contacts.rs).
+
+## Limits
+
+**Joints are switched off.** Avian solves them only with its `xpbd_joints` feature. Without it a joint is accepted and does nothing. No game uses joints, so only the tests enable it. Add the feature to the workspace dependency together with the first joint.
+
+**Heavy things on light joints stretch.** A chain of ten 1 kg links swings down from level with a weight at the end. The table shows the largest gap at a joint in ten seconds.
+
+| Weight | 6 substeps | 12 | 24 | 48 |
+| --- | --- | --- | --- | --- |
+| 1 kg | 79 mm | 30 mm | 10 mm | 2 mm |
+| 10 kg | 173 mm | 108 mm | 36 mm | 7 mm |
+| 100 kg | 7.9 m | 276 mm | 57 mm | 29 mm |
+
+For towing or ropes, keep the links within ten times each other's mass or raise `SubstepCount`, which makes every step more expensive. Contacts, springs and the vehicle need no change of solver.

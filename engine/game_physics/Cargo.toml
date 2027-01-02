@@ -12,3 +12,8 @@ bevy.workspace = true
 game_core.workspace = true
 avian3d.workspace = true
 serde.workspace = true
+
+[dev-dependencies]
+# No game uses joints yet. The tests measure what the solver can hold. Without this feature
+# Avian accepts a joint and ignores it.
+avian3d = { workspace = true, features = ["xpbd_joints"] }

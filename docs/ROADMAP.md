@@ -44,8 +44,6 @@ Requested by the owner on 2027-01-02, in this order: M1.19–M1.22, 15.11, M2.01
 
 ## M2 through M5 simulation
 
-- [ ] **M2.01** Record a repeatable headless baseline. Fix inputs, tick count, scene size, hardware and tolerances. Reuse drop, friction, bounce, high-speed wall, slope and platform tests. Compare tick cost and results at different display rates.
-- [ ] **M2.02** Add mass, force, torque, joint drift, spring sag and damping decay scenarios. Identify modeling or solver limits before changing backends.
 - [ ] **M3.01** Compare a contact-based chassis against the sandbox on a fixed route. Measure acceleration, braking, hill climbing, flight, landing and response to a shifted load. Keep the existing driving test available for comparison.
 - [ ] **M3.02** Demonstrate a second assembly reusing suspension and contact behavior with different geometry and tuning. Check reaction forces and grip limits.
 - [ ] **M4.01** Load and validate a versioned object profile. Reject malformed content and invalid references. Spawn two instances with independent runtime state.

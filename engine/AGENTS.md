@@ -12,6 +12,7 @@ Use `cargo test --locked` with the package arguments below. For a vehicle change
 | Chunk coordinates and sky dome | `engine/game_core/src/grid.rs`, `engine/game_rendering/src/sky.rs` | `-p game_core`, `-p game_rendering` |
 | Storage | `engine/game_storage/src/lib.rs` for file operations, decision 016 for Winter Valley saves | `-p game_storage` |
 | Walking and collision | `engine/game_physics/src/controller.rs` and `queries.rs` | `-p game_physics` |
+| Physics measurements and limits | [Baseline](../docs/PHYSICS_BASELINE.md), `engine/game_physics/tests/` | `-p game_physics --test baseline --test forces` |
 | Vehicle dynamics | `engine/game_physics/src/vehicle.rs` | `-p game_physics vehicle` |
 
 Keep game-specific settings in the caller. Tests here read the package's own `fixtures/` folder, never a game's `config/` or `assets/`, and the architecture check enforces it. Check [dependency direction](../docs/ARCHITECTURE.md#dependency-direction) before changing an interface.
