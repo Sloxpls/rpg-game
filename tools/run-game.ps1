@@ -2,12 +2,12 @@
 $ErrorActionPreference = 'Stop'
 Push-Location (Split-Path -Parent $PSScriptRoot)
 try {
-    cargo build --locked -p game_app
+    cargo build --profile play --locked -p game_app
     if ($LASTEXITCODE) { throw 'Build failed' }
     $target = (cargo metadata --no-deps --format-version 1 --locked | ConvertFrom-Json).target_directory
     if ($LASTEXITCODE -or !$target) { throw 'Missing Cargo target directory' }
-    $copy = Join-Path $target "debug/game-session-$([guid]::NewGuid()).exe"
-    Copy-Item -LiteralPath (Join-Path $target 'debug/game_app.exe') -Destination $copy
+    $copy = Join-Path $target "play/game-session-$([guid]::NewGuid()).exe"
+    Copy-Item -LiteralPath (Join-Path $target 'play/game_app.exe') -Destination $copy
     try { & $copy
         if ($LASTEXITCODE) { throw "Game exited with code $LASTEXITCODE" }
     } finally { Remove-Item -LiteralPath $copy }

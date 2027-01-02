@@ -4,6 +4,10 @@ Finished checkpoints and what was verified at the time. Open this only to look u
 
 ## Engine separation
 
+- [x] **15.11** Measure the most expensive game systems on a recorded drive and speed up what matters. Requested by the owner.
+
+**15.11 verification.** On Windows with a Ryzen 9 7900X and RTX 3060 at 1280 × 720 without VSync, driving took 2.65 ms per frame (median) and 3.44 ms (99 %) in a release build. Reindeer animation was the most expensive game system. It went from 137 to 38 µs per frame by recognizing the joints once, and a temporary comparison over 600 frames gave exactly the same poses. The portal and `run-game.ps1` started an unoptimized build that took 24.5 ms. Their new `play` profile takes 2.9 ms. Opening the world still takes about 0.2 s in one frame. All workspace checks passed and the portal started and closed a game.
+
 - [x] **M1.22** Save audio settings through `game_storage` and remove two unused sound functions. Requested by the owner.
 
 **M1.22 verification.** On Windows, the workspace tests, lint, architecture, headless and no-debug checks passed. A damaged volume file now falls back to the previous one and is kept under another name. A search through all packages found no unused dependency and no other unused public function.

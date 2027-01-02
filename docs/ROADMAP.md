@@ -4,9 +4,8 @@ What to do next. Finished work is in the [history](ROADMAP-HISTORY.md) and open 
 
 ## Now
 
-Requested by the owner on 2027-01-02, in this order: M1.19–M1.22 and 15.11 first, then M2.01, M2.02, M3.01, M4.01, M5.02, M7.01, 7.06, 7.14, 12.12, 13.06, 13.12, 14.12 and 15.13. The goal of the first five is an engine that a new game can start from, with assets that games can share.
+Requested by the owner on 2027-01-02, in this order: M1.19–M1.22, 15.11, M2.01, M2.02, M3.01, M4.01, M5.02, M7.01, 7.06, 7.14, 12.12, 13.06, 13.12, 14.12 and 15.13. The first five are done.
 
-- [ ] **15.11** Measure the most expensive game systems in an optimized build and speed up those that matter. See the [backlog](ROADMAP-BACKLOG.md#phase-15).
 
 - [ ] **V0.1.10** Verify workshop repairs, dense forest obstacles, sled protection and carrying both ice rods in a two-player session. Both players need the same session version.
 

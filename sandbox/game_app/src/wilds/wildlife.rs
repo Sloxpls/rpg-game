@@ -1,6 +1,6 @@
 mod animation;
 use super::{Stream, land};
-use animation::animate_reindeer;
+use animation::{animate_reindeer, find_joints};
 use bevy::prelude::*;
 use game_core::Player;
 use game_world::Phase;
@@ -21,7 +21,7 @@ pub(super) fn install(app: &mut App) {
     app.init_resource::<Wildlife>()
         .add_systems(
             Update,
-            (spawn_herds, move_reindeer, animate_reindeer)
+            (spawn_herds, move_reindeer, find_joints, animate_reindeer)
                 .chain()
                 .run_if(in_state(Phase::Sandbox)),
         )
@@ -65,6 +65,7 @@ enum Behaviour {
 }
 
 #[derive(Component)]
+#[require(animation::Gait)]
 pub(super) struct Reindeer {
     herd: u32,
     direction: Vec2,

@@ -14,13 +14,13 @@ if (!$env:CARGO_HOME -and (Test-Path -LiteralPath (Join-Path $localCache 'regist
 if ($Game) {
     Push-Location $root
     try {
-        cargo build --locked -p $Game
+        cargo build --profile play --locked -p $Game
         if ($LASTEXITCODE) { throw "Build failed for $Game" }
         $metadata = cargo metadata --no-deps --format-version 1 --locked
         if ($LASTEXITCODE) { throw 'Could not locate build output' }
-        $debug = Join-Path ($metadata | ConvertFrom-Json).target_directory 'debug'
-        $original = Join-Path $debug "$Game.exe"
-        $copy = Join-Path $debug "$Game-portal-$([guid]::NewGuid().ToString('N')).exe"
+        $folder = Join-Path ($metadata | ConvertFrom-Json).target_directory 'play'
+        $original = Join-Path $folder "$Game.exe"
+        $copy = Join-Path $folder "$Game-portal-$([guid]::NewGuid().ToString('N')).exe"
         Copy-Item -LiteralPath $original -Destination $copy
         try {
             # Each session gets its own executable so Host and Join can run on one PC.

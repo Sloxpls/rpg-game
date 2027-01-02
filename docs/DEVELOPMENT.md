@@ -56,7 +56,7 @@ Use the smallest check that exercises the change during development. Run from th
 - For instructions and documentation, check the diff and relevant links or commands. No Rust build is needed.
 - For content or configuration, run the owning loader or validation tests. Exercise affected gameplay when behavior changes.
 - For an isolated Rust edit, check formatting for that package and run its relevant tests, e.g. `cargo fmt -p game_player -- --check` and `cargo test --locked -p game_player`. Use `cargo check --locked -p game_app` for a quick integration check when needed. Test affected callers and run the relevant desktop probe for visible changes.
-- For launcher changes, verify the affected launcher, working directory and build mode. Use `cargo build --locked -p game_app` for a development build. The developer portal uses the same profile. Reserve release builds for performance measurements and distribution.
+- For launcher changes, verify the affected launcher, working directory and build mode. Use `cargo build --locked -p game_app` for a development build. The developer portal and `run-game.ps1` use the `play` profile instead. It keeps the checks and material reloading of a development build, but its first build takes several minutes. Later builds take about ten seconds. Reserve release builds for performance measurements and distribution.
 
 Escalate to [full verification](#full-verification) for shared contracts, architecture, dependency or feature changes, broad impact, uncertain scope, milestone sign-off or releases. Report what actually ran and any remaining gaps. CI still runs the workspace checks on pushes and pull requests.
 
@@ -304,6 +304,12 @@ Only builds with the `debug-tools` feature include the panel. Bevy samples the p
 ## CPU profiling
 
 Run `cargo run --release --locked -p game_app --features profile-systems` from the workspace root. Use Winter Valley at 1280 x 720 and let startup settle. Compare a stationary window with sustained driving, then repeat with F1, F2 and F4 separately. Keep the same build profile and resolution across comparisons.
+
+For a comparison that is the same every time, run the recorded drive. It loads the default world, stands still for 300 frames and drives for 1,500 at full throttle, with VSync off and fixed game steps. It prints frame times and the slowest systems for each part. Pictures and sound take part, so run nothing else meanwhile.
+
+```powershell
+cargo test --release --locked -p game_app --bin game_app --features profile-systems drive_profile -- --ignored --nocapture
+```
 
 Every two seconds the terminal lists completed game system calls in descending order of total elapsed time. Total is in milliseconds. Mean and peak are microseconds per call. Identical full system names share a row. The first window may include startup work. Use the reported window length when comparing totals.
 

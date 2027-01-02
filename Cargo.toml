@@ -15,3 +15,12 @@ game_sessions = { path = "shared/game_sessions" }
 
 [profile.dev]
 debug = 0
+
+# What the portal starts: quick to rebuild like `dev`, with the same checks and reloading, but
+# fast enough to judge the game.
+[profile.play]
+inherits = "dev"
+opt-level = 1
+
+[profile.play.package."*"]
+opt-level = 3
