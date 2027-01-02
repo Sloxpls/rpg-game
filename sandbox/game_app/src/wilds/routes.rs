@@ -15,10 +15,11 @@ const LEGS: usize = 3;
 const GRID: f32 = 12.;
 const DETOUR: i32 = 35;
 const MAX_GRADE: f32 = 0.28;
-const HALF_WIDTH: f32 = 3.;
-const VERGE: f32 = 7.;
-const MARKER_SPACING: f32 = 30.;
-const MARKER_OFFSET: f32 = 4.5;
+const HALF_WIDTH: f32 = 1.75;
+const SNOW_SHOULDER: f32 = 1.25;
+const VERGE: f32 = HALF_WIDTH + 4.;
+const MARKER_SPACING: f32 = 90.;
+const MARKER_OFFSET: f32 = HALF_WIDTH + SNOW_SHOULDER;
 const TOWN_EDGE: f32 = YARD + 5.;
 
 pub(super) fn snow_scale(packed: f32) -> f32 {
@@ -244,7 +245,7 @@ impl RouteChunk {
 
     pub fn packed_snow(&self, at: Vec2) -> f32 {
         let distance = self.distance_squared(at).sqrt();
-        ((HALF_WIDTH + 1.5 - distance) / 1.5).clamp(0., 1.)
+        ((HALF_WIDTH + SNOW_SHOULDER - distance) / SNOW_SHOULDER).clamp(0., 1.)
     }
 
     pub fn build(&self, g: &mut Geometry, seed: u32, origin: Vec2, solid: bool) {
@@ -336,14 +337,25 @@ mod tests {
     #[test]
     fn route_geometry_and_pack_cross_chunk_edges() {
         let mut network = Routes::default();
-        let path = [Vec2::new(-18., -1.), Vec2::new(25., -1.)];
+        let path = [Vec2::new(-87., -1.), Vec2::new(93., -1.)];
         network.index(&path);
         for x in [-0.01, 0.01] {
             let at = Vec2::new(x, -1.);
             assert_eq!(network.packed_snow(at), 1.);
-            assert_eq!(network.packed_snow(at + Vec2::Y * 5.), 0.);
-            assert!(network.chunk(sector(at)).unwrap().clears(at));
+            assert_eq!(network.packed_snow(at + Vec2::Y * 1.75), 1.);
+            assert!(network.packed_snow(at + Vec2::Y * 2.5) < 0.5);
+            assert_eq!(network.packed_snow(at + Vec2::Y * 3.), 0.);
+            let chunk = network.chunk(sector(at)).unwrap();
+            assert!(chunk.clears(at + Vec2::Y * 5.));
+            assert!(!chunk.clears(at + Vec2::Y * 6.));
         }
+        let mut signs: Vec<_> = network
+            .chunks
+            .values()
+            .flat_map(|chunk| chunk.signs.iter().map(|sign| sign.at.x))
+            .collect();
+        signs.sort_by(f32::total_cmp);
+        assert_eq!(signs, [-87., 3., 93.]);
         let sign_key = sector(path[0] + Vec2::Y * MARKER_OFFSET);
         let chunk = network.chunk(sign_key).unwrap();
         assert_eq!(chunk.signs.len(), 1);
