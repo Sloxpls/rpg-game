@@ -2,3 +2,6 @@
 /saves/
 *.pdb
 .DS_Store
+
+# Local audio backups
+*.wav.backup
