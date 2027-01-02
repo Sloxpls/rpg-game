@@ -9,6 +9,7 @@ Use `cargo test --locked` with the package arguments below. For a vehicle change
 | Keys and camera | `config/controls.ron`, `app/controls.rs`, `config/camera.ron`, `engine/game_camera/src/lib.rs` | `-p game_app --lib controls`, `-p game_camera` |
 | Window and graphics settings | `engine/game_rendering/src/display.rs`, `config/window.ron` | `-p game_rendering` |
 | Materials, textures and models | [Asset pipeline](../docs/ASSET_PIPELINE.md), `engine/game_rendering/src/assets.rs` for lookup, `material.rs` for materials | `-p game_rendering` |
+| Object profiles | `engine/game_core/src/object.rs`, `engine/game_physics/tests/objects.rs` | `-p game_core object`, `-p game_physics --test objects` |
 | Chunk coordinates and sky dome | `engine/game_core/src/grid.rs`, `engine/game_rendering/src/sky.rs` | `-p game_core`, `-p game_rendering` |
 | Storage | `engine/game_storage/src/lib.rs` for file operations, decision 016 for Winter Valley saves | `-p game_storage` |
 | Walking and collision | `engine/game_physics/src/controller.rs` and `queries.rs` | `-p game_physics` |

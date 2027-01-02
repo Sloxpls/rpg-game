@@ -38,6 +38,12 @@ Finished checkpoints and what was verified at the time. Open this only to look u
 
 **M2.02 verification.** On Windows, all workspace checks passed. Everything except joints stays within 1.1 % of its formula. Joints are switched off in Avian's build here and would silently do nothing. In tests, a chain holds light loads, and a 100 kg load needs 24 substeps instead of 6. No change of solver is needed for the current games.
 
+## Object definitions
+
+- [x] **M4.01** Describe an object once in a versioned file and place it many times. [ObjectProfile](../engine/game_core/src/object.rs) holds size, material and whether it moves. Each copy has its own position, speed and look.
+
+**M4.01 verification.** On Windows, all workspace checks passed. Tests refuse another version, unknown fields, wrong IDs, bad sizes and unknown materials, and show that pushing, repainting and removing one of two copies leaves the other alone. No game uses profiles yet, so nothing changes for players.
+
 ## Version 0.1
 
 The goal was a complete loop for two players over the internet. Each drives to the same lake, drills, catches fish, brings them to a village, sells them, buys equipment and can continue later from a save. See [Game design](GAME_DESIGN.md).

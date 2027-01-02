@@ -23,6 +23,7 @@ Run it with `cargo run --locked -p game_<name>` and test it with `cargo test --l
 | Save files that survive crashes | `engine/game_storage` |
 | Stick dead zone and input order | `engine/game_input` |
 | Square map chunks, common markers, RON files | `engine/game_core` |
+| Objects described once in a file and placed many times | [object.rs](../engine/game_core/src/object.rs) in `engine/game_core` |
 | Lobby, shared controls and player poses | `shared/game_sessions` |
 
 A game that needs another startup, like Winter Valley with its streamed world and menus, adds the same plugins itself and skips `GameFiles::app`. Never depend on another game. If two games need the same code, move it to the engine or `shared/` first, see the [engineering boundaries](../AGENTS.md#engineering-boundaries).

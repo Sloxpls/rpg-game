@@ -45,7 +45,6 @@ Requested by the owner on 2027-01-02, in this order: M1.19–M1.22, 15.11, M2.01
 ## M2 through M5 simulation
 
 - [ ] **M3.02** Demonstrate a second assembly reusing suspension and contact behavior with different geometry and tuning. Check reaction forces and grip limits.
-- [ ] **M4.01** Load and validate a versioned object profile. Reject malformed content and invalid references. Spawn two instances with independent runtime state.
 - [ ] **M4.02** Exercise interaction, mount, dismount and a rider or cargo mass change. Verify the effect on motion and restore on removal. Reuse 11.01–11.12 where applicable.
 - [ ] **M5.01** Complete matching terrain geometry and collision in 6.02–6.04, then revisit camera clipping in 1.12. Test the same slope and ridge from both directions.
 - [ ] **M5.02** Compare snow, ice and hard ground on the same route. Measure slip and stopping distance. Bound any sinkage prototype and verify the visual surface follows physical state.

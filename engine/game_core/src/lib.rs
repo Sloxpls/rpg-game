@@ -2,6 +2,7 @@
 
 mod content;
 pub mod grid;
+pub mod object;
 use bevy::prelude::*;
 pub use content::{read_ron, valid_id};
 
@@ -9,7 +10,7 @@ pub use content::{read_ron, valid_id};
 #[derive(Component)]
 pub struct BoxSize(pub Vec3);
 
-#[derive(Component, PartialEq, Eq, Debug)]
+#[derive(Component, serde::Deserialize, Clone, Copy, PartialEq, Eq, Debug)]
 pub enum BodyKind {
     Static,
     Dynamic,
