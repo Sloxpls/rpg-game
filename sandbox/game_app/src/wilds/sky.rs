@@ -1,5 +1,5 @@
 //! Camera-relative sky and local time of day for Winter Valley.
-use super::land::noise;
+use super::{land::noise, weather::Weather};
 use bevy::time::{Real, Virtual};
 use bevy::{
     asset::RenderAssetUsages,
@@ -135,6 +135,8 @@ struct SkyFrame {
     daylight: f32,
     twilight: f32,
     haze: Vec3,
+    overcast: f32,
+    visibility: f32,
 }
 
 impl SkyFrame {
@@ -158,7 +160,22 @@ impl SkyFrame {
             haze: NIGHT_HAZE
                 .lerp(DAY_HAZE, daylight)
                 .lerp(DUSK_HAZE, twilight * 0.55),
+            overcast: 0.,
+            visibility: 205.,
         }
+    }
+
+    fn apply_weather(&mut self, weights: Vec4) {
+        self.overcast = weights.dot(Vec4::new(0., 0.64, 0.98, 0.46));
+        let distances = Vec4::new(205., 145., 24., 115.);
+        // Squared-exponential fog thickens smoothly when its density is blended.
+        self.visibility = weights
+            .dot(Vec4::ONE / (distances * distances))
+            .sqrt()
+            .recip();
+        let cloud_haze =
+            Vec3::new(0.033, 0.043, 0.062).lerp(Vec3::new(0.70, 0.74, 0.78), self.daylight);
+        self.haze = self.haze.lerp(cloud_haze, self.overcast);
     }
 
     fn environment(&self) -> Environment {
@@ -178,11 +195,11 @@ impl SkyFrame {
         };
         Environment {
             sky: rgb(self.haze),
-            fog: FogFalloff::from_visibility_contrast_squared(205., 0.05),
-            fog_glow: color.with_alpha(0.10 * smooth(0., 0.20, self.sun.y)),
+            fog: FogFalloff::from_visibility_contrast_squared(self.visibility, 0.05),
+            fog_glow: color.with_alpha(0.10 * smooth(0., 0.20, self.sun.y) * (1. - self.overcast)),
             sun: Transform::IDENTITY.looking_to(-direction, Vec3::Y),
             sun_color: color,
-            sun_lux: lux,
+            sun_lux: lux * (1. - 0.78 * self.overcast),
             ambient_color: Color::srgb(0.46, 0.60, 1.)
                 .mix(&Color::srgb(0.72, 0.84, 1.), self.daylight),
             ambient_brightness: 50. + 850. * self.daylight,
@@ -217,7 +234,7 @@ impl SkyMaterial {
     fn update(&mut self, frame: &SkyFrame) {
         self.sun_daylight = frame.sun.extend(frame.daylight);
         self.moon_twilight = frame.moon.extend(frame.twilight);
-        self.haze = frame.haze.extend(0.);
+        self.haze = frame.haze.extend(frame.overcast);
     }
 }
 
@@ -362,7 +379,7 @@ fn end(mut commands: Commands) {
 }
 
 fn paint(
-    clock: Res<SkyClock>,
+    (clock, weather): (Res<SkyClock>, Option<Res<Weather>>),
     (real, game): (Res<Time<Real>>, Res<Time<Virtual>>),
     dome: Query<&MeshMaterial3d<SkyMaterial>, With<Sky>>,
     materials: Option<ResMut<Assets<SkyMaterial>>>,
@@ -370,7 +387,10 @@ fn paint(
     light: Query<(&mut DirectionalLight, &mut Transform)>,
     clear: Option<ResMut<ClearColor>>,
 ) {
-    let frame = SkyFrame::at(clock.elapsed(clock.now(&real, &game)));
+    let mut frame = SkyFrame::at(clock.elapsed(clock.now(&real, &game)));
+    if let Some(weather) = weather {
+        frame.apply_weather(weather.weights(weather.now(&real, &game)));
+    }
     if let (Ok(handle), Some(mut materials)) = (dome.single(), materials)
         && let Some(mut material) = materials.get_mut(&handle.0)
     {
@@ -381,6 +401,7 @@ fn paint(
         ambient.color = env.ambient_color;
         ambient.brightness = env.ambient_brightness;
         fog.color = env.sky;
+        fog.falloff = env.fog;
         fog.directional_light_color = env.fog_glow;
     }
     if let Ok((mut light, mut transform)) = light.single_inner() {
@@ -397,6 +418,26 @@ fn paint(
 mod tests {
     use super::*;
     use bevy::{state::app::StatesPlugin, time::TimeUpdateStrategy};
+
+    #[test]
+    fn weather_preserves_clear_sky_and_blends_visibility() {
+        let phase = DAY / 2;
+        let baseline = SkyFrame::at(phase);
+        let mut frame = SkyFrame::at(phase);
+        frame.apply_weather(Vec4::X);
+        assert_eq!(frame.haze, baseline.haze);
+        assert!((frame.visibility - baseline.visibility).abs() < 0.001);
+        frame.apply_weather(Vec4::W);
+        assert!((frame.visibility - 115.).abs() < 0.001);
+
+        frame = SkyFrame::at(phase);
+        frame.apply_weather((Vec4::W + Vec4::Z) / 2.);
+        assert!((24. ..115.).contains(&frame.visibility));
+        frame = SkyFrame::at(phase);
+        frame.apply_weather(Vec4::Z);
+        assert!((frame.visibility - 24.).abs() < 0.001);
+        assert!(frame.environment().sun_lux < baseline.environment().sun_lux / 3.);
+    }
 
     #[test]
     fn exact_phase_lengths_and_celestial_arcs() {

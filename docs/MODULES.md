@@ -8,6 +8,8 @@ See [runtime order](ARCHITECTURE.md#runtime-order) for scheduling and the [packa
 
 ## Current package owners
 
+[Weather](../sandbox/game_app/src/wilds/weather.rs) schedules conditions and blends their weights. The reliable world exchange sends weather transitions with the clock and snow tracks. [Snowfall](../sandbox/game_app/src/wilds/snowfall.rs) draws falling and wind-driven snow using those weights. See [decision 022](decisions/022-winter-valley-weather.md).
+
 | Package | Start here | Focused coverage |
 | --- | --- | --- |
 | [game_app](../sandbox/game_app/src/main.rs) | Plugin composition, app startup and the camera clearance bridge. [Menu](../sandbox/game_app/src/menu.rs), its [lobby](../sandbox/game_app/src/menu/lobby.rs), [cursor](../sandbox/game_app/src/cursor.rs) and [multiplayer](../sandbox/game_app/src/multiplayer.rs) own desktop sessions and ECS replication. [Vehicles](../sandbox/game_app/src/multiplayer/vehicles.rs) owns claims and driver simulation, and [Track](../sandbox/game_app/src/multiplayer/track.rs) plays back remote machines. [Actor setup](../sandbox/game_app/src/actors.rs) assigns lifecycle scope, authority and camera targets. | `cargo test --locked -p game_app --bin game_app` for menu, networking and collision. [meadow.rs](../sandbox/game_app/tests/meadow.rs) also covers winter riding and re-entry. |

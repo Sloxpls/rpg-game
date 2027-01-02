@@ -201,6 +201,79 @@ fn time_changes_reach_the_host_existing_guests_and_late_guests() {
     });
 }
 
+#[cfg(feature = "debug-tools")]
+#[test]
+fn weather_reaches_existing_and_late_guests() {
+    use crate::{
+        multiplayer::WEATHER_SET,
+        wilds::weather::{self, Kind},
+    };
+
+    let (mut host, mut guest) = connect();
+    assert_eq!(weather::current(host.world()), (Kind::Clear, Vec4::X));
+    assert_eq!(weather::current(guest.world()), (Kind::Clear, Vec4::X));
+    assert!(weather::request(host.world_mut(), Kind::Foggy).unwrap());
+    until(&mut host, &mut guest, |h, g| {
+        weather::current(h.world()).0 == Kind::Foggy && weather::current(g.world()).0 == Kind::Foggy
+    });
+
+    let session = guest
+        .world()
+        .resource::<Selection>()
+        .session
+        .as_ref()
+        .unwrap();
+    assert!(session.send_command(vec![WEATHER_SET, 255]));
+    assert!(session.send_command(vec![WEATHER_SET, Kind::Clear as u8, 0]));
+    for _ in 0..10 {
+        tick(&mut host, &mut guest);
+    }
+    assert_eq!(weather::current(host.world()).0, Kind::Foggy);
+
+    guest
+        .world_mut()
+        .resource_mut::<Time<bevy::time::Virtual>>()
+        .pause();
+    assert!(!weather::request(guest.world_mut(), Kind::Blizzard).unwrap());
+    assert_eq!(weather::current(guest.world()).0, Kind::Foggy);
+    until(&mut host, &mut guest, |h, g| {
+        let (host_kind, host_weights) = weather::current(h.world());
+        let (guest_kind, guest_weights) = weather::current(g.world());
+        host_kind == Kind::Blizzard
+            && guest_kind == host_kind
+            && guest_weights.z > 0.
+            && guest_weights.abs_diff_eq(host_weights, 0.04)
+    });
+    guest
+        .world_mut()
+        .resource_mut::<Time<bevy::time::Virtual>>()
+        .unpause();
+
+    let code = host
+        .world()
+        .resource::<Selection>()
+        .session
+        .as_ref()
+        .unwrap()
+        .invite_code()
+        .unwrap();
+    let mut late = app();
+    {
+        let mut menu = late.world_mut().resource_mut::<Selection>();
+        menu.show(Screen::Join);
+        menu.join_code(&code);
+    }
+    until(&mut host, &mut late, |h, late| {
+        guest.update();
+        if late.world().resource::<State<Phase>>().get() != &Phase::Sandbox {
+            return false;
+        }
+        let (host_kind, host_weights) = weather::current(h.world());
+        let (late_kind, late_weights) = weather::current(late.world());
+        late_kind == host_kind && late_weights.abs_diff_eq(host_weights, 0.04)
+    });
+}
+
 /// Every machine as its position and the session ID of its driver, in a stable order.
 fn machines(app: &mut App) -> Vec<(Vec3, Option<u64>)> {
     let world = app.world_mut();

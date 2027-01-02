@@ -32,7 +32,7 @@ The owner wants a modular engine and games, so that code and assets can be reuse
 | M3 | Reusable mechanics | Compare with current winter driving. Requires M2 evidence. |
 | M4 | Object definitions and characters | Build from 4, 6, 7 and 11. |
 | M5 | Terrain and traction | 6.02–6.04 unlock 1.12. See 9 and 16 for test scenes. |
-| M6 | [Presentation and shared gameplay](#m6-through-m9-products-and-tools) | V0.1.4e verified Blender sled presentation. [Phase 10](ROADMAP-HISTORY.md#phase-10) verified the shared sky and snowmobile headlight locally. Select from 5, 7–13 as real game slices need them. |
+| M6 | [Presentation and shared gameplay](#m6-through-m9-products-and-tools) | V0.1.4e verified Blender sled presentation. [Phase 10](ROADMAP-HISTORY.md#phase-10) verified the shared sky, weather and snowmobile headlight locally. Select from 5, 7–13 as real game slices need them. |
 | M7 | Saves and networked simulation | 14 and [MP](#phase-mp). MP.13 verified locally for seed, equipment and woodpile. MP.04 remains open before MP.09–10. |
 | M8 | [Independent game slices](#game-directions) | Winter Valley 0.1 verified locally. Design approval required for each slice. |
 | M9 | Optimization and tooling | 2, 5.28, 15 and 16. Measure throughout development. |

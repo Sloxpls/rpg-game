@@ -1,8 +1,9 @@
-//! Reliable world messages for pressed snow and the sky clock.
+//! Reliable world messages for pressed snow, the sky clock and weather.
 use super::{
     save::{read_quad, write_quad},
     sky::SkyClock,
     trail::{Field, Stroke, Trails},
+    weather::Weather,
 };
 use crate::{
     menu::Selection,
@@ -36,6 +37,7 @@ const QUADS: u8 = 2;
 const HEAD: usize = 5;
 
 const CLOCK: u8 = 3;
+const WEATHER: u8 = 4;
 const CLOCK_INTERVAL: Duration = Duration::from_secs(1);
 
 /// What one guest has not received yet.
@@ -45,6 +47,7 @@ struct Feed {
     /// The next one is last.
     quads: Vec<IVec2>,
     clock_update: Option<(u64, Duration)>,
+    weather_revision: Option<u64>,
 }
 
 #[derive(Resource, Default)]
@@ -103,6 +106,7 @@ impl Feed {
             strokes: vec![],
             quads,
             clock_update: None,
+            weather_revision: None,
         }
     }
 
@@ -114,6 +118,16 @@ impl Feed {
             message.extend(clock.sample(now));
             if session.send_message(self.id, message) {
                 self.clock_update = Some((clock.revision, now));
+            }
+        }
+    }
+
+    fn send_weather(&mut self, session: &NetworkSession, weather: &Weather, now: Duration) {
+        if self.weather_revision != Some(weather.revision) {
+            let mut message = vec![WEATHER];
+            message.extend(weather.sample(now));
+            if session.send_message(self.id, message) {
+                self.weather_revision = Some(weather.revision);
             }
         }
     }
@@ -157,7 +171,7 @@ impl Exchange {
         commands: Vec<(u64, Vec<u8>)>,
         players: &[(u64, Vec2)],
         send: bool,
-        (clock, now): (&SkyClock, Duration),
+        (clock, weather, now): (&SkyClock, &Weather, Duration),
     ) {
         self.feeds
             .retain(|feed| players.iter().any(|(id, _)| *id == feed.id));
@@ -190,6 +204,7 @@ impl Exchange {
         }
         for feed in &mut self.feeds {
             feed.send_clock(session, clock, now);
+            feed.send_weather(session, weather, now);
         }
         if send {
             let field = trails.read();
@@ -204,7 +219,7 @@ impl Exchange {
         trails: &Trails,
         session: &NetworkSession,
         send: bool,
-        (clock, now): (&mut SkyClock, Duration),
+        (clock, weather, now): (&mut SkyClock, &mut Weather, Duration),
     ) {
         self.outgoing.extend(trails.write().take_drawn());
         while send && !self.outgoing.is_empty() {
@@ -221,10 +236,10 @@ impl Exchange {
         // Unread messages wait in the network queue, which slows the host down.
         if self.inbox.is_empty() {
             for message in session.take_messages() {
-                if let Some((&CLOCK, bytes)) = message.split_first() {
-                    clock.receive(now, bytes);
-                } else {
-                    self.inbox.push_back(message);
+                match message.split_first() {
+                    Some((&CLOCK, bytes)) => clock.receive(now, bytes),
+                    Some((&WEATHER, bytes)) => weather.receive(now, bytes),
+                    _ => self.inbox.push_back(message),
                 }
             }
         }
@@ -259,7 +274,7 @@ pub fn exchange(
     (selection, mut commands): (Option<Res<Selection>>, Option<ResMut<SnowCommands>>),
     trails: Option<Res<Trails>>,
     mut exchange: ResMut<Exchange>,
-    mut clock: ResMut<SkyClock>,
+    (mut clock, mut weather): (ResMut<SkyClock>, ResMut<Weather>),
     players: Query<(&SessionPlayer, &Transform)>,
 ) {
     let Some(trails) = trails else { return };
@@ -292,10 +307,15 @@ pub fn exchange(
             commands,
             &players,
             send,
-            (&clock, real.elapsed()),
+            (&clock, &weather, real.elapsed()),
         );
     } else {
-        exchange.guest(&trails, session, send, (&mut clock, real.elapsed()));
+        exchange.guest(
+            &trails,
+            session,
+            send,
+            (&mut clock, &mut weather, real.elapsed()),
+        );
     }
     while exchange
         .arrivals

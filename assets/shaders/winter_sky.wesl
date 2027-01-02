@@ -1,4 +1,5 @@
 import bevy_pbr::render::{forward_io::VertexOutput, mesh_view_bindings::view};
+@if(TONEMAP_IN_SHADER) import bevy_core_pipeline::tonemapping::tone_mapping;
 
 struct Sky {
     sun_daylight: vec4<f32>,
@@ -84,5 +85,10 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     color += vec3<f32>(0.11, 0.18, 0.32) * pow(moonward, 120.0) * horizon_fade
         * smoothstep(0.0, 0.13, moon.y);
     color = mix(color, moon_color, lunar_disc * smoothstep(-0.026, 0.008, moon.y) * (1.0 - 0.35 * cover));
-    return vec4<f32>(color, 1.0);
+    var overcast = vec4<f32>(horizon * (1.0 - 0.13 * rise + 0.16 * cover), 1.0);
+    // Match the distance fog's output when the camera tone maps materials inline.
+    @if(TONEMAP_IN_SHADER) {
+        overcast = tone_mapping(overcast, view.color_grading);
+    }
+    return mix(vec4<f32>(color, 1.0), overcast, sky.haze.w);
 }

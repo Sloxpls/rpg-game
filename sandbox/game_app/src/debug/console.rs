@@ -3,7 +3,7 @@ use game_core::{BodyKind, SurfaceMaterial};
 use game_world::Phase;
 
 pub(super) struct ConsolePlugin;
-const HELP: &str = "inspect player|floor|camera|last   teleport X Z   spawn cube|pillar   speed 0.1..4   pause   resume\ntime set 0..23   resolution W H   mode windowed|borderless|fullscreen   vsync on|off   fps N";
+const HELP: &str = "inspect player|floor|camera|last   teleport X Z   spawn cube|pillar   speed 0.1..4   pause   resume\ntime set 0..23   weather set clear|light snow|blizzard|foggy\nresolution W H   mode windowed|borderless|fullscreen   vsync on|off   fps N";
 
 #[derive(Component)]
 struct Prompt;
@@ -210,6 +210,22 @@ fn execute(world: &mut World, line: &str) -> Result<String, &'static str> {
             };
             Ok(format!("{reply} {hour:02}:00"))
         }
+        ["weather", "set", name @ ..] => {
+            use crate::wilds::weather::{Kind, request};
+            let (kind, label) = match name {
+                ["clear"] => (Kind::Clear, "clear"),
+                ["light", "snow"] | ["light-snow"] => (Kind::LightSnow, "light snow"),
+                ["blizzard"] => (Kind::Blizzard, "blizzard"),
+                ["foggy"] => (Kind::Foggy, "foggy"),
+                _ => return Err("Choose clear, light snow, blizzard or foggy"),
+            };
+            let reply = if request(world, kind)? {
+                "Weather changing to"
+            } else {
+                "Requested weather"
+            };
+            Ok(format!("{reply} {label}"))
+        }
         _ => Err("Unknown command or arguments. Type help"),
     }
 }
@@ -262,6 +278,10 @@ mod tests {
             "time set 24",
             "time set 15.5",
             "time set 15",
+            "weather set",
+            "weather set heavy snow",
+            "weather set blizzard extra",
+            "weather set clear",
         ] {
             assert!(execute(world, bad).is_err(), "{bad}");
         }

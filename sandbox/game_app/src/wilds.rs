@@ -6,9 +6,11 @@ mod map;
 mod save;
 mod share;
 pub(crate) mod sky;
+mod snowfall;
 mod surface;
 mod trail;
 pub(crate) mod village;
+pub(crate) mod weather;
 
 use bevy::prelude::*;
 use game_camera::CameraTarget;
@@ -22,26 +24,38 @@ pub struct WildsPlugin;
 impl Plugin for WildsPlugin {
     fn build(&self, app: &mut App) {
         sky::install(app);
-        app.add_systems(OnEnter(Phase::Sandbox), (begin, share::begin))
-            .add_systems(PreUpdate, stream.run_if(in_state(Phase::Sandbox)))
-            .add_systems(
-                FixedUpdate,
-                trail::mark
-                    .after(game_physics::DriveVehicles)
-                    .run_if(in_state(Phase::Sandbox)),
+        snowfall::install(app);
+        app.add_systems(
+            OnEnter(Phase::Sandbox),
+            (begin, share::begin, weather::begin),
+        )
+        .add_systems(PreUpdate, stream.run_if(in_state(Phase::Sandbox)))
+        .add_systems(
+            FixedUpdate,
+            trail::mark
+                .after(game_physics::DriveVehicles)
+                .run_if(in_state(Phase::Sandbox)),
+        )
+        .add_systems(
+            Update,
+            (
+                map::update,
+                weather::advance.before(share::exchange),
+                share::exchange,
+                carve.after(share::exchange),
             )
-            .add_systems(
-                Update,
-                (map::update, share::exchange, carve.after(share::exchange))
-                    .run_if(in_state(Phase::Sandbox)),
-            )
-            .add_systems(
-                Last,
-                (save::regularly, save::finish.run_if(on_message::<AppExit>))
-                    .chain()
-                    .run_if(in_state(Phase::Sandbox)),
-            )
-            .add_systems(OnExit(Phase::Sandbox), (save::finish, end).chain());
+                .run_if(in_state(Phase::Sandbox)),
+        )
+        .add_systems(
+            Last,
+            (save::regularly, save::finish.run_if(on_message::<AppExit>))
+                .chain()
+                .run_if(in_state(Phase::Sandbox)),
+        )
+        .add_systems(
+            OnExit(Phase::Sandbox),
+            (save::finish, end, weather::end).chain(),
+        );
     }
 }
 

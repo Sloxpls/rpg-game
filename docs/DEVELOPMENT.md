@@ -136,6 +136,8 @@ Inspect `target/sky-{default,overview,close}.png` for the three camera presets a
 
 Run the winter drive with `RPG_NIGHT_DRIVE` set to `imported` or `procedural` to capture the headlight at midnight. Compare frames 50, 75, 170, 345 and 455 in `target/headlight-<model>-<frame>.png` for the stop, crawl, faster drive, parked sled and reverse. The probe asserts brighter light during the drive, a low beam in reverse and no beam when parked. Clear the variable for the daytime drive.
 
+Run `cargo test --locked -p game_app --bin game_app wilds::snowfall::weather_desktop_probe -- --exact --ignored --nocapture` to capture the four weather conditions, the midpoint of the transition into a blizzard, all three camera presets during the blizzard, and the return to clear. Compare the horizon and near terrain in `target/weather-*.png`. Run the same command with the filter `weather_reaches_existing_and_late_guests` and omit the arguments after the filter to check the private-session path without a GPU.
+
 ### Rendering settings
 
 Run `cargo test --locked -p game_app --bin game_app scaled_window -- --ignored --nocapture` separately from the native `debug_window` test. They share capture names and each needs its own desktop event loop. The scaled test checks 75% resolution before and after ultrawide resizing, MSAA off and 1024 shadows. Inspect target/debug-smoke-{45,75,105,815}.png for the three camera presets, diagnostic overlays and ultrawide HUD.

@@ -303,12 +303,16 @@ Part of M7. Keep singleplayer offline and simulation on the local host. The prot
 - [x] **10.16** Prototype a day and night cycle
 - [x] **10.17** Configure time progression
 - [x] **10.17a** Set the hour through the debug console and synchronize the clock to every player.
+- [x] **10.19** Add light snowfall and wind-driven blizzards to Winter Valley.
+- [x] **10.23** Blend and synchronize changes among clear, light snow, blizzard and foggy conditions.
 
 **10.10 and 10.15–10.17 verification.** The Winter Valley sky follows the camera. The sun and moon cross it in 30-minute and 15-minute arcs, respectively. The existing simulation pause and speed controls also apply to the sky. Tests cover the phase boundaries, lighting continuity, pause and world re-entry. On Windows with an RTX 3060 and Vulkan at 1280 × 720, the [desktop probe](DEVELOPMENT.md#winter-valley-sky) captured the three camera presets at dawn, the sun in two positions, and the moon and stars over the lake. Each player’s clock starts at sunrise on entry. The probe samples the cycle by advancing the clock.
 
 **10.17a verification.** On a local connection, the host set 15:00, a guest set midnight, and a late guest received the current time. Tests also cover invalid hours, malformed messages and a guest’s local pause. The desktop probe set 08:00, 17:00 and 20:00 through the console and captured the sky at each hour. See [decision 021](decisions/021-shared-sky-clock.md).
 
 **10.03 and 10.08 verification.** Winter Valley has dimmer ambient light and moonlight at night. The mounted snowmobile uses a wide beam close to the skis and a narrower beam farther ahead. Both brighten with forward speed. The 1280 × 720 Vulkan night drive on an RTX 3060 checked the imported and procedural sleds at a stop, at 5 and 40 km/h, while parked, and in reverse. The headless test covers full beam output and replicated sled motion.
+
+**10.19 and 10.23 verification.** Workspace tests covered clear starts, weighted scheduling, five-to-ten-minute blizzards, interrupted blends and malformed messages. A local host and guest both changed the weather, and a late guest received the current blizzard blend. The 1280 × 720 desktop probe on an RTX 3060 captured the four conditions, a transition, the return to clear, and the blizzard in all three camera presets. Verification used one machine. Particle cost remains open under 10.24. See [decision 022](decisions/022-winter-valley-weather.md).
 
 ## Phase 13
 

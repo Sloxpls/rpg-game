@@ -139,11 +139,9 @@ Open ideas and checks from the numbered phases. None of them is approved work. P
 - [ ] **10.12** Evaluate atmospheric scattering
 - [ ] **10.14** Evaluate volumetric fog
 - [ ] **10.18** Evaluate rain
-- [ ] **10.19** Evaluate snow
 - [ ] **10.20** Evaluate thunder and lightning
 - [ ] **10.21** Test wind across vegetation and particles
 - [ ] **10.22** Test wet surfaces
-- [ ] **10.23** Blend weather transitions
 - [ ] **10.24** Measure weather particle cost
 
 ## Phase 11

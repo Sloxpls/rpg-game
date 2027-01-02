@@ -47,6 +47,8 @@ Winter Valley starts at sunrise. The sun crosses the sky over 30 minutes of play
 
 The snowmobile headlight comes on when you mount. It lights the ground ahead at a stop or crawl, reaches farther as you drive faster, and returns to low beam in reverse. Stepping off switches it off.
 
+Winter Valley starts clear, and clear weather is the most common. Light snow brings drifting flakes, and fog softens distant landmarks. A rare blizzard brings wind-driven snow and near-whiteout visibility, then clears after five to ten minutes. Weather changes blend over 15 seconds. Everyone in a private session shares the host's weather, including late joiners. Use the same build on both sides.
+
 Press **I** to open the backpack. Near the woodpile or supply cache at the start, press **E** to collect or open it, or **F** when a parked sled is within reach. The nine numbered slots are always available. Press **1–9** or turn the **mouse wheel** to select a tool. Hold **Left Alt** while scrolling to zoom the camera.
 
 - **I** releases the cursor and opens 27 backpack slots. **I** or **Esc** returns to the game.
@@ -154,6 +156,7 @@ Type `help` in the console for a command list. While typing, movement and orbit 
 | `speed 0.5` | Set simulation speed from 0.1 to 4. Use 1 for normal speed. |
 | `pause`, `resume` | Freeze or resume virtual time at the selected speed. The HUD and free camera use real time. |
 | `time set 15` | Set the sky to 15:00. Use a whole hour from 0 to 23. Sunrise is 6:00 and sunset is 18:00. In multiplayer any player can set the shared time, and the sky continues at normal speed during a local debug pause. |
+| `weather set clear`, `weather set light snow`, `weather set blizzard`, `weather set foggy` | Start a transition to the chosen weather. Any player can request a change, and the host applies it for everyone. The automatic schedule resumes after the chosen weather runs its course. |
 | `resolution 3440 1440` | Select a physical pixel size and switch to windowed mode. |
 | `mode windowed`, `mode borderless`, `mode fullscreen` | Choose a decorated window, a window without borders or fullscreen at the desktop resolution. |
 | `vsync on`, `vsync off` | Request synchronized or low-latency presentation, with driver fallback. |
