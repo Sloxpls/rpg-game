@@ -1,7 +1,7 @@
 use bevy::prelude::*;
 use game_core::{
     BodyKind, BoxSize, SurfaceMaterial, Walkable, read_ron,
-    terrain::{HeightMap, Terrain},
+    terrain::{HeightMap, Layer, Layers, Terrain},
     valid_id,
 };
 use serde::Deserialize;
@@ -22,8 +22,11 @@ pub struct Area {
 struct Ground {
     map: String,
     material: String,
+    /// Painted over the material, the last one on top.
+    #[serde(default)]
+    layers: Vec<Layer>,
     #[serde(skip)]
-    loaded: Option<Arc<HeightMap>>,
+    loaded: Option<(Arc<HeightMap>, Layers)>,
 }
 
 #[derive(Deserialize)]
@@ -59,7 +62,9 @@ impl Area {
         area.validate(id)?;
         if let Some(ground) = &mut area.terrain {
             let map = HeightMap::load(&format!("content/terrain/{}.ron", ground.map))?;
-            ground.loaded = Some(Arc::new(map));
+            let layers = Layers::load(&map, &ground.layers, "content/terrain")
+                .map_err(|e| format!("Area {id}: {e}"))?;
+            ground.loaded = Some((Arc::new(map), layers));
         }
         Ok(area)
     }
@@ -136,15 +141,18 @@ fn spawn_area(mut commands: Commands, area: Res<Area>) {
         return;
     }
     if let Some(ground) = &area.terrain
-        && let Some(map) = &ground.loaded
+        && let Some((map, layers)) = &ground.loaded
     {
         let size = map.size();
-        commands.spawn((
+        let mut terrain = commands.spawn((
             DespawnOnExit(Phase::Sandbox),
             Terrain(map.clone()),
             SurfaceMaterial(ground.material.clone()),
             Transform::from_xyz(-size.x / 2., 0., -size.y / 2.),
         ));
+        if !layers.materials.is_empty() {
+            terrain.insert(layers.clone());
+        }
         // Where players start and how far they can walk.
         let level = map.height(size / 2.).unwrap_or_default();
         commands.spawn((

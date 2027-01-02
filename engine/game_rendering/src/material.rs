@@ -1,5 +1,5 @@
 //! File-backed block materials. World content refers to stable IDs only.
-use super::AssetRoots;
+use super::{AssetRoots, Quality};
 use bevy::{asset::LoadState, image::ImageLoaderSettings, prelude::*};
 use game_core::{BoxSize, SurfaceMaterial, read_ron, valid_id};
 use serde::Deserialize;
@@ -250,6 +250,8 @@ impl Entry {
         id: &str,
         server: &AssetServer,
         materials: &mut Assets<StandardMaterial>,
+        images: &mut Assets<Image>,
+        quality: &Quality,
     ) {
         let Some(candidate) = self.pending.take() else {
             return;
@@ -267,7 +269,7 @@ impl Entry {
         .flatten()
         {
             match server.load_state(handle.id()) {
-                LoadState::Loaded => (),
+                LoadState::Loaded => crate::tiling::prepare_once(images, handle.id(), quality),
                 LoadState::Failed(error) => {
                     let path = server.get_path(handle.id());
                     if let Some(path) = &path {
@@ -354,10 +356,12 @@ pub(super) fn settle(
     server: Res<AssetServer>,
     mut palette: ResMut<Palette>,
     mut materials: ResMut<Assets<StandardMaterial>>,
+    mut images: ResMut<Assets<Image>>,
+    quality: Res<Quality>,
 ) {
     let Palette { root, entries } = &mut *palette;
     for (id, entry) in entries {
-        entry.settle(root, id, &server, &mut materials);
+        entry.settle(root, id, &server, &mut materials, &mut images, &quality);
     }
 }
 

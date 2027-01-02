@@ -5,8 +5,11 @@ use bevy::{
 };
 use game_core::{
     MainCamera, SurfaceMaterial,
-    terrain::{Edges, HeightMap, PATCH, Surface, Terrain},
+    terrain::{Edges, HeightMap, Layers, PATCH, Surface, Terrain},
 };
+
+mod layers;
+use layers::{Mixed, Mixture};
 
 /// Patches closer than this many patch widths have every detail. Each doubling halves it.
 const NEAR: f32 = 1.5;
@@ -52,14 +55,21 @@ fn looks(map: &HeightMap, eye: Vec2) -> Vec<Look> {
     .collect()
 }
 
-fn mesh(surface: Surface) -> Mesh {
+fn mesh(map: &HeightMap, surface: Surface, layers: Option<&Layers>) -> Mesh {
+    let shares = layers.map(|layers| {
+        let share = |p: &Vec3| {
+            let at = map.grid(p.xz());
+            Vec3::from(layers.at(map, at.x, at.y)).extend(1.)
+        };
+        surface.points.iter().map(share).collect::<Vec<_>>()
+    });
     let uvs: Vec<_> = surface.points.iter().map(|p| p.xz() / REPEAT).collect();
     let tangents: Vec<_> = surface
         .normals
         .iter()
         .map(|n| (Vec3::X - n * n.x).normalize().extend(1.))
         .collect();
-    Mesh::new(
+    let mut mesh = Mesh::new(
         PrimitiveTopology::TriangleList,
         RenderAssetUsages::RENDER_WORLD,
     )
@@ -67,46 +77,68 @@ fn mesh(surface: Surface) -> Mesh {
     .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, surface.normals)
     .with_inserted_attribute(Mesh::ATTRIBUTE_UV_0, uvs)
     .with_inserted_attribute(Mesh::ATTRIBUTE_TANGENT, tangents)
-    .with_inserted_indices(Indices::U32(surface.faces.into_flattened()))
+    .with_inserted_indices(Indices::U32(surface.faces.into_flattened()));
+    if let Some(shares) = shares {
+        mesh.insert_attribute(Mesh::ATTRIBUTE_COLOR, shares);
+    }
+    mesh
 }
 
 type Ground<'a> = (
     Entity,
     &'a Terrain,
     &'a SurfaceMaterial,
+    Option<&'a Layers>,
     &'a Transform,
     Option<&'a mut Drawn>,
 );
 
-pub(super) fn draw(
+pub(super) fn plugin(app: &mut App) {
+    app.add_plugins(layers::plugin)
+        .add_systems(Update, draw.before(crate::material::settle));
+}
+
+fn draw(
     mut commands: Commands,
     mut grounds: Query<Ground>,
     cameras: Query<&Transform, With<MainCamera>>,
     mut meshes: ResMut<Assets<Mesh>>,
-    mut materials: ResMut<Assets<StandardMaterial>>,
+    (mut materials, mut mixed): (
+        ResMut<Assets<StandardMaterial>>,
+        Option<ResMut<Assets<Mixed>>>,
+    ),
     server: Res<AssetServer>,
     mut palette: ResMut<Palette>,
 ) {
     let Ok(camera) = cameras.single() else { return };
-    for (entity, Terrain(map), material, place, drawn) in &mut grounds {
+    for (entity, Terrain(map), material, layers, place, drawn) in &mut grounds {
         let eye = (camera.translation - place.translation).xz();
         let count = map.patches();
         let at = |i: usize| UVec2::new(i as u32 % count.x, i as u32 / count.x);
-        let mut build =
-            |i: usize, (step, edges): Look| Mesh3d(meshes.add(mesh(map.patch(at(i), step, edges))));
+        let layers = layers.filter(|_| mixed.is_some());
+        let mut build = |i: usize, (step, edges): Look| {
+            Mesh3d(meshes.add(mesh(map, map.patch(at(i), step, edges), layers)))
+        };
         let Some(mut drawn) = drawn else {
+            let mixture = layers.zip(mixed.as_mut()).map(|(layers, mixed)| {
+                let ids = std::iter::once(&material.0).chain(&layers.materials);
+                Mixture::new(ids, &mut palette, &mut materials, mixed, &server)
+            });
             let material = palette.handle(&material.0, &mut materials, &server);
             commands.entity(entity).insert_if_new(Visibility::default());
             let patches = looks(map, eye).into_iter().enumerate().map(|(i, look)| {
-                let part = (
-                    ChildOf(entity),
-                    build(i, look),
-                    MeshMaterial3d(material.clone()),
-                );
-                (commands.spawn(part).id(), look)
+                let mut part = commands.spawn((ChildOf(entity), build(i, look)));
+                match &mixture {
+                    Some(mixture) => part.insert(MeshMaterial3d(mixture.shown.clone())),
+                    None => part.insert(MeshMaterial3d(material.clone())),
+                };
+                (part.id(), look)
             });
             let patches = patches.collect();
             commands.entity(entity).insert(Drawn { eye, patches });
+            if let Some(mixture) = mixture {
+                commands.entity(entity).insert(mixture);
+            }
             continue;
         };
         if drawn.eye.distance(eye) < map.patch_size() * SLACK {

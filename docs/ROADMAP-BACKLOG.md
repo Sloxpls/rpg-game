@@ -24,8 +24,6 @@ Open ideas and checks from the numbered phases. Loose gameplay ideas are collect
 
 ### Terrain and world architecture
 
-- [ ] **6.05** Blend terrain materials using masks
-- [ ] **6.06** Place textures using slope and elevation
 - [ ] **6.07** Paint terrain layers
 - [ ] **6.08** Place rocks and cliffs
 - [ ] **6.09** Build roads and paths
@@ -107,7 +105,6 @@ Open ideas and checks from the numbered phases. Loose gameplay ideas are collect
 - [ ] **10.21** Test wind across vegetation and particles
 - [ ] **10.22** Test wet surfaces
 - [ ] **10.24** Measure weather particle cost
-- [ ] **10.26** Remove the thin shadow stripes on slopes that almost face away from the sun. Run `terrain_probe` and look at the far slope in `target/terrain-north.png`. The sun is shared, so compare Winter Valley before and after.
 
 ## Phase 11
 

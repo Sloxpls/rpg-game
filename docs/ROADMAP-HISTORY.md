@@ -2,6 +2,20 @@
 
 Finished checkpoints and what was verified at the time. Open this only to look up an old ID or an earlier measurement. Current work is in the [roadmap](ROADMAP.md) and open ideas are in the [backlog](ROADMAP-BACKLOG.md).
 
+## Terrain from height maps
+
+- [x] **6.06** Choose the material of the ground by slope and height. See [materials](TERRAIN.md#materials).
+
+**6.06 verification.** On Windows with an RTX 3060, pictures of the `hills` test ground show rock on steep slopes only. Height is covered by a test. Flying over 1 km² took as long as before, without layers.
+
+- [x] **6.05** Paint up to three materials over the ground with mask files. See [materials](TERRAIN.md#materials).
+
+**6.05 verification.** On Windows with an RTX 3060, pictures of the `hills` test ground show a path from a mask. Tests cover the order of the layers and broken files. No game uses it yet.
+
+- [x] **10.26** Remove the thin stripes on far slopes. They were no shadows: the texture of the ground was drawn once in a corner and smeared over the rest. Textures of material files now repeat and get smaller copies for the distance.
+
+**10.26 verification.** On Windows with an RTX 3060, the stripes stayed with every shadow setting and without shadows, and went away without the texture. After the change, pictures show the whole pattern. Winter Valley makes its own snow and ice and uses none of these files.
+
 ## Terrain
 
 - [x] **6.23** Measure the precision far from the origin. See [the physics baseline](PHYSICS_BASELINE.md#far-from-the-origin).
@@ -26,7 +40,7 @@ Finished checkpoints and what was verified at the time. Open this only to look u
 
 - [x] **6.03** Build the ground from the heights.
 
-**6.03 verification.** On Windows, a test compares the drawn triangles with the heights. Pictures of a 128 m and a 1 km wide map were looked at. Some far slopes show thin shadow stripes, kept as 10.26.
+**6.03 verification.** On Windows, a test compares the drawn triangles with the heights. Pictures of a 128 m and a 1 km wide map were looked at. Some far slopes showed thin stripes, solved in 10.26.
 
 - [x] **6.02** Load a height map. See [terrain](TERRAIN.md).
 

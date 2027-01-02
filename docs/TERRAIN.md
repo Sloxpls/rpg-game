@@ -23,7 +23,29 @@ commands.spawn((
 
 Columns and rows are a multiple of 32 plus 1, such as 129, 513 or 1025. `spacing` is the distance between two samples in metres. `lowest` and `highest` are the heights of the values 0 and 65535. `HeightMap::from_fn` makes a map from code.
 
-An area in `content/areas` can name one with `terrain: Some((map: "hills", material: "slate"))`. Players then start in its middle.
+An area in `content/areas` can name one with `terrain: Some((map: "hills", material: "snow"))`. Players then start in its middle.
+
+## Materials
+
+Up to three layers can lie over the base material. Each covers the ones before it wherever all its conditions hold.
+
+```ron
+terrain: Some((
+    map: "hills",
+    material: "snow",
+    layers: [
+        (material: "slate", slope: Some((18.0, 28.0))),
+        (material: "stone", mask: Some("hills_path")),
+    ],
+)),
+```
+
+- `slope` in degrees and `height` in metres start at the first value and cover fully from the second. Turn them around, as in `(28.0, 18.0)`, for a material that ends where it gets steep.
+- `mask` names an `.r8` file beside the map with one byte per sample, in the same order as the heights. 0 is nothing and 255 is everything. Any paint program that exports raw 8 bit gray works.
+
+In code, `Layers::load` makes the component for the same entity. Layers use the color, color texture and roughness of a material. Normal and depth maps are left out where there are layers.
+
+One repeat of a texture covers 4 m. Textures of material files repeat in both directions and get smaller copies for the distance when they load.
 
 ## Detail
 
@@ -34,8 +56,7 @@ A map of 1025 × 1025 samples builds its collision in 0.45 s in a release build 
 ## Limits
 
 - The entity must not be rotated or scaled.
-- There is one material for the whole map. Blending by height, slope or mask is open in 6.05 and 6.06.
+- Shares of the layers are kept per sample, so an edge is at best as sharp as `spacing`, and a hard mask shows a zigzag.
 - The collision is a triangle mesh. Avian 0.8 has a smaller shape for height maps, but spheres pass through it, which put the camera up to 5.5 m under the ground.
-- Slopes that almost face away from the sun can show thin shadow stripes, see 10.26 in the [backlog](ROADMAP-BACKLOG.md).
 
 `cargo test --locked -p game_app --bin game_app terrain_probe -- --ignored` saves pictures as `target/terrain-*.png`.

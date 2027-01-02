@@ -4,6 +4,9 @@ use bevy::prelude::*;
 use serde::Deserialize;
 use std::{path::Path, sync::Arc};
 
+mod layers;
+pub use layers::{LAYERS, Layer, Layers};
+
 /// Cells along one side of a patch, the unit that is drawn with one level of detail.
 pub const PATCH: u32 = 32;
 
@@ -145,6 +148,11 @@ impl HeightMap {
     /// Height of a grid point.
     pub fn sample(&self, x: u32, z: u32) -> f32 {
         self.heights[(z * self.columns + x) as usize]
+    }
+
+    /// The grid point at a position, which has to be one.
+    pub fn grid(&self, at: Vec2) -> UVec2 {
+        (at / self.spacing).round().as_uvec2()
     }
 
     fn point(&self, x: u32, z: u32) -> Vec3 {

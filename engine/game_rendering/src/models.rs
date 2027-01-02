@@ -96,7 +96,8 @@ pub(super) fn reload(
 pub(super) fn refresh_textures(
     mut changes: MessageReader<AssetEvent<Image>>,
     server: Res<AssetServer>,
-    mut materials: ResMut<Assets<StandardMaterial>>,
+    (mut materials, mut images): (ResMut<Assets<StandardMaterial>>, ResMut<Assets<Image>>),
+    quality: Res<crate::Quality>,
 ) {
     let changed: Vec<_> = changes
         .read()
@@ -107,6 +108,15 @@ pub(super) fn refresh_textures(
         .collect();
     if changed.is_empty() {
         return;
+    }
+    for &id in &changed {
+        // Material files name their textures in this folder.
+        if server
+            .get_path(id)
+            .is_some_and(|path| path.path().starts_with("textures"))
+        {
+            crate::tiling::prepare_once(&mut images, id, &quality);
+        }
     }
     let uses = |material: &StandardMaterial| {
         [

@@ -1,6 +1,13 @@
 // Ground from content/terrain, for walking and camera tests. Start at the origin.
 (
     id: "hills",
-    terrain: Some((map: "hills", material: "slate")),
+    terrain: Some((
+        map: "hills",
+        material: "snow",
+        layers: [
+            (material: "slate", slope: Some((18.0, 28.0))),
+            (material: "stone", mask: Some("hills_path")),
+        ],
+    )),
     objects: [],
 )
