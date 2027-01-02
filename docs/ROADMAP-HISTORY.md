@@ -48,6 +48,22 @@ Finished checkpoints and what was verified at the time. Open this only to look u
 
 ## Performance
 
+- [x] **10.24** Measure the cost of falling snow. See [weather and smoke](PERFORMANCE.md#weather-and-smoke).
+
+**10.24 verification.** On Windows with a Ryzen 9 7900X and RTX 3060, a blizzard cost less than 0.15 ms per frame. The measurement also found 0.85 ms for exhaust smoke at a standstill.
+
+- [x] **15.03** Try culling of hidden objects and leave it off. See [hidden objects](PERFORMANCE.md#hidden-objects).
+
+**15.03 verification.** On Windows with a Ryzen 9 7900X and RTX 3060, it raised the median frame from 3.2 to 5.4 ms in two runs. A dense town or a house was not tested, because the game has none.
+
+- [x] **15.06** Measure the view distance and keep it at 4 chunks. See [view distance](PERFORMANCE.md#view-distance).
+
+**15.06 verification.** On Windows with a Ryzen 9 7900X and RTX 3060, 3 chunks saved 0.1 ms of 3.2 ms per frame and would end before the fog. The detail of driven snow and of height map terrain was not tuned.
+
+- [x] **15.10** Measure how the cost of finding objects grows with the world. See [finding things](PERFORMANCE.md#finding-things-in-a-large-world).
+
+**15.10 verification.** On Windows with a Ryzen 9 7900X and RTX 3060, a ray took 134 ns among 100 objects and 209 ns among 40,000. Nothing was changed.
+
 - [x] **15.08** Check that unused assets are freed.
 
 **15.08 verification.** On Windows with a Ryzen 9 7900X and RTX 3060, twelve switches between the four snowmobiles left no more meshes and materials than before. Loading the whole world repeatedly is covered by 15.13.
@@ -199,6 +215,18 @@ Finished checkpoints and what was verified at the time. Open this only to look u
 **7.14 verification.** On Windows, it reported two files added for a trial and nothing else. The five older sounds in `assets/audio/processed` (20 MB) are not used by anything and are kept until the owner decides.
 
 ## Settings
+
+- [x] **13.14** Check the colors for deuteranopia. Delivered by 13.17.
+
+**13.14 verification.** See that step. Nobody with deuteranopia has tried the game.
+
+- [x] **13.05** Offer the settings of the controls. Delivered by 13.06 (keys) and 13.07 (mouse speed).
+
+**13.05 verification.** See those steps. The dead zone of a gamepad stick can only be changed in `config/controls.ron`.
+
+- [x] **13.08** Show how much of the land is ready while a world opens. The line goes away by itself, and driving is possible from the start.
+
+**13.08 verification.** On Windows, a test covers the line, a picture at 40 % was looked at, and all screens still fit every window. On a 60 Hz monitor it shows for a little more than a second.
 
 - [x] **13.17** Check the important screens without red and green. Peaks on the map got a slightly different grey, because they looked like ice.
 

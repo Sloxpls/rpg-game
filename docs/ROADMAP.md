@@ -13,7 +13,7 @@ What to do next. Finished work is in the [history](ROADMAP-HISTORY.md) and open 
 
 - [ ] **V0.1.14** Play the snowmobile shop by hand in a two-player session. Buy and switch sleds as host and guest, reconnect and check that the garage, fuel and damage are kept. Judge how each model feels to drive. See [decision 028](decisions/028-snowmobile-garage.md).
 
-- [ ] **V0.1.4h** Spitfire audio: synchronize startup and idle, clean up on dismount, process seamless engine loops and expose persistent audio gains. See [audio verification](SPITFIRE_AUDIO.md).
+- [ ] **V0.1.4h** Listen to the Spitfire engine while starting, idling, driving and stepping off, and judge loudness and transitions. Startup, cleanup, the continuous sound and the saved volumes are built and pass on a real sound device. See [what the game plays](SPITFIRE_AUDIO.md#what-the-game-plays).
 
 [Version 0.1](ROADMAP-HISTORY.md#version-01) of Winter Valley is verified locally. Nobody has yet played the whole loop by hand between two separate networks. The next gameplay step requires owner approval.
 

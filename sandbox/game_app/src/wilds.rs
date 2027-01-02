@@ -3,6 +3,7 @@ mod chunk;
 pub(crate) mod lakes;
 mod land;
 mod map;
+mod progress;
 mod routes;
 mod save;
 mod share;
@@ -35,9 +36,10 @@ impl Plugin for WildsPlugin {
         pursuit::install(app);
         sky::install(app);
         snowfall::install(app);
+        app.init_resource::<View>();
         app.add_systems(
             OnEnter(Phase::Sandbox),
-            (begin, share::begin, weather::begin),
+            (begin, share::begin, weather::begin, progress::spawn),
         )
         .add_systems(PreUpdate, stream.run_if(in_state(Phase::Sandbox)))
         .add_systems(
@@ -50,6 +52,7 @@ impl Plugin for WildsPlugin {
             Update,
             (
                 map::update,
+                progress::draw,
                 weather::advance.before(share::exchange),
                 share::exchange,
                 carve.after(share::exchange),
@@ -101,6 +104,16 @@ fn end(mut commands: Commands) {
     commands.remove_resource::<map::Atlas>();
 }
 
+/// Chunks drawn in each direction around the player. Fog hides the border.
+#[derive(Resource)]
+pub(crate) struct View(pub(crate) i32);
+
+impl Default for View {
+    fn default() -> Self {
+        Self(4)
+    }
+}
+
 const GRID: ChunkGrid = ChunkGrid::new(SIDE);
 
 fn sector(pos: Vec2) -> IVec2 {
@@ -132,6 +145,7 @@ fn stream(
     ),
     mut meshes: ResMut<Assets<Mesh>>,
     players: Query<(&Transform, Has<CameraTarget>), With<Player>>,
+    view: Res<View>,
 ) {
     let mut trails = trails.map(|trails| trails.clone());
     let seed = state.map_or(DEFAULT_SEED, |c| c.seed);
@@ -190,7 +204,7 @@ fn stream(
                     .id()
             });
         }
-        let wanted: HashSet<_> = square(centre, 4).collect();
+        let wanted: HashSet<_> = square(centre, view.0).collect();
         retain(&mut world.visible, &wanted, &mut commands);
         let mut pending: Vec<_> = wanted
             .into_iter()
@@ -364,6 +378,7 @@ fn drive_across_ice_and_stream_past_the_original_world() {
         game_physics::ControllerPlugin,
     ))
     .init_resource::<Stream>()
+    .init_resource::<View>()
     .init_resource::<Assets<Mesh>>()
     .insert_resource(bevy::time::TimeUpdateStrategy::ManualDuration(
         std::time::Duration::from_secs_f64(1. / 60.),
@@ -597,6 +612,7 @@ fn machines_cross_forest_rocks_and_hills_without_sinking_or_flying_off() {
         game_physics::VehiclePlugin,
     ))
     .init_resource::<Stream>()
+    .init_resource::<View>()
     .init_resource::<Assets<Mesh>>()
     .insert_resource(Time::<Fixed>::from_hz(60.))
     .insert_resource(bevy::time::TimeUpdateStrategy::ManualDuration(

@@ -18,6 +18,10 @@ The second call lists every value and fails when one is clearly worse: more than
 
 - `no-culling` also draws what the camera cannot see.
 - `no-instancing` draws every object by itself.
+- `depth` and `occlusion` prepare for and use culling of hidden objects.
+- `light-snow`, `blizzard` and `foggy` keep that weather for the whole drive.
+- `view-3` and `view-5` draw 3 or 5 chunks in each direction instead of 4.
+- `no-exhaust` leaves out the exhaust smoke.
 - `Low`, `Medium`, `High` and `Ultra` are the [graphics presets](#graphics-presets).
 
 If every frame is suddenly much slower while the graphics card's own time is unchanged, check out an older commit and measure that too. On 2027-01-02 every version took 6.7 ms instead of 3.2 ms for about half an hour, and later 3.2 ms again without a change or a restart. The cause was outside the game and is not known.
@@ -39,7 +43,7 @@ Measured on 2027-01-02 with a Ryzen 9 7900X, an RTX 3060 12 GB and Windows 11, i
 | Driving, median frame | 3.2 ms (311 FPS) | 2.4 ms | 16.67 ms |
 | Driving, 95 % and 99 % | 4.0 and 4.5 ms | 3.0 and 3.4 ms | 16.67 ms |
 | Driving, graphics card | 3.0 ms | 1.3 ms | |
-| Standing, median frame | 3.2 ms | 2.3 ms | 16.67 ms |
+| Standing, median frame | 4.1 ms, 3.2 ms before the [exhaust smoke](#weather-and-smoke) | 2.3 ms before the smoke | 16.67 ms |
 | Most RAM of the game | 540 MiB | 511 MiB | 16 GB |
 | Most graphics memory in use | 394 MiB | 230 MiB | 10 GB |
 | Graphics memory reserved | 768 MiB | 512 MiB | 10 GB |
@@ -65,6 +69,30 @@ At 3440 × 1440, while driving:
 
 Both work and both are worth having. Instancing matters most, so new things should share meshes and materials where they can. Sky and falling snow are never culled, because they surround the camera.
 
+### Hidden objects
+
+Bevy can also leave out what hills or houses hide. At 3440 × 1440, the median frame while driving went from 3.2 to 5.4 ms with it, and the graphics card's time from 3.0 to 5.2 ms. It removed only 3 % of the triangles, because the land is open and every chunk is one large mesh. Keep it off. Try again for a dense town or a house with many rooms. Its preparation alone, the depth of the scene, costs 0.1 ms.
+
+### View distance
+
+| Chunks in each direction | 3 | 4, shipped | 5 |
+| --- | --- | --- | --- |
+| Certain view | 144 m | 192 m | 240 m |
+| Median frame | 3.1 ms | 3.2 ms | 3.3 ms |
+| Triangles in the main view | 165,000 | 223,000 | 283,000 |
+| Most graphics memory in use | 374 MiB | 397 MiB | 432 MiB |
+
+Clear weather hides 95 % at 205 m, so 4 chunks just reach the fog. With 3, about a fifth of the contrast would be left at the edge, and land would visibly appear. The distance stays as it is.
+
+### Weather and smoke
+
+| While driving | Clear | Light snow | Blizzard | Fog |
+| --- | --- | --- | --- | --- |
+| Median frame | 3.2 ms | 3.3 ms | 3.3 ms | 3.3 ms |
+| Graphics card | 3.0 ms | 3.1 ms | 3.0 ms | 3.1 ms |
+
+All flakes are one mesh, 400 for light snow and 720 for a storm, and cost less than 0.15 ms. The exhaust smoke costs 0.85 ms per frame while the machine stands still, where the puffs gather in front of the camera, and nothing measurable while driving.
+
 ## Graphics presets
 
 `Preset` in [quality.rs](../engine/game_rendering/src/quality.rs) sets how much work the graphics card gets. It can change while a game runs and leaves colors and effects alone. The shipped settings equal High.
@@ -80,6 +108,17 @@ Both work and both are worth having. Instancing matters most, so new things shou
 | Most graphics memory in use | 256 MiB | 212 MiB | 394 MiB | 586 MiB |
 
 On this computer the processor limits Low and Medium, so they gain little. A weaker graphics card gains more, which was not measured. Low needs more memory than Medium for the extra picture that is enlarged afterwards. The drive happens at dawn with hardly any shadows in view, so it does not show how the shadow sizes differ.
+
+## Finding things in a large world
+
+Avian keeps all bodies in a tree, so a search does not look at each of them. [spatial.rs](../engine/game_physics/tests/spatial.rs) measures rays as the springs of a vehicle use them, on a grid where every tenth box can move and sleeps.
+
+| Objects | 100 | 1,000 | 10,000 | 40,000 |
+| --- | --- | --- | --- | --- |
+| One ray | 134 ns | 165 ns | 193 ns | 209 ns |
+| One physics step | 0.16 ms | 0.18 ms | 0.32 ms | 0.66 ms |
+
+Nothing needs a grid of its own. The command is in the test.
 
 ## Simulation under load
 

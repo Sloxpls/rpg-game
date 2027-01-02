@@ -1,9 +1,16 @@
 //! Measures the same drive every time. `tools/check-performance.ps1` runs it and compares.
 use super::*;
+use crate::wilds::{
+    View,
+    weather::{self, Kind},
+};
 use bevy::{
     camera::visibility::{NoFrustumCulling, VisibleEntities},
+    core_pipeline::prepass::DepthPrepass,
     diagnostic::{DiagnosticsStore, SystemInformationDiagnosticsPlugin as SystemInfo},
-    render::{batching::NoAutomaticBatching, renderer::RenderDevice},
+    render::{
+        batching::NoAutomaticBatching, occlusion_culling::OcclusionCulling, renderer::RenderDevice,
+    },
     time::TimeUpdateStrategy,
 };
 use game_core::MainCamera;
@@ -289,6 +296,38 @@ fn apply(app: &mut App, variant: &str) {
                 },
             );
         }
+        // Draws only what nothing else hides. Bevy needs the depth of the scene for it first.
+        "depth" | "occlusion" => {
+            let hide = variant == "occlusion";
+            app.add_systems(
+                Update,
+                move |mut commands: Commands, new: Query<Entity, Added<MainCamera>>| {
+                    for camera in &new {
+                        commands.entity(camera).insert(DepthPrepass);
+                        if hide {
+                            commands.entity(camera).insert(OcclusionCulling);
+                        }
+                    }
+                },
+            );
+        }
+        "no-exhaust" => {
+            app.add_systems(
+                Update,
+                |mut commands: Commands, new: Query<(Entity, &Name), Added<Mesh3d>>| {
+                    for (mesh, name) in &new {
+                        if name.as_str() == "Two-stroke exhaust haze" {
+                            commands.entity(mesh).despawn();
+                        }
+                    }
+                },
+            );
+        }
+        "light-snow" => weather::hold(app, Kind::LightSnow),
+        "blizzard" => weather::hold(app, Kind::Blizzard),
+        "foggy" => weather::hold(app, Kind::Foggy),
+        "view-3" => app.world_mut().resource_mut::<View>().0 = 3,
+        "view-5" => app.world_mut().resource_mut::<View>().0 = 5,
         name => {
             let preset = Preset::ALL.into_iter().find(|preset| preset.name() == name);
             let preset = preset.unwrap_or_else(|| panic!("Unknown variant: {name}"));

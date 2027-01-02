@@ -78,6 +78,16 @@ pub(super) fn advance(
     }
 }
 
+/// Keep one kind of weather from the start, without blending.
+#[cfg(test)]
+pub(crate) fn hold(app: &mut App, kind: Kind) {
+    let hold = move |mut weather: ResMut<Weather>| {
+        (weather.target, weather.source) = (kind, kind.weight());
+        weather.expires = Duration::MAX;
+    };
+    app.add_systems(Update, hold.run_if(resource_added::<Weather>));
+}
+
 impl Weather {
     pub(super) fn fills_tracks(&self) -> bool {
         self.target == Kind::Blizzard

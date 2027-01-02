@@ -104,7 +104,6 @@ Open ideas and checks from the numbered phases. Loose gameplay ideas are collect
 - [ ] **10.20** Evaluate thunder and lightning
 - [ ] **10.21** Test wind across vegetation and particles
 - [ ] **10.22** Test wet surfaces
-- [ ] **10.24** Measure weather particle cost
 
 ## Phase 11
 
@@ -137,11 +136,8 @@ Open ideas and checks from the numbered phases. Loose gameplay ideas are collect
 
 ### User interface
 
-- [ ] **13.05** Expose control settings
-- [ ] **13.08** Display loading progress
 - [ ] **13.09** Connect interaction prompts to the HUD
 - [ ] **13.13** Add accessibility settings
-- [ ] **13.14** Test palettes for deuteranopia
 - [ ] **13.16** Allow customizable highlight colors
 
 ## Phase 14
@@ -159,10 +155,7 @@ Open ideas and checks from the numbered phases. Loose gameplay ideas are collect
 
 ### Performance and scalability
 
-- [ ] **15.03** Evaluate occlusion culling
 - [ ] **15.05** Measure texture compression
-- [ ] **15.06** Tune mesh and terrain detail distances
-- [ ] **15.10** Profile spatial partitioning
 
 ## Phase 16
 

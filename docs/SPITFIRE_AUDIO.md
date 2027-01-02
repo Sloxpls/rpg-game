@@ -5,7 +5,22 @@ The generic mixer, playback helpers and backend completion observation live in
 selection, the engine state machine and RPM approximation. All four snowmobile models use it.
 Vehicle physics is read-only input to this presentation code.
 
-## Lifecycle
+## What the game plays
+
+The game plays one continuous voice that `snowmobile_audio/hybrid.rs` computes from three recordings in
+`assets/audio/spitfire_hybrid`: idle, medium and full. It follows a model of engine speed with a clutch, and adds a whine from the speed of the track.
+
+1. Mounting plays the startup recording once. The engine gives no drive and the brake holds until it has ended.
+2. Then the continuous voice starts. It has no loop points to hear, because it blends the recordings where their waves match.
+3. Dismounting, losing the rider, removing the machine or changing machines stops and removes every voice.
+
+If the startup sound never reports its end, as without a sound device, the engine starts after 8 seconds. With `startup: 0.0` in the
+settings it starts at once. `spitfire_audio_device_lifecycle` checks all of this twice on a real sound device.
+
+The following sections up to [adjusting the sound](#adjusting-the-sound) describe the earlier mixer with separate loops. It only runs in tests without an audio
+plugin. The startup recording still comes from there.
+
+## Lifecycle of the earlier mixer
 
 Startup loads handles only. Mounting creates one retained startup voice. `Starting`
 creates no idle, medium or full-throttle entities. The generic engine marks the

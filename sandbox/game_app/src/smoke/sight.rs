@@ -71,8 +71,12 @@ fn screens_without_red_and_green() {
                         (sled.fuel, sled.belt) = (sled.fuel / 10, sled.belt / 10);
                     }
                 }
-                120 | 180 => {
-                    let name = if *frame == 120 { "riding" } else { "map" };
+                30 | 120 | 180 => {
+                    let name = match *frame {
+                        30 => "opening",
+                        120 => "riding",
+                        _ => "map",
+                    };
                     world
                         .spawn(Screenshot::primary_window())
                         .observe(save_to_disk(format!("target/sight-{name}.png")));
