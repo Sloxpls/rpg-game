@@ -26,6 +26,10 @@ Finished checkpoints and what was verified at the time. Open this only to look u
 
 ## Physics validation
 
+- [x] **M5.02** Compare firm ground, packed snow, deep snow and ice on the same route, limit sinking and check that the drawn snow follows the physics. Numbers are in the [physics baseline](PHYSICS_BASELINE.md#the-same-route-on-snow-ice-and-firm-ground).
+
+**M5.02 verification.** On Windows, all workspace checks passed. Ice needs 16.5 m to reach 8 m/s and 13.2 m to stop, firm ground 5.3 m and 5.9 m. The machine never sinks below 47 cm, and the drawn rut matched the physical one at 1,587 points. Only tests were added.
+
 - [x] **M3.01** Compare the sprung vehicle with a chassis that slides on its own colliders, on the same ground with the same engine. Keep the springs, see [decision 031](decisions/031-sprung-or-sliding-chassis.md).
 
 **M3.01 verification.** On Windows, all workspace checks passed. The two drive alike on smooth ground. Over 6 cm ridges the sliding chassis jolts about 65 times harder, and it does not show a shifted load. The comparison runs as a test and no game changed.
@@ -43,6 +47,12 @@ Finished checkpoints and what was verified at the time. Open this only to look u
 - [x] **M4.01** Describe an object once in a versioned file and place it many times. [ObjectProfile](../engine/game_core/src/object.rs) holds size, material and whether it moves. Each copy has its own position, speed and look.
 
 **M4.01 verification.** On Windows, all workspace checks passed. Tests refuse another version, unknown fields, wrong IDs, bad sizes and unknown materials, and show that pushing, repainting and removing one of two copies leaves the other alone. No game uses profiles yet, so nothing changes for players.
+
+## Saves
+
+- [x] **M7.01** Test world saves from every version, repeated saving and files that are cut off.
+
+**M7.01 verification.** On Windows, all workspace checks passed. Worlds of versions 2 to 8 keep their item numbers, owners and money, and saving again changes nothing. A save cut off at any tested length gives way to the backup, and without a backup it is refused and left as it is. Snow tracks already had such tests. Only tests were added.
 
 ## Version 0.1
 

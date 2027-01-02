@@ -536,3 +536,68 @@ fn turning_in_loose_snow_leans_inwards_without_spinning_the_belt_or_the_machine(
     let [_, skid, roll, _] = corner(FIRM, 3., 1., 1.);
     assert!(skid < 0.2 && roll.abs() < 0.1, "{skid} {roll}");
 }
+
+/// The same route on every ground: full throttle to 8 m/s, then the brake until it stands.
+/// Gives the metres to get there, the metres to stop, and the most the belt outran the ground
+/// and lagged behind it, in m/s.
+fn route(ground: Ground) -> [f32; 4] {
+    let mut rig = Rig::on(ground, 0.);
+    let (mut spin, mut lock) = (0_f32, 0_f32);
+    let mut go = |rig: &mut Rig, control, done: fn(f32) -> bool| {
+        let from = rig.pose().translation;
+        for _ in 0..1200 {
+            // One step, because the time is rounded down.
+            rig.run(1. / 59., control);
+            let state = rig.state();
+            let slip = state.belt_speed - state.speed;
+            (spin, lock) = (spin.max(slip), lock.max(-slip));
+            if done(state.speed) {
+                return rig.pose().translation.distance(from);
+            }
+        }
+        panic!("{ground:?} never finished");
+    };
+    let pull = go(&mut rig, throttle(1.), |speed| speed >= 8.);
+    let stop = go(&mut rig, BRAKE, |speed| speed < 0.1);
+    println!(
+        "{ground:?}: 8 m/s after {pull:.1} m, stops in {stop:.1} m, spins {spin:.1}, locks {lock:.1}"
+    );
+    [pull, stop, spin, lock]
+}
+
+#[test]
+fn snow_ice_and_firm_ground_differ_on_the_same_route() {
+    let packed = Ground {
+        loose: 0.15,
+        ..FIRM
+    };
+    let [firm, packed, deep, ice] = [FIRM, packed, DEEP, ICE].map(route);
+    // Every kind of ground costs distance to get going, ice and deep snow the most.
+    assert!(firm[0] < packed[0] && packed[0] < deep[0] && packed[0] < ice[0]);
+    // Deep snow helps to stop. Ice does not.
+    assert!(deep[1] < firm[1] && ice[1] > firm[1] * 1.8);
+    assert!(ice[3] > firm[3]);
+}
+
+#[test]
+fn sinking_has_a_limit_on_any_ground() {
+    for (loose, rut) in [(0., 0.), (0.1, 0.1), (0.5, 0.), (0.5, 0.4), (50., 0.)] {
+        let ground = Ground {
+            loose,
+            rut,
+            slick: 0.,
+        };
+        let mut rig = Rig::on(ground, 14.);
+        // Spinning against the hill digs as deep as it gets.
+        for control in [throttle(1.), BRAKE, throttle(-1.), throttle(1.)] {
+            for _ in 0..40 {
+                rig.run(0.05, control);
+                let state = rig.state();
+                let most = (loose * 0.9).min(0.47).max(ground.rut) + 1e-3;
+                for depth in state.pressed.iter().flatten() {
+                    assert!((0. ..=most).contains(depth), "{ground:?}: {depth}");
+                }
+            }
+        }
+    }
+}

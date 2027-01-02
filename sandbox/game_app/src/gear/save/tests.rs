@@ -245,3 +245,93 @@ fn a_returning_guest_keeps_their_garage_and_never_gets_someone_elses() {
     drop(store);
     fs::remove_dir_all(dir).unwrap();
 }
+
+/// A host with a guest who is away. Both have a pack with fixed item numbers.
+fn world_of(version: u8) -> String {
+    let guest = "c".repeat(64);
+    // Slots came with version 3, machines later and money with version 5.
+    let slot = |slot| match version {
+        2 => String::new(),
+        _ => format!(",slot:{slot}"),
+    };
+    let newer = if version < 5 {
+        String::new()
+    } else {
+        format!(
+            r#",sleds:{{"owner":(fuel:17500,belt:8000,body:9300)}},purses:{{"owner":350,"{guest}":70}}"#
+        )
+    };
+    format!(
+        r#"(version:{version},seed:777,next:9,logs:3,chest:({{}}),packs:{{"owner":({{2:(kind:5,grams:325,condition:91{}),7:(kind:2,grams:4800,condition:88{})}}),"{guest}":({{5:(kind:5,grams:410,condition:64{})}})}}{newer})"#,
+        slot(0),
+        slot(9),
+        slot(0),
+    )
+}
+
+#[test]
+fn every_older_version_keeps_its_items_numbers_and_owners() {
+    let dir = folder("versions");
+    let defs = defs();
+    for version in 2..=VERSION {
+        let path = dir.join(format!("{version}.ron"));
+        fs::write(&path, world_of(version)).unwrap();
+        let mut texts = vec![];
+        for _ in 0..3 {
+            let (mut store, mut world) = Store::open(&path, None, &defs).unwrap();
+            store.reconcile(&mut world, vec![(4, "c".repeat(64))]);
+            let item = |who, id| {
+                let item: &Instance = &world.members[&who].pack.0[&id];
+                (item.kind, item.grams, item.condition)
+            };
+            assert_eq!(item(HOST_ID, 2), (5, 325, 91), "{version}");
+            assert_eq!(item(HOST_ID, 7), (2, 4800, 88), "{version}");
+            assert_eq!(item(4, 5), (5, 410, 64), "{version}");
+            assert_eq!((world.seed, world.logs), (777, 3));
+            let money = if version < 5 { (0, 0) } else { (350, 70) };
+            let purse = |who| world.members[&who].money;
+            assert_eq!((purse(HOST_ID), purse(4)), money, "{version}");
+            // New items never take a number that is in use.
+            assert!(world.next >= 9 && world.valid(&defs));
+            store.dirty = true;
+            store.flush(&world, &defs).unwrap();
+            texts.push(fs::read_to_string(&path).unwrap());
+        }
+        // Migration happens once. After that, loading and saving change nothing.
+        assert!(texts[0].contains(&format!("version:{VERSION}")));
+        assert!(texts[0] == texts[1] && texts[1] == texts[2], "{version}");
+    }
+    for version in [0, 1, VERSION + 1, 255] {
+        let path = dir.join("other.ron");
+        let text = world_of(version);
+        fs::write(&path, &text).unwrap();
+        assert!(Store::open(&path, None, &defs).is_err());
+        assert_eq!(fs::read_to_string(&path).unwrap(), text);
+    }
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn a_save_cut_off_anywhere_gives_way_to_the_backup() {
+    let dir = folder("cut");
+    let path = dir.join("solo.ron");
+    let backup = path.with_extension("ron.bak");
+    let defs = defs();
+    let whole = world_of(VERSION);
+    for end in (0..whole.len()).step_by(11).chain([whole.len() - 1]) {
+        fs::write(&path, &whole[..end]).unwrap();
+        fs::write(&backup, &whole).unwrap();
+        let (store, world) = Store::open(&path, None, &defs).unwrap();
+        // Written again soon, so that there are two good files.
+        assert!(store.recovered && store.dirty && !store.fresh, "{end}");
+        assert_eq!((world.seed, world.next), (777, 9));
+        assert_eq!(store.offline[OWNER].0[&7].condition, 88);
+        drop(store);
+        // Without a backup nothing is replaced by an empty world.
+        fs::write(&path, &whole[..end]).unwrap();
+        fs::remove_file(&backup).unwrap();
+        assert!(Store::open(&path, None, &defs).is_err(), "{end}");
+        assert_eq!(fs::read_to_string(&path).unwrap(), whole[..end]);
+    }
+    fs::remove_dir_all(dir).unwrap();
+}

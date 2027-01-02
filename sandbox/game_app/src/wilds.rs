@@ -438,6 +438,40 @@ pub(crate) fn pressed_snow(app: &App) -> Vec<([i32; 2], Vec<i8>)> {
     quads
 }
 
+/// The detailed meshes lie as deep as the rut that a machine would feel there.
+#[cfg(test)]
+fn drawn_snow_matches_the_physics(app: &mut App, machine: Vec2) {
+    let positions = |mesh: &Mesh| {
+        let values = mesh.attribute(Mesh::ATTRIBUTE_POSITION).unwrap();
+        values.as_float3().unwrap().to_vec()
+    };
+    let untouched = trail::Field::new(DEFAULT_SEED);
+    let mut lands = app.world_mut().query::<&chunk::Land>();
+    let world = app.world();
+    let cover = world.resource::<game_physics::GroundCover>();
+    let meshes = world.resource::<Assets<Mesh>>();
+    let (mut compared, mut worst) = (0, 0_f32);
+    for land in lands.iter(world) {
+        let origin = (land.key * land::SIDE).as_vec2();
+        for (&quad, &id) in &land.near {
+            let drawn = positions(meshes.get(world.get::<Mesh3d>(id).unwrap()).unwrap());
+            let before = positions(&land.quad(quad, &untouched));
+            assert_eq!(drawn.len(), before.len());
+            for (drawn, before) in drawn.into_iter().zip(before) {
+                let at = origin + Vec3::from(before).xz();
+                let rut = cover.at(Vec3::from(before).with_x(at.x).with_z(at.y)).rut;
+                // The machine feels the track below it only after leaving it.
+                if rut > 0.02 && at.distance(machine) > 4. {
+                    compared += 1;
+                    worst = worst.max((before[1] - drawn[1] - rut).abs());
+                }
+            }
+        }
+    }
+    println!("{compared} points, at most {:.1} mm apart", worst * 1000.);
+    assert!(compared > 200 && worst < 0.01, "{compared} {worst}");
+}
+
 #[test]
 fn a_machine_leaves_a_rut_that_is_seen_and_felt() {
     use game_physics::{GroundCover, Vehicle, VehicleControl, VehicleState};
@@ -506,6 +540,7 @@ fn a_machine_leaves_a_rut_that_is_seen_and_felt() {
         .map(|land| land.near.len())
         .sum::<usize>();
     assert!(count > 4, "{count} detailed quads");
+    drawn_snow_matches_the_physics(&mut app, end.translation.xz());
     // A second run in the same track is faster.
     *app.world_mut().get_mut::<Transform>(machine).unwrap() = pose;
     *app.world_mut().get_mut::<VehicleState>(machine).unwrap() = default();

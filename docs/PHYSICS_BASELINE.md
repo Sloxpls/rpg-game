@@ -37,6 +37,19 @@ A step at 60 Hz may take 16.7 ms. The high values come from the boxes while they
 
 The drop, slide, bounce, thin wall, slope, step and platform cases are in [drop.rs](../engine/game_physics/tests/drop.rs) and [contacts.rs](../engine/game_physics/src/contacts.rs).
 
+## The same route on snow, ice and firm ground
+
+The vehicle fixture drives at full throttle to 8 m/s and then brakes until it stands. The test is `snow_ice_and_firm_ground_differ_on_the_same_route` in [vehicle/tests.rs](../engine/game_physics/src/vehicle/tests.rs).
+
+| Ground | Distance to 8 m/s | Stopping distance | Most the belt spins ahead |
+| --- | --- | --- | --- |
+| Firm | 5.3 m | 5.9 m | 0.4 m/s |
+| Packed snow, 15 cm loose | 6.2 m | 5.6 m | 0.5 m/s |
+| Deep snow, 90 cm loose | 15.1 m | 5.2 m | 3.2 m/s |
+| Bare ice | 16.5 m | 13.2 m | 4.3 m/s |
+
+The machine never sinks below 47 cm or nine tenths of the loose snow, whichever is less, even with 50 m of loose snow and a spinning belt. An earlier rut that is deeper counts instead. In Winter Valley the drawn snow lies exactly as deep as the rut that a machine feels there.
+
 Two ways to carry a machine are compared in [decision 031](decisions/031-sprung-or-sliding-chassis.md).
 
 ## Limits

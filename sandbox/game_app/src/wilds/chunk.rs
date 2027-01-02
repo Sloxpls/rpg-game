@@ -53,7 +53,7 @@ pub enum Detail {
 /// What a chunk needs to redraw its snow when machines press it down.
 #[derive(Component)]
 pub struct Land {
-    key: IVec2,
+    pub key: IVec2,
     points: Vec<Vec3>,
     slopes: Vec<Vec3>,
     colors: Vec<[Tint; 3]>,

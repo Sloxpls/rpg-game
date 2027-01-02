@@ -47,12 +47,10 @@ Requested by the owner on 2027-01-02, in this order: M1.19–M1.22, 15.11, M2.01
 - [ ] **M3.02** Demonstrate a second assembly reusing suspension and contact behavior with different geometry and tuning. Check reaction forces and grip limits.
 - [ ] **M4.02** Exercise interaction, mount, dismount and a rider or cargo mass change. Verify the effect on motion and restore on removal. Reuse 11.01–11.12 where applicable.
 - [ ] **M5.01** Complete matching terrain geometry and collision in 6.02–6.04, then revisit camera clipping in 1.12. Test the same slope and ridge from both directions.
-- [ ] **M5.02** Compare snow, ice and hard ground on the same route. Measure slip and stopping distance. Bound any sinkage prototype and verify the visual surface follows physical state.
 
 ## M6 through M9 products and tools
 
 - [ ] **M6.01** Exercise common input, rendering and positional audio in both consumers. Use one concrete action or item transaction in each before extracting shared gameplay. Keep game rules local.
-- [ ] **M7.01** Verify round-trip saves, format migration and recovery from corrupt data with stable IDs. Build on 14.01–14.12. The local host owns world saves.
 - [ ] **M7.02** Extend the [walking prototype](#phase-mp) to replicated props after MP.04. Vehicles are done in V0.1.3. Run a headless host with two clients under simulated delay and loss. Verify authority, late join and ownership changes. Keep offline singleplayer independent.
 - [ ] **M8.01** After design approval, demonstrate the [fantasy RPG slice](#fantasy-rpg) without adding RPG rules to the engine.
 - [ ] **M8.02** After design approval, demonstrate the [snowmobile slice](#snowmobile-game) without introducing fishing or trade rules into the engine.
