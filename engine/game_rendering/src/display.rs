@@ -240,33 +240,46 @@ impl Settings {
         }
     }
 
-    /// Applies a console-style request, such as `["mode", "fullscreen"]`, to the open window.
-    pub fn change(world: &mut World, words: &[&str]) -> Result<String, &'static str> {
-        let mut next = world.resource::<Self>().clone();
+    pub fn fullscreen(&self) -> bool {
+        matches!(self.mode, Mode::Fullscreen)
+    }
+
+    pub fn vsync(&self) -> bool {
+        self.vsync
+    }
+
+    /// Applies a console-style request, such as `["mode", "fullscreen"]`, before a window opens.
+    pub fn adjust(&mut self, words: &[&str]) -> Result<(), &'static str> {
         match words {
             ["resolution", w, h] => {
-                next.width = w.parse().map_err(|_| "Expected width")?;
-                next.height = h.parse().map_err(|_| "Expected height")?;
-                next.mode = Mode::Windowed;
+                self.width = w.parse().map_err(|_| "Expected width")?;
+                self.height = h.parse().map_err(|_| "Expected height")?;
+                self.mode = Mode::Windowed;
             }
             ["mode", mode] => {
-                next.mode = match *mode {
+                self.mode = match *mode {
                     "windowed" => Mode::Windowed,
                     "borderless" => Mode::Borderless,
                     "fullscreen" => Mode::Fullscreen,
                     _ => return Err("Use windowed, borderless or fullscreen"),
                 }
             }
-            ["vsync", "on"] => next.vsync = true,
-            ["vsync", "off"] => next.vsync = false,
-            ["fps", fps] => next.fps_limit = fps.parse().map_err(|_| "Expected FPS limit")?,
+            ["vsync", "on"] => self.vsync = true,
+            ["vsync", "off"] => self.vsync = false,
+            ["fps", fps] => self.fps_limit = fps.parse().map_err(|_| "Expected FPS limit")?,
             _ => {
                 return Err(
                     "resolution W H | mode windowed/borderless/fullscreen | vsync on/off | fps N",
                 );
             }
         }
-        next.validate()?;
+        self.validate()
+    }
+
+    /// Applies a request like [`Self::adjust`] to the open window.
+    pub fn change(world: &mut World, words: &[&str]) -> Result<String, &'static str> {
+        let mut next = world.resource::<Self>().clone();
+        next.adjust(words)?;
         let mut windows = world.query_filtered::<&mut Window, With<bevy::window::PrimaryWindow>>();
         let mut window = windows.single_mut(world).map_err(|_| "No primary window")?;
         if matches!(words[0], "resolution" | "mode") {

@@ -75,6 +75,16 @@ struct Chase {
     look_time: f32,
 }
 
+/// How fast the view follows the mouse, where 1 is what the game ships with.
+#[derive(Resource, Clone, Copy, PartialEq, Debug)]
+pub struct LookSpeed(pub f32);
+
+impl Default for LookSpeed {
+    fn default() -> Self {
+        Self(1.)
+    }
+}
+
 /// A passenger's view stays turned this many seconds after the last mouse movement.
 const LOOK: f32 = 1.;
 
@@ -160,6 +170,7 @@ impl Plugin for OrbitPlugin {
                 ..default()
             })
             .init_resource::<Actions>()
+            .init_resource::<LookSpeed>()
             .init_resource::<ViewYaw>()
             .init_resource::<game_core::ManualYawDelta>()
             .add_systems(PreUpdate, turn.after(ReadActions).after(ClaimActions))
@@ -183,7 +194,7 @@ impl Plugin for OrbitPlugin {
 fn turn(
     time: Res<Time>,
     actions: Res<Actions>,
-    settings: Res<Orbit>,
+    (settings, speed): (Res<Orbit>, Res<LookSpeed>),
     mut yaw: ResMut<ViewYaw>,
     mut manual: ResMut<game_core::ManualYawDelta>,
     mut chase: ResMut<Chase>,
@@ -203,13 +214,14 @@ fn turn(
     }
     chase.requested_distance = (chase.requested_distance - actions.zoom * settings.zoom_step)
         .clamp(settings.min_distance, settings.max_distance);
-    manual.0 = -actions.orbit.x * settings.sensitivity;
+    let sensitivity = settings.sensitivity * speed.0;
+    manual.0 = -actions.orbit.x * sensitivity;
     if actions.orbit != Vec2::ZERO {
         chase.yaw += manual.0;
         chase.look += manual.0;
         chase.look_time = LOOK;
         if actions.orbit.y != 0. {
-            chase.pitch = (chase.pitch + actions.orbit.y * settings.sensitivity)
+            chase.pitch = (chase.pitch + actions.orbit.y * sensitivity)
                 .clamp(settings.min_pitch, settings.max_pitch);
             chase.requested_pitch = chase.pitch;
         }
@@ -246,7 +258,7 @@ type Followed<'a> = (&'a Transform, Has<Carried>);
 
 fn follow(
     mut line: ResMut<SightLine>,
-    settings: Res<Orbit>,
+    (settings, field): (Res<Orbit>, Res<VerticalFov>),
     time: Res<Time>,
     actions: Res<Actions>,
     mut chase: ResMut<Chase>,
@@ -292,7 +304,7 @@ fn follow(
         // Lift the sight line slightly above the pivot so the avatar sits below center.
         let mut pose = Transform::from_translation(focus + rotation * Vec3::Z * chase.distance)
             .looking_at(target, Vec3::Y);
-        pose.rotation *= Quat::from_rotation_x(settings.vertical_fov_degrees.to_radians() * 0.09);
+        pose.rotation *= Quat::from_rotation_x(field.0 * 0.09);
         line.pivot = target;
         line.offset = pose.translation - target;
         *camera = pose;
@@ -380,6 +392,31 @@ mod tests {
             app.world().resource::<Chase>().requested_distance,
             config.max_distance
         );
+    }
+
+    #[test]
+    fn the_player_chooses_the_speed_of_the_mouse() {
+        let turned = |speed: f32| {
+            let mut app = App::new();
+            let orbit = OrbitPlugin::load("fixtures/camera.ron").unwrap();
+            app.add_plugins((MinimalPlugins, orbit))
+                .insert_resource(LookSpeed(speed));
+            let before = app.world().resource::<Chase>().pitch;
+            app.world_mut().resource_mut::<Actions>().orbit = Vec2::new(20., 10.);
+            app.update();
+            let chase = app.world().resource::<Chase>();
+            let steering = app.world().resource::<game_core::ManualYawDelta>().0;
+            (chase.yaw, chase.pitch - before, steering)
+        };
+        let (shipped, double) = (turned(1.), turned(2.));
+        assert!(shipped.0 != 0. && shipped.1 != 0.);
+        for (one, two) in [
+            (shipped.0, double.0),
+            (shipped.1, double.1),
+            (shipped.2, double.2),
+        ] {
+            assert!((one * 2. - two).abs() < 0.0001, "{one} {two}");
+        }
     }
 
     #[test]

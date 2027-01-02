@@ -168,9 +168,7 @@ Open ideas and checks from the numbered phases. Loose gameplay ideas are collect
 
 ### User interface
 
-- [ ] **13.03** Expose graphics settings
 - [ ] **13.05** Expose control settings
-- [ ] **13.07** Expose camera settings
 - [ ] **13.08** Display loading progress
 - [ ] **13.09** Connect interaction prompts to the HUD
 - [ ] **13.13** Add accessibility settings

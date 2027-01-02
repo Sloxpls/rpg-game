@@ -112,6 +112,14 @@ Finished checkpoints and what was verified at the time. Open this only to look u
 
 ## Settings
 
+- [x] **13.03** Choose graphics, fullscreen and VSync under **Settings**. The keys have their own page now.
+
+**13.03 verification.** On Windows with an RTX 3060, a test with a real window switched to Ultra by mouse while the program ran. The program itself started from saved preferences in fullscreen at 3440 × 1440, with Low and without VSync, and closed normally. Switching fullscreen by hand in the menu and a second monitor were not tried. Single values, such as shadows alone, can still only be changed in `config/window.ron`.
+
+- [x] **13.07** Choose mouse speed and field of view under **Settings**.
+
+**13.07 verification.** On Windows, tests covered both values up to the camera, and a test with a real window changed the field of view by mouse. Nobody has played with other values than the normal ones. On foot and on the snowmobile, a wider view has not been judged.
+
 - [x] **13.10** Check that every screen fits windows of different shapes and sizes. See [screen layouts](DEVELOPMENT.md#screen-layouts).
 
 **13.10 verification.** On Windows with an RTX 3060, 13 screens in 18 combinations of window and interface size passed, and the pictures at 1280 × 720 and the largest size were looked at. The check found that the volume sliders covered the help line of the menu in small windows. The line and the rows of the settings are narrower now. Windows below 960 × 640, the fishing hints and the lobby with guests were not checked.

@@ -63,10 +63,23 @@ impl Plugin for PresentationPlugin {
                 )
                     .chain(),
             )
+            .add_systems(
+                Update,
+                lens.run_if(resource_exists_and_changed::<VerticalFov>),
+            )
             .add_systems(Update, material::draw_blocks.before(material::settle))
             .add_systems(Update, material::settle);
         #[cfg(debug_assertions)]
         app.add_systems(Update, material::refresh.before(material::settle));
+    }
+}
+
+/// Follow a field of view that the player changes.
+fn lens(fov: Res<VerticalFov>, mut cameras: Query<&mut Projection, With<MainCamera>>) {
+    for mut projection in &mut cameras {
+        if let Projection::Perspective(lens) = &mut *projection {
+            lens.fov = fov.0;
+        }
     }
 }
 

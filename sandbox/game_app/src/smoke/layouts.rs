@@ -27,6 +27,7 @@ enum View {
     Host,
     Join,
     Settings,
+    Keys,
     Riding,
     Camp,
     Backpack,
@@ -38,11 +39,12 @@ enum View {
     Showroom,
 }
 
-const VIEWS: [View; 13] = [
+const VIEWS: [View; 14] = [
     View::Main,
     View::Host,
     View::Join,
     View::Settings,
+    View::Keys,
     View::Riding,
     View::Camp,
     View::Backpack,
@@ -77,6 +79,7 @@ fn open(world: &mut World, view: View, frame: usize) {
         (View::Host, 0) => show_screen(world, 1),
         (View::Join, 0) => show_screen(world, 2),
         (View::Settings, 0) => show_screen(world, 3),
+        (View::Keys, 0) => show_screen(world, 4),
         (View::Riding, 0) => world.resource_mut::<NextState<Phase>>().set(Phase::Sandbox),
         (View::Camp, 0) => press(world, KeyCode::KeyE),
         (View::Camp, 10) => put(world, crate::gear::places::LOCKER + Vec3::Z),
@@ -105,6 +108,7 @@ fn expected(view: View) -> &'static str {
         View::Host => "Copy Invite",
         View::Join => "Paste & Connect",
         View::Settings => "Interface:",
+        View::Keys => "Reset keys",
         View::Riding => "km/h",
         View::Camp => "Open supply cache",
         View::Backpack => "FIELD PACK",

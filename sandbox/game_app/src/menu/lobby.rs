@@ -15,6 +15,7 @@ pub(super) enum Screen {
     Host,
     Join,
     Settings,
+    Keys,
 }
 
 impl Screen {
@@ -24,13 +25,13 @@ impl Screen {
             Self::Main => &OPTIONS,
             Self::Host => &["Copy Invite", "Start Game", "Stop Hosting"],
             Self::Join => &["Paste & Connect", "Back / Disconnect"],
-            Self::Settings => &[],
+            Self::Settings | Self::Keys => &[],
         }
     }
 
     pub(super) fn count(self) -> usize {
         match self {
-            Self::Settings => Line::COUNT,
+            Self::Settings | Self::Keys => Line::count(self),
             _ => self.options().len(),
         }
     }
@@ -41,6 +42,7 @@ impl Screen {
             Self::Host => "Host Game",
             Self::Join => "Join Game",
             Self::Settings => "Settings",
+            Self::Keys => "Keys",
         }
     }
 }
@@ -87,6 +89,15 @@ impl Selection {
     pub(super) fn back(&mut self) {
         self.session = None;
         self.show(Screen::Main);
+    }
+
+    /// One screen back.
+    pub(super) fn leave(&mut self) {
+        if self.screen == Screen::Keys {
+            self.show(Screen::Settings);
+        } else {
+            self.back();
+        }
     }
 
     pub(super) fn host(&mut self) {
@@ -161,7 +172,7 @@ impl Selection {
         let state = self.session.as_ref().map(NetworkSession::state);
         let message = match (self.screen, state) {
             (Screen::Main, _) => HELP.into(),
-            (Screen::Settings, _) => "Enter or click to change. Esc goes back.".into(),
+            (Screen::Settings | Screen::Keys, _) => "Enter or click to change. Esc: back".into(),
             (Screen::Host, Some(NetworkState::Starting)) => "Starting private session. Checking relay connectivity...".into(),
             (Screen::Host, Some(NetworkState::Hosting { relay_ready: true })) => "Share privately. Copy again after the code rotates every 15 minutes.\nSelect Start Game when ready.".into(),
             (Screen::Host, Some(NetworkState::Hosting { relay_ready: false })) => "Hosting (direct addresses only). Relay is unavailable.\nCopy the invitation to test LAN/direct connectivity.".into(),

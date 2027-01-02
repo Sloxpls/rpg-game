@@ -144,33 +144,40 @@ fn settings_change_the_size_and_the_next_key_goes_to_the_chosen_control() {
     assert_eq!(shown(&mut app), lobby::OPTIONS);
     tap(&mut app, &[ArrowDown, ArrowDown, ArrowDown, Enter]);
     assert!(app.world().resource::<Selection>().screen == Screen::Settings);
-    assert_eq!(shown(&mut app).len(), Line::COUNT);
-    tap(&mut app, &[Enter]);
+    assert_eq!(shown(&mut app).len(), Line::count(Screen::Settings));
+    tap(&mut app, &[ArrowDown, ArrowDown, ArrowDown, Enter]);
     assert_eq!(app.world().resource::<UiScale>().0, 1.25);
-    assert!(shown(&mut app)[0].ends_with("125 %"));
+    assert!(shown(&mut app)[3].ends_with("125 %"));
+    tap(&mut app, &[ArrowDown, ArrowDown, ArrowDown, Enter]);
+    assert!(app.world().resource::<Selection>().screen == Screen::Keys);
+    assert_eq!(shown(&mut app).len(), Line::COUNT);
     // Arrows and Enter are ordinary keys while a control waits for one.
-    tap(&mut app, &[ArrowDown, Enter, ArrowUp]);
+    tap(&mut app, &[Enter, ArrowUp]);
     let keys = |app: &App, control| {
         let bindings = app.world().resource::<Bindings>();
         bindings.keys(control).to_vec()
     };
     assert_eq!(keys(&app, Control::Forward), [ArrowUp]);
-    assert!(shown(&mut app)[1].ends_with("Up arrow"));
+    assert!(shown(&mut app)[0].ends_with("Up arrow"));
     tap(&mut app, &[Enter, Enter]);
     assert_eq!(keys(&app, Control::Forward), [ArrowUp]);
     let notice = app.world().resource::<Selection>().notice.clone();
     assert!(notice.contains("fixed use"), "{notice}");
     // Esc first cancels the choice and then leaves the screen. Back does the same.
     tap(&mut app, &[Enter, Escape]);
+    assert!(app.world().resource::<Selection>().screen == Screen::Keys);
+    tap(&mut app, &[Escape]);
     assert!(app.world().resource::<Selection>().screen == Screen::Settings);
     tap(&mut app, &[Escape]);
     assert_eq!(shown(&mut app), lobby::OPTIONS);
     tap(
         &mut app,
-        &[ArrowUp, ArrowUp, Enter, ArrowUp, ArrowUp, Enter],
+        &[
+            ArrowUp, ArrowUp, Enter, ArrowUp, ArrowUp, Enter, ArrowUp, ArrowUp, Enter,
+        ],
     );
     assert_eq!(keys(&app, Control::Forward), [KeyW]);
-    tap(&mut app, &[ArrowDown, Enter]);
+    tap(&mut app, &[ArrowDown, Enter, ArrowUp, Enter]);
     assert!(app.world().resource::<Selection>().screen == Screen::Main);
     assert_eq!(app.should_exit(), None);
 }

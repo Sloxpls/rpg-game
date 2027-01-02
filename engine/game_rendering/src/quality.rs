@@ -47,6 +47,16 @@ impl Preset {
         }
     }
 
+    /// The preset that these values belong to, if any.
+    pub fn of(quality: &Quality) -> Option<Self> {
+        let values = |q: &Quality| (q.render_percent, q.msaa, q.shadow_size);
+        Self::ALL.into_iter().find(|preset| {
+            let mut changed = *quality;
+            preset.apply(&mut changed);
+            values(&changed) == values(quality)
+        })
+    }
+
     pub fn apply(self, quality: &mut Quality) {
         let (percent, msaa, shadows) = match self {
             Self::Low => (75, Msaa::Off, 1024),
@@ -376,6 +386,12 @@ mod tests {
     #[test]
     fn high_is_the_default_and_ambient_occlusion_keeps_msaa_off() {
         let (mut high, default) = (Quality::default(), Quality::default());
+        assert_eq!(Preset::of(&default), Some(Preset::High));
+        let odd = Quality {
+            shadow_size: 512,
+            ..default
+        };
+        assert_eq!(Preset::of(&odd), None);
         Preset::High.apply(&mut high);
         assert_eq!(
             (high.render_percent, high.msaa, high.shadow_size),

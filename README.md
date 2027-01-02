@@ -45,11 +45,15 @@ Iroh tries direct encrypted connectivity or uses its default public relays. No V
 
 Select **Settings** in the main menu. Choose a line with the arrows or the mouse and press **Enter** or click.
 
+- **Graphics** is Low, Medium, High or Ultra. Lower ones help a slow graphics card. See the [measurements](docs/PERFORMANCE.md#graphics-presets). **Custom** means that `config/window.ron` was edited by hand.
+- **Fullscreen** and **VSync** change at once. VSync limits the frame rate to your monitor and prevents torn pictures.
 - **Interface** sets the size of texts and panels. It goes through 80, 100, 125 and 150 %. A small window limits it, so that every screen still fits. The line shows the size in use.
-- Each control waits for the next key you press. **Esc** cancels. If another control had that key, the two swap. Keys with a fixed use, such as **I**, **F**, **M**, **Enter** and **1–9**, cannot be chosen. Keys go by their place on a US keyboard.
-- **Reset keys** brings the shipped keys back.
+- **Mouse speed** is 50 to 200 % of the normal speed. It also counts for steering with the mouse.
+- **Field of view** is 50 to 90 degrees from top to bottom. A higher value shows more at once and makes everything smaller.
+- **Keys** opens a page where each control waits for the next key you press. **Esc** cancels. If another control had that key, the two swap. Keys with a fixed use, such as **I**, **F**, **M**, **Enter** and **1–9**, cannot be chosen. Keys go by their place on a US keyboard.
+- **Reset keys** on the same page brings the shipped keys back.
 
-Sizes, keys and volumes are saved at once in `preferences/` on your computer. Worlds are in `saves/`, so you can copy or delete either without the other. The other texts here name the shipped keys.
+All settings and volumes are saved at once in `preferences/` on your computer. Worlds are in `saves/`, so you can copy or delete either without the other. The other texts here name the shipped keys.
 
 ## Playing Winter Valley
 

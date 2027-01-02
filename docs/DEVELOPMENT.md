@@ -352,7 +352,7 @@ The window component test checks three display modes and invalid requests. For a
 
 ## Screen layouts
 
-This opens 13 screens, from the main menu to the shops, in six window shapes from 960 × 640 to 5120 × 1440 and at 80, 100 and 150 % interface size. It fails when a text leaves the window, overlaps another one or is covered, and when a screen does not open. Add a new screen to its `View` list. It takes about a minute and saves pictures as `target/layout-<screen>-<width>.png`.
+This opens 14 screens, from the main menu to the shops, in six window shapes from 960 × 640 to 5120 × 1440 and at 80, 100 and 150 % interface size. It fails when a text leaves the window, overlaps another one or is covered, and when a screen does not open. Add a new screen to its `View` list. It takes about a minute and saves pictures as `target/layout-<screen>-<width>.png`.
 
 ```powershell
 cargo test --locked -p game_app --bin game_app screens_fit_every_window -- --ignored --nocapture

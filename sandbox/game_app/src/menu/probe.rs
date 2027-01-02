@@ -13,7 +13,13 @@ pub(crate) fn add_pointer_test(app: &mut App) {
 
 /// Shows a screen of the menu without choosing it, by its place among the choices.
 pub(crate) fn show_screen(world: &mut World, index: usize) {
-    let screen = [Screen::Main, Screen::Host, Screen::Join, Screen::Settings][index];
+    let screen = [
+        Screen::Main,
+        Screen::Host,
+        Screen::Join,
+        Screen::Settings,
+        Screen::Keys,
+    ][index];
     world.resource_mut::<Selection>().show(screen);
 }
 
@@ -422,8 +428,16 @@ fn settings_window() {
                  mut commands: Commands,
                  mut exit: MessageWriter<AppExit>| {
         *frame += 1;
-        // Settings, then the size twice, then the key for riding.
-        for (at, line) in [(10, 3), (20, 0), (30, 0), (40, 9)] {
+        // Settings, the size twice, graphics, field of view, keys and then the one for riding.
+        for (at, line) in [
+            (10, 3),
+            (20, 3),
+            (30, 3),
+            (40, 0),
+            (44, 5),
+            (50, 6),
+            (60, 8),
+        ] {
             if *frame == at {
                 let (_, place, _) = buttons.iter().find(|(c, ..)| c.0 == line).unwrap();
                 window
@@ -435,8 +449,9 @@ fn settings_window() {
             }
         }
         match *frame {
-            18 | 38 | 60 => {
-                assert!(selection.screen == Screen::Settings);
+            18 | 38 | 78 => {
+                let keys = *frame == 78;
+                assert!(selection.screen == if keys { Screen::Keys } else { Screen::Settings });
                 assert_eq!(scale.0, if *frame == 18 { 1. } else { 1.125 });
                 // Every line lies inside the window, also at the largest size.
                 let height = window.physical_height() as f32;
@@ -447,7 +462,7 @@ fn settings_window() {
                     let (middle, half) = (place.translation.y, node.size().y / 2.);
                     assert!(middle - half > 60. && middle + half < height - 30.);
                 }
-                assert_eq!(count, Line::COUNT);
+                assert_eq!(count, Line::count(selection.screen));
                 for (role, text, node) in &texts {
                     // Wrapped text would be twice as high.
                     let one_line = node.size().y < 25. * scale.0;
@@ -458,9 +473,22 @@ fn settings_window() {
                     .spawn(Screenshot::primary_window())
                     .observe(save_to_disk(format!("target/settings-{}.png", *frame)));
             }
-            50 => keys.press(KeyCode::KeyT),
-            51 => keys.release(KeyCode::KeyT),
-            80 => {
+            48 => {
+                use game_rendering::{Preset, Quality};
+                commands.queue(|world: &mut World| {
+                    let quality = world.resource::<Quality>();
+                    assert_eq!(Preset::of(quality), Some(Preset::Ultra));
+                    let mut lenses =
+                        world.query_filtered::<&Projection, With<game_core::MainCamera>>();
+                    let Projection::Perspective(lens) = lenses.single(world).unwrap() else {
+                        panic!("the scene needs a perspective");
+                    };
+                    assert!((lens.fov.to_degrees() - 70.).abs() < 0.01);
+                });
+            }
+            70 => keys.press(KeyCode::KeyT),
+            71 => keys.release(KeyCode::KeyT),
+            95 => {
                 exit.write(AppExit::Success);
             }
             _ => {}

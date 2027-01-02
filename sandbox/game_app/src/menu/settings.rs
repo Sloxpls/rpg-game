@@ -1,9 +1,13 @@
-//! The settings screen: interface size and keys. Volumes have their own sliders beside the menu.
+//! The settings screens. Volumes have their own sliders beside the menu.
+use super::Screen;
 use bevy::{prelude::*, window::PrimaryWindow};
 use game_app::{
     controls::{Bindings, Control, key_name},
     preferences,
 };
+use game_camera::LookSpeed;
+use game_core::VerticalFov;
+use game_rendering::{Preset, Quality, display};
 use serde::{Deserialize, Serialize};
 use std::{
     collections::BTreeMap,
@@ -11,8 +15,25 @@ use std::{
 };
 
 const SIZES: [u32; 4] = [80, 100, 125, 150];
+/// Percent of the shipped mouse speed.
+const SPEEDS: [u32; 6] = [50, 75, 100, 125, 150, 200];
+/// Vertical field of view in degrees.
+const FIELDS: [u32; 5] = [50, 60, 70, 80, 90];
 /// The smallest space, in interface pixels, that every screen fits into.
 const SPACE: Vec2 = Vec2::new(960., 640.);
+
+/// The choice after this one, and the first after the last.
+fn next<T: Copy + PartialEq>(choices: &[T], now: T) -> T {
+    let index = choices.iter().position(|&choice| choice == now);
+    choices[index.map_or(0, |i| (i + 1) % choices.len())]
+}
+
+fn known<T: PartialEq + std::fmt::Debug>(choices: &[T], value: T) -> Result<(), String> {
+    match choices.contains(&value) {
+        true => Ok(()),
+        false => Err(format!("{value:?} is not one of {choices:?}")),
+    }
+}
 
 /// Only what differs from the shipped keys, so that later changes to those still arrive.
 type Keys = BTreeMap<Control, Vec<KeyCode>>;
@@ -24,55 +45,166 @@ struct Interface {
     size: u32,
 }
 
+/// How the picture is made.
+#[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Debug)]
+#[serde(deny_unknown_fields)]
+struct Graphics {
+    /// None when `config/window.ron` holds values of its own.
+    preset: Option<Preset>,
+    fullscreen: bool,
+    vsync: bool,
+}
+
+impl Graphics {
+    fn load(folder: &Path) -> Option<Self> {
+        let loaded = preferences::load(&folder.join("graphics.ron"), |_| Ok(()));
+        loaded.unwrap_or_else(|error| {
+            warn!("Ignoring the graphics settings: {error}");
+            None
+        })
+    }
+
+    /// What the window has to change to.
+    fn requests(self) -> [[&'static str; 2]; 2] {
+        [
+            [
+                "mode",
+                if self.fullscreen {
+                    "fullscreen"
+                } else {
+                    "windowed"
+                },
+            ],
+            ["vsync", if self.vsync { "on" } else { "off" }],
+        ]
+    }
+}
+
+/// Open the window the way the player left it.
+pub(crate) fn prefer(folder: &Path, window: &mut display::Settings) {
+    if let Some(graphics) = Graphics::load(folder) {
+        for request in graphics.requests() {
+            window.adjust(&request).expect("fixed words");
+        }
+    }
+}
+
+#[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Debug)]
+#[serde(deny_unknown_fields)]
+struct Camera {
+    /// In percent.
+    speed: u32,
+    /// In degrees.
+    field: u32,
+}
+
 #[derive(Resource)]
 pub(crate) struct Settings {
     /// None when nothing may be written, as in most tests.
     folder: Option<PathBuf>,
     shipped: Bindings,
     size: u32,
+    graphics: Graphics,
+    camera: Camera,
+    /// The picture or the camera still has to follow.
+    pending: bool,
     /// The control that gets the next key.
     pub(super) waiting: Option<Control>,
 }
 
-/// What one line of the screen does.
+/// What one line of a screen does.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub(super) enum Line {
+    Graphics,
+    Fullscreen,
+    Vsync,
     Size,
+    Speed,
+    Field,
+    Keys,
     Key(Control),
     Reset,
     Back,
 }
 
-impl Line {
-    pub(super) const COUNT: usize = Control::ALL.len() + 3;
+const LINES: [Line; 8] = [
+    Line::Graphics,
+    Line::Fullscreen,
+    Line::Vsync,
+    Line::Size,
+    Line::Speed,
+    Line::Field,
+    Line::Keys,
+    Line::Back,
+];
 
-    pub(super) fn at(index: usize) -> Self {
-        match index {
-            0 => Self::Size,
-            i if i <= Control::ALL.len() => Self::Key(Control::ALL[i - 1]),
-            i if i + 1 < Self::COUNT => Self::Reset,
-            _ => Self::Back,
+impl Line {
+    /// The most lines that one screen has.
+    pub(super) const COUNT: usize = Control::ALL.len() + 2;
+
+    pub(super) fn count(screen: Screen) -> usize {
+        if screen == Screen::Keys {
+            Self::COUNT
+        } else {
+            LINES.len()
+        }
+    }
+
+    pub(super) fn at(screen: Screen, index: usize) -> Self {
+        if screen != Screen::Keys {
+            return LINES[index];
+        }
+        match Control::ALL.get(index) {
+            Some(&control) => Self::Key(control),
+            None if index == Control::ALL.len() => Self::Reset,
+            None => Self::Back,
         }
     }
 }
 
 impl Settings {
-    /// Take the shipped keys and put this player's own on top.
-    pub(super) fn open(folder: Option<&Path>, bindings: &mut Bindings) -> Self {
+    /// Take what the game ships with and put this player's own choices on top.
+    pub(super) fn open(folder: Option<&Path>, world: &mut World) -> Self {
+        let preset = world.get_resource::<Quality>().map(Preset::of);
+        let window = world.get_resource::<display::Settings>();
+        let field = world.get_resource::<VerticalFov>();
         let mut settings = Self {
             folder: folder.map(Path::to_owned),
-            shipped: bindings.clone(),
+            shipped: world.resource::<Bindings>().clone(),
             size: 100,
+            graphics: Graphics {
+                preset: preset.unwrap_or(Some(Preset::High)),
+                fullscreen: window.is_some_and(display::Settings::fullscreen),
+                vsync: window.is_none_or(display::Settings::vsync),
+            },
+            camera: Camera {
+                speed: 100,
+                field: field.map_or(60, |field| field.0.to_degrees().round() as u32),
+            },
+            pending: false,
             waiting: None,
         };
+        let mut bindings = world.resource_mut::<Bindings>();
         let Some(folder) = folder else {
             return settings;
         };
-        let known = |interface: &Interface| match SIZES.contains(&interface.size) {
-            true => Ok(()),
-            false => Err(format!("size must be one of {SIZES:?}")),
+        if let Some(graphics) = Graphics::load(folder) {
+            settings.graphics = graphics;
+            settings.pending = true;
+        }
+        let valid = |camera: &Camera| {
+            known(&SPEEDS, camera.speed).and_then(|()| known(&FIELDS, camera.field))
         };
-        match preferences::load(&folder.join("interface.ron"), known) {
+        match preferences::load(&folder.join("camera.ron"), valid) {
+            Ok(Some(camera)) => {
+                settings.camera = camera;
+                settings.pending = true;
+            }
+            Ok(None) => {}
+            Err(error) => warn!("Ignoring the camera settings: {error}"),
+        }
+        let valid = |interface: &Interface| known(&SIZES, interface.size);
+        match preferences::load(&folder.join("interface.ron"), valid) {
             Ok(Some(interface)) => settings.size = interface.size,
             Ok(None) => {}
             Err(error) => warn!("Ignoring the interface size: {error}"),
@@ -98,17 +230,47 @@ impl Settings {
         preferences::save(&folder.join(name), value).map_err(|e| format!("Not saved: {e}"))
     }
 
+    fn write_picture(&mut self) -> Result<(), String> {
+        self.pending = true;
+        self.write("graphics.ron", &self.graphics)
+    }
+
+    fn write_camera(&mut self) -> Result<(), String> {
+        self.pending = true;
+        self.write("camera.ron", &self.camera)
+    }
+
     fn write_keys(&self, bindings: &Bindings) -> Result<(), String> {
         self.write("controls.ron", &bindings.changes(&self.shipped))
     }
 
-    /// Carry out a line. Gives the message to show, or nothing for `Back`.
+    /// Carry out a line. Gives the message to show, or nothing for a line that leaves the screen.
     pub(super) fn choose(&mut self, line: Line, bindings: &mut Bindings) -> Option<String> {
         let result = match line {
-            Line::Back => return None,
+            Line::Back | Line::Keys => return None,
+            Line::Graphics => {
+                let preset = self.graphics.preset;
+                self.graphics.preset = Some(preset.map_or(Preset::High, |p| next(&Preset::ALL, p)));
+                self.write_picture()
+            }
+            Line::Fullscreen => {
+                self.graphics.fullscreen ^= true;
+                self.write_picture()
+            }
+            Line::Vsync => {
+                self.graphics.vsync ^= true;
+                self.write_picture()
+            }
+            Line::Speed => {
+                self.camera.speed = next(&SPEEDS, self.camera.speed);
+                self.write_camera()
+            }
+            Line::Field => {
+                self.camera.field = next(&FIELDS, self.camera.field);
+                self.write_camera()
+            }
             Line::Size => {
-                let now = SIZES.iter().position(|&size| size == self.size);
-                self.size = SIZES[now.map_or(1, |i| (i + 1) % SIZES.len())];
+                self.size = next(&SIZES, self.size);
                 self.write("interface.ron", &Interface { size: self.size })
             }
             Line::Key(control) => {
@@ -139,7 +301,17 @@ impl Settings {
     }
 
     pub(super) fn label(&self, line: Line, bindings: &Bindings, shown: f32) -> String {
+        let switch = |on| if on { "On" } else { "Off" };
         match line {
+            Line::Graphics => {
+                let name = self.graphics.preset.map_or("Custom", Preset::name);
+                format!("Graphics:  {name}")
+            }
+            Line::Fullscreen => format!("Fullscreen:  {}", switch(self.graphics.fullscreen)),
+            Line::Vsync => format!("VSync:  {}", switch(self.graphics.vsync)),
+            Line::Speed => format!("Mouse speed:  {} %", self.camera.speed),
+            Line::Field => format!("Field of view:  {} degrees", self.camera.field),
+            Line::Keys => "Keys".into(),
             Line::Size => {
                 let shown = (shown * 100.).round() as u32;
                 let limit = if shown == self.size {
@@ -192,6 +364,37 @@ pub(super) fn resize(
     }
 }
 
+pub(super) fn is_pending(settings: Res<Settings>) -> bool {
+    settings.pending
+}
+
+/// Bring the picture and the camera up to date. Parts that are missing, as in tests without a
+/// window, stay out of it.
+pub(super) fn apply(world: &mut World) {
+    let mut settings = world.resource_mut::<Settings>();
+    settings.pending = false;
+    let (graphics, camera) = (settings.graphics, settings.camera);
+    if let Some(preset) = graphics.preset
+        && let Some(mut quality) = world.get_resource_mut::<Quality>()
+        && Preset::of(&quality) != Some(preset)
+    {
+        preset.apply(&mut quality);
+    }
+    if let Some(now) = world.get_resource::<display::Settings>() {
+        let changed = [
+            now.fullscreen() != graphics.fullscreen,
+            now.vsync() != graphics.vsync,
+        ];
+        for (request, _) in graphics.requests().iter().zip(changed).filter(|(_, c)| *c) {
+            if let Err(error) = display::Settings::change(world, request) {
+                warn!("The window did not change: {error}");
+            }
+        }
+    }
+    world.insert_resource(LookSpeed(camera.speed as f32 / 100.));
+    world.insert_resource(VerticalFov((camera.field as f32).to_radians()));
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -203,11 +406,18 @@ mod tests {
         path
     }
 
+    fn open(dir: &Path) -> (Settings, World) {
+        let mut world = World::new();
+        world.init_resource::<Bindings>();
+        world.init_resource::<Quality>();
+        (Settings::open(Some(dir), &mut world), world)
+    }
+
     #[test]
     fn keys_and_size_survive_a_restart_and_reset_brings_the_shipped_ones_back() {
         let dir = folder("keys");
-        let mut keys = Bindings::default();
-        let mut settings = Settings::open(Some(&dir), &mut keys);
+        let (mut settings, world) = open(&dir);
+        let mut keys = world.resource::<Bindings>().clone();
         assert!(!dir.exists(), "nothing is written before a change");
         let ride = Line::Key(Control::Ride);
         assert!(settings.choose(ride, &mut keys).unwrap().contains("Press"));
@@ -216,8 +426,8 @@ mod tests {
         assert_eq!(settings.size, 125);
         assert!(settings.label(ride, &keys, 1.25).ends_with(" T"));
 
-        let mut again = Bindings::default();
-        let mut settings = Settings::open(Some(&dir), &mut again);
+        let (mut settings, world) = open(&dir);
+        let mut again = world.resource::<Bindings>().clone();
         assert_eq!(settings.size, 125);
         assert_eq!(again.keys(Control::Ride), [KeyCode::KeyT]);
         assert_eq!(again.keys(Control::Sprint).len(), 2);
@@ -234,9 +444,11 @@ mod tests {
             assert_eq!(again.keys(Control::Ride), [KeyCode::KeyT]);
         }
         settings.choose(Line::Reset, &mut again);
-        let mut last = Bindings::default();
-        Settings::open(Some(&dir), &mut last);
-        assert_eq!(last.keys(Control::Ride), [KeyCode::KeyE]);
+        let (_, world) = open(&dir);
+        assert_eq!(
+            world.resource::<Bindings>().keys(Control::Ride),
+            [KeyCode::KeyE]
+        );
         fs::remove_dir_all(dir).unwrap();
     }
 
@@ -249,14 +461,25 @@ mod tests {
             ("controls.ron", "{Fly: [KeyT]}"),
             ("interface.ron", "(size: 9000)"),
             ("interface.ron", "("),
+            ("camera.ron", "(speed: 100, field: 170)"),
+            ("camera.ron", "(speed: 0, field: 60)"),
+            (
+                "graphics.ron",
+                "(preset: Some(Best), fullscreen: false, vsync: true)",
+            ),
         ] {
             let dir = folder("bad");
             fs::create_dir_all(&dir).unwrap();
             fs::write(dir.join(name), text).unwrap();
-            let mut keys = Bindings::default();
-            let settings = Settings::open(Some(&dir), &mut keys);
+            let (settings, world) = open(&dir);
             assert_eq!(settings.size, 100);
-            assert_eq!(keys.keys(Control::Ride), [KeyCode::KeyE], "{text}");
+            assert!(!settings.pending, "{text}");
+            assert_eq!((settings.camera.speed, settings.camera.field), (100, 60));
+            assert_eq!(
+                world.resource::<Bindings>().keys(Control::Ride),
+                [KeyCode::KeyE],
+                "{text}"
+            );
             let aside = dir.join(format!("{name}.old"));
             assert_eq!(fs::read_to_string(aside).unwrap(), text);
             fs::remove_dir_all(dir).unwrap();
@@ -282,15 +505,82 @@ mod tests {
 
     #[test]
     fn every_line_has_one_place() {
-        let lines: Vec<_> = (0..Line::COUNT).map(Line::at).collect();
-        assert_eq!(
-            (lines[0], lines[1]),
-            (Line::Size, Line::Key(Control::ALL[0]))
-        );
-        assert_eq!(lines[Line::COUNT - 2..], [Line::Reset, Line::Back]);
+        let lines = |screen| -> Vec<_> {
+            (0..Line::count(screen))
+                .map(|index| Line::at(screen, index))
+                .collect()
+        };
+        let all = [lines(Screen::Settings), lines(Screen::Keys)].concat();
         for control in Control::ALL {
-            let found = lines.iter().filter(|line| **line == Line::Key(control));
+            let found = all.iter().filter(|line| **line == Line::Key(control));
             assert_eq!(found.count(), 1);
         }
+        for screen in [Screen::Settings, Screen::Keys] {
+            assert_eq!(lines(screen).last(), Some(&Line::Back));
+        }
+        assert!(lines(Screen::Keys).contains(&Line::Reset));
+    }
+
+    #[test]
+    fn graphics_and_camera_reach_the_game_and_survive_a_restart() {
+        let dir = folder("picture");
+        let (mut settings, mut world) = open(&dir);
+        let mut keys = Bindings::default();
+        let mut choose = |settings: &mut Settings, line, times| {
+            for _ in 0..times {
+                assert_eq!(settings.choose(line, &mut keys).as_deref(), Some(""));
+            }
+        };
+        // High, Ultra, Low.
+        choose(&mut settings, Line::Graphics, 2);
+        choose(&mut settings, Line::Fullscreen, 1);
+        choose(&mut settings, Line::Vsync, 1);
+        choose(&mut settings, Line::Speed, 2);
+        choose(&mut settings, Line::Field, 2);
+        for (line, text) in [
+            (Line::Graphics, "Graphics:  Low"),
+            (Line::Fullscreen, "Fullscreen:  On"),
+            (Line::Vsync, "VSync:  Off"),
+            (Line::Speed, "Mouse speed:  150 %"),
+            (Line::Field, "Field of view:  80 degrees"),
+        ] {
+            assert_eq!(settings.label(line, &Bindings::default(), 1.), text);
+        }
+        assert!(settings.pending);
+        world.insert_resource(settings);
+        apply(&mut world);
+        let check = |world: &World| {
+            assert!(!world.resource::<Settings>().pending);
+            let quality = world.resource::<Quality>();
+            assert_eq!(Preset::of(quality), Some(Preset::Low));
+            assert_eq!(world.resource::<LookSpeed>().0, 1.5);
+            assert_eq!(world.resource::<VerticalFov>().0, 80_f32.to_radians());
+        };
+        check(&world);
+
+        let (again, mut world) = open(&dir);
+        world.insert_resource(again);
+        apply(&mut world);
+        check(&world);
+        // The window opens that way, instead of changing afterwards.
+        let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../../config/window.ron");
+        let mut window = display::Settings::load(root).unwrap();
+        assert!(!window.fullscreen() && window.vsync());
+        prefer(&dir, &mut window);
+        assert!(window.fullscreen() && !window.vsync());
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn the_shipped_files_offer_what_the_screen_shows() {
+        let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../../config/window.ron");
+        let window = display::Settings::load(root).unwrap();
+        let quality = window.graphics.quality().unwrap();
+        assert_eq!(Preset::of(&quality), Some(Preset::High));
+        let mut app = App::new();
+        let camera = concat!(env!("CARGO_MANIFEST_DIR"), "/../../config/camera.ron");
+        app.add_plugins(game_camera::OrbitPlugin::load(camera).unwrap());
+        let field = app.world().resource::<VerticalFov>().0.to_degrees();
+        assert!(FIELDS.contains(&(field.round() as u32)));
     }
 }

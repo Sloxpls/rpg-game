@@ -28,6 +28,7 @@ pub(super) use pause::Pause;
 pub(super) use probe::{add_pointer_test, show_screen};
 #[cfg(all(test, feature = "debug-tools"))]
 pub(super) use settings::Settings as MenuSettings;
+pub(super) use settings::prefer;
 
 pub(super) struct MenuPlugin;
 
@@ -66,14 +67,14 @@ impl Plugin for MenuPlugin {
                         .chain()
                         .run_if(in_state(Phase::Menu)),
                     settings::resize.run_if(in_state(Phase::Sandbox)),
+                    settings::apply.run_if(settings::is_pending),
                     view::ask.run_if(in_state(Phase::Sandbox)),
                 ),
             )
             .add_systems(OnExit(Phase::Sandbox), pause::close);
         // Tests use the shipped settings, whatever the person at this computer prefers.
         let folder = (!cfg!(test)).then_some(game_app::preferences::FOLDER.as_ref());
-        let mut bindings = app.world_mut().resource_mut::<Bindings>();
-        let settings = Settings::open(folder, &mut bindings);
+        let settings = Settings::open(folder, app.world_mut());
         app.insert_resource(settings);
     }
 }
@@ -164,7 +165,7 @@ fn navigate(
     }
     let chosen = point(&keys, &mouse, &buttons, count, &mut s.index, &mut s.hover);
     if keys.just_pressed(KeyCode::Escape) {
-        s.back();
+        s.leave();
     } else if s.screen == Screen::Join
         && (keys.pressed(KeyCode::ControlLeft) || keys.pressed(KeyCode::ControlRight))
         && keys.just_pressed(KeyCode::KeyV)
@@ -193,10 +194,14 @@ fn navigate(
                     }
                 }
             }
-            (Screen::Settings, line) => match settings.choose(Line::at(line), &mut bindings) {
-                Some(message) => s.notice = message,
-                None => s.back(),
-            },
+            (screen @ (Screen::Settings | Screen::Keys), line) => {
+                let line = Line::at(screen, line);
+                match settings.choose(line, &mut bindings) {
+                    Some(message) => s.notice = message,
+                    None if line == Line::Keys => s.show(Screen::Keys),
+                    None => s.leave(),
+                }
+            }
             (Screen::Join, 0) => s.paste_join(&mut clipboard),
             _ => s.back(),
         }

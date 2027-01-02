@@ -102,7 +102,7 @@ pub(super) fn draw(
     let s = &*selection;
     let status = s.status();
     let options = s.screen.options();
-    let long = s.screen == Screen::Settings;
+    let long = matches!(s.screen, Screen::Settings | Screen::Keys);
     let (gap, height, width, letters) = if long {
         (px(4), px(30), px(350), FontSize::Px(16.))
     } else {
@@ -119,8 +119,8 @@ pub(super) fn draw(
         }
         let value = match role {
             MenuText::Heading => s.screen.title(),
-            MenuText::Button(index) if long && *index < Line::COUNT => {
-                &settings.label(Line::at(*index), &bindings, scale.0)
+            MenuText::Button(index) if long && *index < s.screen.count() => {
+                &settings.label(Line::at(s.screen, *index), &bindings, scale.0)
             }
             MenuText::Button(index) => options.get(*index).copied().unwrap_or(""),
             MenuText::Hint => &status,

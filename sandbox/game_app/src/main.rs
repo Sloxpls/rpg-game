@@ -54,8 +54,11 @@ fn context(module: &str, content: &str, error: String) -> String {
 }
 
 fn build_app(visible: bool) -> Result<App, String> {
-    let settings = display::Settings::load("config/window.ron")
+    let mut settings = display::Settings::load("config/window.ron")
         .map_err(|e| context("game_app", "config/window.ron", e))?;
+    if !cfg!(test) {
+        menu::prefer(game_app::preferences::FOLDER.as_ref(), &mut settings);
+    }
     let mut app = build_area(visible, settings, "assets", "wilderness")?;
     app.insert_resource(gear::items::Catalog::load("content/items.ron")?)
         .insert_resource(gear::upkeep::Tuning::load("config/upkeep.ron")?)
