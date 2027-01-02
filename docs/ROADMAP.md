@@ -4,6 +4,18 @@ What to do next. Finished work is in the [history](ROADMAP-HISTORY.md) and open 
 
 ## Now
 
+The owner approved V0.1.15 to V0.1.19 on 2027-01-02, with the numbers below. They need no play by hand to finish. Keep numbers in `config/upkeep.ron` or the item and sled definitions.
+
+- [ ] **V0.1.15** Make fuel use follow the engine power of each snowmobile model and keep rising with speed instead of levelling off at 72 km/h. The Spitfire still gets about 12 minutes at full throttle on packed snow. Test that stronger models use more, that faster driving uses more and that saves are unchanged.
+
+- [ ] **V0.1.16** Let a worn drive belt lose pull gradually. It starts below 15 % and falls to about 60 % of full pull just before the belt breaks. A broken belt still stops the sled. Show it in the gauges and combine it sensibly with engine damage.
+
+- [ ] **V0.1.17** Make the workshop price follow the damage, from 25 kr for a scratch to 200 kr for a wreck. The prompt shows the price before paying, the host decides it and an intact sled costs nothing.
+
+- [ ] **V0.1.18** Make fuel cans weigh what they hold, about 0.8 kg empty and 4.5 kg full. Older saves must load, also with a full backpack. Cover pouring, refilling at the camp, carrying limits and trading.
+
+- [ ] **V0.1.19** Add automated tests for the reindeer owner's chase: the hit, the delay, escaping at 500 m, stepping off, the knockout and cleanup when leaving the world. Do not change how it plays. Record any bug found as its own step.
+
 - [ ] **V0.1.10** Verify workshop repairs, dense forest obstacles, sled protection and carrying both ice rods in a two-player session. Both players need the same session version.
 
 - [ ] **V0.1.11** Ride the red X snowmobile routes from the first village and onward. Check that the marks are easy to follow both ways and that the bends, slopes and clearings are rideable. See [decision 026](decisions/026-snowmobile-routes.md).
