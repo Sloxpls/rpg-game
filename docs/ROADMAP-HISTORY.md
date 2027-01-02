@@ -4,6 +4,10 @@ Finished checkpoints and what was verified at the time. Open this only to look u
 
 ## Engine separation
 
+- [x] **15.13** Open and close the world 12 times and check that nothing stays behind. See [memory after repeated loads](DEVELOPMENT.md#memory-after-repeated-loads).
+
+**15.13 verification.** On Windows with an RTX 3060, the menu held the same 604 entities, 5 meshes, 33 images and 1 material after every load. RAM stayed between 650 and 663 MiB and graphics memory at 155 MiB. The test failed as it should when one mesh was leaked on purpose. Each load lasted 4 seconds of play, so leaks during long play or in multiplayer are not covered.
+
 - [x] **15.11** Measure the most expensive game systems on a recorded drive and speed up what matters. Requested by the owner.
 
 **15.11 verification.** On Windows with a Ryzen 9 7900X and RTX 3060 at 1280 × 720 without VSync, driving took 2.65 ms per frame (median) and 3.44 ms (99 %) in a release build. Reindeer animation was the most expensive game system. It went from 137 to 38 µs per frame by recognizing the joints once, and a temporary comparison over 600 frames gave exactly the same poses. The portal and `run-game.ps1` started an unoptimized build that took 24.5 ms. Their new `play` profile takes 2.9 ms. Opening the world still takes about 0.2 s in one frame. All workspace checks passed. The portal script started the RPG courtyard and removed its copy after a normal exit. The first build of each game in that profile takes three to six minutes.

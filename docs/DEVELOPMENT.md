@@ -316,6 +316,14 @@ Every two seconds the terminal lists completed game system calls in descending o
 
 The timer measures CPU-side elapsed time inside Bevy system spans, including waits and nested work. Parallel systems can overlap. Adding the rows cannot recover frame time or CPU utilization. GPU execution, deferred commands outside the span and engine or third-party systems are excluded. The profiler itself adds overhead. Use a normal build for frame-rate comparisons. The layer collects system names starting with `game_`. If the table is empty, check that RUST_LOG allows INFO spans from bevy_ecs.
 
+## Memory after repeated loads
+
+This opens and closes Winter Valley 12 times, for about 80 seconds. It fails when entities, meshes, images or materials stay behind in the menu, or when memory keeps growing. It saves nothing.
+
+```powershell
+cargo test --locked -p game_app --bin game_app repeated_loads -- --ignored --nocapture
+```
+
 ## Desktop regression checks
 
 Run `cargo test -p game_app --bin game_app debug_window -- --ignored` separately on Windows with a GPU. The hidden window uses synchronous pipeline compilation so early captures include meshes. Inspect target/debug-smoke-{45,75,105,135,240,285}.png for the normal, wireframe, combined, grid, paused inspector and free camera views. The test changes its working directory to the project root.

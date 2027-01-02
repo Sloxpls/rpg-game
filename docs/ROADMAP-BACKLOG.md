@@ -208,7 +208,6 @@ Open ideas and checks from the numbered phases. Loose gameplay ideas are collect
 - [ ] **15.09** Verify physics sleeping
 - [ ] **15.10** Profile spatial partitioning
 - [ ] **15.12** Automate performance comparisons
-- [ ] **15.13** Run a repeated-load memory leak test
 - [ ] **15.14** Record FPS and frame-time percentiles at 3440 × 1440
 - [ ] **15.15** Record peak VRAM and RAM
 - [ ] **15.16** Measure initial loading time

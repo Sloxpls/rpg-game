@@ -1,3 +1,4 @@
+mod loads;
 use super::*;
 use bevy::{
     core_pipeline::prepass::{MotionVectorPrepass, ViewPrepassTextures},
