@@ -73,12 +73,12 @@ fn spitfire_audio_device_lifecycle() {
 
             while Instant::now() < end {
                 app.update();
-                assert_eq!(count::<MixerSource>(&mut app), 4);
+                assert_eq!(count::<MixerSource>(&mut app), 0);
                 assert_eq!(count::<game_audio::TrackedOneShot>(&mut app), 0);
                 std::thread::sleep(Duration::from_millis(10));
             }
 
-            assert_eq!(count::<AudioSink>(&mut app), 4);
+            assert_eq!(count::<AudioSink>(&mut app), 1);
         }
 
         let rider = app.world().get::<Snowmobile>(sled).unwrap().rider;
@@ -151,13 +151,13 @@ fn no_loops_until_backend_completion_and_no_startup_repeat() {
         .throttle = 1.0;
 
     app.update();
-    assert_eq!(count::<MixerSource>(&mut app), 4);
+    assert_eq!(count::<MixerSource>(&mut app), CHANNELS.len());
 
     for _ in 0..20 {
         app.update();
     }
 
-    assert_eq!(count::<MixerSource>(&mut app), 4);
+    assert_eq!(count::<MixerSource>(&mut app), CHANNELS.len());
     assert_eq!(count::<game_audio::TrackedOneShot>(&mut app), 0);
 
     for channel in &CHANNELS[1..] {

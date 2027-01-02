@@ -1,8 +1,12 @@
 (
     master: 0.028571427,
     music: 0.0,
-    startup: 0.25,
-    idle: 0.25,
+    startup: 0.0,
+    idle: 0.18,
     medium: 0.8,
     full_throttle: 0.9,
+    cvt: 0.38,
+    track: 0.42,
+    clutch_idle: 0.22,
+    speed_whine: 0.40,
 )
