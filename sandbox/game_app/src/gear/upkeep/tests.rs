@@ -168,15 +168,20 @@ fn workshop_charges_once_only_for_needed_repairs() {
             body: 50,
         },
     );
-    world.members.get_mut(&1).unwrap().money = 99;
+    // A broken belt and a wrecked engine cost nearly the full price.
+    assert_eq!(tuning.price(&world.sleds[&1]), Some(199));
+    world.members.get_mut(&1).unwrap().money = 198;
     assert!(!act(&mut world, bay, 4, Some(1)));
+    let price = tuning.price(&world.sleds[&1]);
+    let member = &world.members[&1];
+    assert_eq!(reply(member, WORKSHOP, price), "Need 199 kr for repairs");
     world.members.get_mut(&1).unwrap().money = 250;
     assert!(!act(&mut world, SERVICE_POINT, 5, Some(1)));
     assert!(!act(&mut world, bay, 6, None));
     assert!(act(&mut world, bay, 7, Some(1)));
     assert!(!act(&mut world, bay, 7, Some(1)));
     assert!(!act(&mut world, bay, 8, Some(1)));
-    assert_eq!(world.members[&1].money, 150);
+    assert_eq!(world.members[&1].money, 51);
     assert_eq!(
         world.sleds[&1],
         Sled {
@@ -184,6 +189,23 @@ fn workshop_charges_once_only_for_needed_repairs() {
             ..tuning.new_sled()
         }
     );
+}
+
+#[test]
+fn the_workshop_price_follows_the_damage() {
+    let tuning = Tuning::default();
+    let price = |belt, body| {
+        tuning.price(&Sled {
+            fuel: 0,
+            belt,
+            body,
+        })
+    };
+    assert_eq!(price(WHOLE, WHOLE), None);
+    assert_eq!(price(WHOLE, WHOLE - 1), Some(25));
+    assert_eq!(price(WHOLE / 2, WHOLE / 2), Some(112));
+    assert_eq!(price(0, 0), Some(200));
+    assert!(price(WHOLE, 5000) < price(WHOLE, 2000));
 }
 
 #[test]
@@ -310,6 +332,7 @@ fn bad_settings_name_the_field() {
         ("tank: 12000", "tank: 0", "tank"),
         ("pace: 24.", "pace: 0.", "pace"),
         ("limp: 0.45", "limp: 2.", "limp"),
+        ("wreck: 200", "wreck: 10", "wreck"),
         ("worn: 15.", "worn: 0.", "worn"),
         ("idle: 120.", "idle: 5000.", "full"),
     ] {

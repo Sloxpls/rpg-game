@@ -37,7 +37,7 @@ pub(super) fn draw(
     defs: Res<Catalog>,
     (panel, ledger): (Res<Panel>, Res<Ledger>),
     players: LocalWalker,
-    machines: Snowmobiles,
+    (machines, garage): (Snowmobiles, upkeep::Garage),
     mut hud: Query<(&mut Text, &mut BackgroundColor), With<Hint>>,
 ) {
     let Ok((player, pose, id)) = players.single() else {
@@ -91,11 +91,11 @@ pub(super) fn draw(
             let _ = write!(line, "\n{key}   Collect firewood  ({})", world.logs);
         }
         Some(Target::Workshop) => {
-            let _ = write!(
-                line,
-                "\n{key}   Repair  100 kr    /    Y   Snowmobile shop  ({} kr)",
-                me.money
-            );
+            line.push('\n');
+            if let Some(price) = garage.quote(&world, pose.translation) {
+                let _ = write!(line, "{key}   Repair  {price} kr    /    ");
+            }
+            let _ = write!(line, "Y   Snowmobile shop  ({} kr)", me.money);
         }
         Some(Target::Service) => {
             let _ = write!(line, "\n{key}   Refuel and repair");

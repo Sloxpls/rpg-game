@@ -25,6 +25,10 @@ The goal was a complete loop for two players over the internet. Each drives to t
 
 - [x] **V0.1.7a** Jig for a 1-40 second wait, reel in a hooked fish, handle it with the stick and choose whether to keep or drop it. Allow inventory drops, pickup and deletion.
 
+- [x] **V0.1.17** Make the workshop price follow the damage, from 25 to 200 kr. Requested by the owner.
+
+**V0.1.17 verification.** On Windows, the workspace tests, lint, architecture and no-debug checks and the workshop window probe passed. Tests cover the price at different wear, too little money, a repeated request and an intact sled. Belt and engine count equally.
+
 - [x] **V0.1.16** Let a worn drive belt lose pull gradually, from 15 % down to 60 % of full pull just before it breaks. Requested by the owner.
 
 **V0.1.16 verification.** On Windows, the workspace tests, lint, architecture and no-debug checks and the winter drive passed. Tests cover the gradual loss, a broken belt and a worn belt on a damaged engine, where only the worse of the two counts. How it feels to drive has not been tried by hand.

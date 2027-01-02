@@ -4,9 +4,7 @@ What to do next. Finished work is in the [history](ROADMAP-HISTORY.md) and open 
 
 ## Now
 
-The owner approved V0.1.17 to V0.1.19 on 2027-01-02, with the numbers below. They need no play by hand to finish. Keep numbers in `config/upkeep.ron` or the item and sled definitions.
-
-- [ ] **V0.1.17** Make the workshop price follow the damage, from 25 kr for a scratch to 200 kr for a wreck. The prompt shows the price before paying, the host decides it and an intact sled costs nothing.
+The owner approved V0.1.18 and V0.1.19 on 2027-01-02, with the numbers below. They need no play by hand to finish. Keep numbers in `config/upkeep.ron` or the item and sled definitions.
 
 - [ ] **V0.1.18** Make fuel cans weigh what they hold, about 0.8 kg empty and 4.5 kg full. Older saves must load, also with a full backpack. Cover pouring, refilling at the camp, carrying limits and trading.
 

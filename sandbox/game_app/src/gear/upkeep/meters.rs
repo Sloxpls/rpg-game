@@ -191,6 +191,16 @@ impl Garage<'_, '_> {
             .map(|(_, _, vehicle, _)| number(vehicle))
     }
 
+    /// The price of a workshop repair for the machine that a player at this place would get.
+    pub fn quote(&self, world: &WorldState, at: Vec3) -> Option<u32> {
+        let id = self.nearest(at, true)?;
+        let trial = |slot: &crate::gear::dealer::Slot| slot.trial.is_some();
+        if world.garages.get(&id).is_some_and(trial) {
+            return None;
+        }
+        self.tuning.price(world.sleds.get(&id)?)
+    }
+
     #[cfg(test)]
     pub fn gauges(&self, id: u8) -> Option<[f32; 3]> {
         self.meters.left(id)

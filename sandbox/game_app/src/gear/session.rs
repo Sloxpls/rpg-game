@@ -249,7 +249,13 @@ pub(super) fn sync(
         }
         panel.notice = match part(request.command) {
             Part::Dealer => dealer::reply(m, op),
-            Part::Upkeep => upkeep::reply(m, op as u8).into(),
+            Part::Upkeep => {
+                let price = players
+                    .iter()
+                    .find(|(_, _, player)| player.map_or(HOST_ID, |p| p.0) == local)
+                    .and_then(|(_, pose, _)| garage.quote(&world, pose.translation));
+                upkeep::reply(m, op as u8, price)
+            }
             Part::Catch => super::catch::reply(m, op as u8).into(),
             Part::Shop => shop::reply(&defs, m, op),
             Part::Fishing => fishing::reply(m).into(),

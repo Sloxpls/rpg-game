@@ -10,7 +10,6 @@ pub(crate) use meters::Meters;
 #[cfg(feature = "debug-tools")]
 pub(crate) use meters::request_mounted_service;
 pub(super) use meters::{Garage, measure};
-pub(super) const PRICE: u32 = 100;
 
 pub const CAN: Item = 6;
 pub const BELT: Item = 7;
@@ -48,6 +47,8 @@ pub struct Tuning {
     limp: f32,
     worn: f32,
     slack: f32,
+    scratch: u32,
+    wreck: u32,
 }
 
 impl Tuning {
@@ -70,6 +71,7 @@ impl Tuning {
             ("harm", self.harm, 0., 100.),
             ("weak", self.weak, 1., 100.),
             ("limp", self.limp, 0., 1.),
+            ("wreck", self.wreck as f32, self.scratch as f32, 100_000.),
             ("worn", self.worn, 1., 100.),
             ("slack", self.slack, 0., 1.),
         ] {
@@ -111,6 +113,12 @@ impl Tuning {
         let belt = load * (1. + slip.abs() * self.spin_wear) * dt / (self.belt_minutes * 60.);
         let body = (knock - self.knock).max(0.) * self.harm / 100.;
         [fuel, belt * WHOLE as f32, body * WHOLE as f32]
+    }
+
+    /// What a workshop asks for putting belt and engine right. Nothing when both are whole.
+    fn price(&self, sled: &Sled) -> Option<u32> {
+        let missing = (WHOLE - sled.belt.min(WHOLE)) + (WHOLE - sled.body.min(WHOLE));
+        (missing > 0).then(|| self.scratch + (self.wreck - self.scratch) * missing / (2 * WHOLE))
     }
 
     /// Share of the engine's pull that is missing.
@@ -227,11 +235,11 @@ impl WorldState {
             }
         } else if op == WORKSHOP {
             if workshop(self.seed, at)
-                && m.money >= PRICE
                 && let Some(sled) = sled
-                && (sled.belt < WHOLE || sled.body < WHOLE)
+                && let Some(price) = tuning.price(sled)
+                && m.money >= price
             {
-                m.money -= PRICE;
+                m.money -= price;
                 sled.restore_condition();
                 true
             } else {
@@ -272,21 +280,26 @@ impl WorldState {
     }
 }
 
-/// Tell the player what came of a refill or a repair.
-pub(super) fn reply(m: &Member, op: u8) -> &'static str {
+/// Tell the player what came of a refill or a repair. `price` is what a workshop asks now.
+pub(super) fn reply(m: &Member, op: u8, price: Option<u32>) -> String {
+    if let (false, WORKSHOP, Some(price)) = (m.success, op, price)
+        && m.money < price
+    {
+        return format!("Need {price} kr for repairs");
+    }
     match (m.success, op) {
         (true, REPAIR_MOUNTED) => "Sled repaired",
         (false, REPAIR_MOUNTED) => "Could not repair the mounted sled",
         (true, REFUEL_MOUNTED) => "Sled refuelled",
         (false, REFUEL_MOUNTED) => "Could not refuel the mounted sled",
-        (true, WORKSHOP) => "Engine and belt repaired (-100 kr)",
-        (false, WORKSHOP) if m.money < PRICE => "Need 100 kr for repairs",
+        (true, WORKSHOP) => "Engine and belt repaired",
         (false, WORKSHOP) => "Park a damaged sled closer to the workshop",
         (true, SERVICE) => "Refuelled and repaired",
         (true, _) => "Done",
         (false, SERVICE) => "Nothing to fix. Park the sled closer",
         (false, _) => "Not needed, empty or too far from a sled",
     }
+    .into()
 }
 
 /// What using the selected item does to a machine within reach.
