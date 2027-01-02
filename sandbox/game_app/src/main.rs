@@ -168,7 +168,7 @@ fn build_area(
     );
 
     // Spitfire snowmobile engine audio.
-    app.insert_resource(game_app::AudioSettings::load("config/audio.ron")?)
+    app.insert_resource(audio_controls::load_settings()?)
         .add_plugins(SnowmobileAudioPlugin);
 
     if id == "wilderness" {

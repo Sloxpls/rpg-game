@@ -7,6 +7,26 @@ use game_app::AudioSettings;
 use game_world::Phase;
 use std::path::PathBuf;
 
+const LOCAL_AUDIO: &str = "saves/audio.ron";
+
+pub(super) fn load_settings() -> Result<AudioSettings, String> {
+    let mut settings = AudioSettings::load("config/audio.ron")?;
+    apply_volumes(&mut settings, LOCAL_AUDIO);
+    Ok(settings)
+}
+
+fn apply_volumes(settings: &mut AudioSettings, path: &str) {
+    if std::path::Path::new(path).exists() {
+        match AudioSettings::load(path) {
+            Ok(local) => {
+                settings.master = local.master;
+                settings.music = local.music;
+            }
+            Err(error) => warn!("Ignoring invalid volume settings in {path}: {error}"),
+        }
+    }
+}
+
 pub(super) struct AudioControlsPlugin;
 impl Plugin for AudioControlsPlugin {
     fn build(&self, app: &mut App) {
@@ -31,7 +51,7 @@ impl Default for VolumeControl {
             dragging: false,
             dirty: false,
             error: false,
-            path: "config/audio.ron".into(),
+            path: LOCAL_AUDIO.into(),
         }
     }
 }
@@ -148,7 +168,10 @@ fn open(mut commands: Commands) {
 }
 fn persist(control: &mut VolumeControl, settings: &AudioSettings) {
     if control.dirty {
-        match settings.save(&control.path) {
+        let result = std::fs::create_dir_all(control.path.parent().unwrap_or(std::path::Path::new(".")))
+            .map_err(|error| error.to_string())
+            .and_then(|_| settings.save(&control.path));
+        match result {
             Ok(()) => {
                 control.dirty = false;
                 control.error = false;
@@ -219,6 +242,18 @@ fn adjust(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn local_volume_preserves_shared_engine_gains() {
+        let path = std::env::temp_dir().join(format!("volume-override-{}.ron", std::process::id()));
+        let mut settings = AudioSettings::default();
+        let local = AudioSettings { master: 0.1, music: 0.2, idle: 0.9, ..default() };
+        local.save(&path).unwrap();
+        apply_volumes(&mut settings, path.to_str().unwrap());
+        std::fs::remove_file(path).unwrap();
+        assert_eq!((settings.master, settings.music), (0.1, 0.2));
+        assert_eq!(settings.idle, AudioSettings::default().idle);
+        assert_eq!(VolumeControl::default().path, PathBuf::from("saves/audio.ron"));
+    }
     #[test]
     fn slider_drags_clamps_and_persists_all_gains() {
         let path =

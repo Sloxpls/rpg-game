@@ -90,7 +90,8 @@ intended output device.
 
 ## Adjusting the sound
 
-Use the Master volume slider at the bottom right of the menu. Drag it or hover
+Master and music sliders save to the Git-ignored `saves/audio.ron`. Only these
+two gains override the shared defaults on startup. Drag a slider or hover
 and press Left/Right. Changes apply immediately and save on release; save failures
 are shown beside the value. The other gains can be edited in `config/audio.ron`
 and take effect after restart. `master`, `startup`, `idle`, `medium` and
