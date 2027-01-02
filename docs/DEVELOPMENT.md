@@ -21,6 +21,8 @@ git status --short --branch
 git pull --rebase
 ```
 
+In Claude Code, a hook in `.claude/settings.json` runs [`tools/session-sync.sh`](../tools/session-sync.sh) at startup and after `/clear`. It pulls with rebase when tracked files are clean and reports the result. It skips uncommitted changes and aborts a conflicting rebase. Still pull before each later task in the same session.
+
 Proceed only if the pull succeeds. After making and verifying the intended changes, review the diff, stage only those changes, then:
 
 ```powershell

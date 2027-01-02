@@ -37,5 +37,20 @@
       "PowerShell(git push +*)",
       "PowerShell(git push * +*)"
     ]
+  },
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|clear",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/tools/session-sync.sh\"",
+            "timeout": 300,
+            "statusMessage": "Pulling the latest changes"
+          }
+        ]
+      }
+    ]
   }
 }
