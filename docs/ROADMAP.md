@@ -2,8 +2,20 @@
 
 What to do next. Finished work is in the [history](ROADMAP-HISTORY.md) and open ideas are in the [backlog](ROADMAP-BACKLOG.md). Open those only to look up an ID.
 
-## Now
+## Four development branches
 
+Pick one branch per developer. Use [Now](#now) for the shared playtest order and [Phase MP](#phase-mp) for network dependencies. Record each result once under its existing ID. The gameplay ideas below still need design approval.
+
+| Branch | Start here | Follow-up |
+| --- | --- | --- |
+| [`roadmap/multiplayer`](https://github.com/Sloxpls/rpg-game/tree/roadmap/multiplayer) | Lead V0.1.10 with a second player on the same build. Check repairs, obstacles, protection and both rods. | Compare snow after a blizzard and late join (10.25). Record direct and relayed paths on separate networks (MP.04) before MP.09. |
+| [`roadmap/snowmobiles`](https://github.com/Sloxpls/rpg-game/tree/roadmap/snowmobiles) | Ride the red X routes both ways (V0.1.11) and listen to the Spitfire (V0.1.4h). | Buy and switch sleds as host and guest, then reconnect and compare garage, fuel and damage (V0.1.14). |
+| [`roadmap/fishing-economy`](https://github.com/Sloxpls/rpg-game/tree/roadmap/fishing-economy) | Playtest [WV-FISH-01](BUG_REPORT.md) at 6–10 m. Record catches by depth. | Proposed work builds on dialogue and rumours (V0.1.23–24). Try one village fishing contract, then gear upgrades and reward balancing. |
+| [`roadmap/wildlife-hunting`](https://github.com/Sloxpls/rpg-game/tree/roadmap/wildlife-hunting) | Review [game design](GAME_DESIGN.md) and propose one animal, its tracks and how it reacts to a player. | Proposed work starts with a trackable animal. Agree on multiplayer ownership before adding hunting and coordinate rewards with fishing and economy. |
+
+Bring in the latest `master` before starting work. Coordinate changes to saves, session messages and shared controls with the other developers before editing them.
+
+## Now
 
 - [ ] **V0.1.10** Verify workshop repairs, dense forest obstacles, sled protection and carrying both ice rods in a two-player session. Both players need the same session version.
 
