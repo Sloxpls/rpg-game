@@ -61,6 +61,18 @@ fn carried_items_and_the_camp_put_a_machine_right() {
     for id in [9, 11, 13] {
         assert!(!act(&mut world, Action::Use(id), away, Some(1)));
     }
+    // A nearly whole machine is not worth a belt or a tool kit.
+    world.sleds.insert(
+        1,
+        Sled {
+            belt: GOOD,
+            body: GOOD,
+            ..tuning.new_sled()
+        },
+    );
+    for id in [11, 13] {
+        assert!(!act(&mut world, Action::Use(id), away, Some(1)));
+    }
     assert_eq!(world.members[&1].pack.0.len(), 3);
     world.sleds.insert(
         1,
@@ -172,6 +184,79 @@ fn protection_freezes_usage_and_overrides_a_disabled_sled_until_switched_off() {
     app.world_mut().resource_mut::<Meters>().protected = false;
     app.update();
     assert_eq!(app.world().get::<Snowmobile>(id).unwrap().weakness, 1.);
+}
+
+/// One second at full throttle that ends in a 10 m/s impact.
+fn crash(npc: bool) -> App {
+    use game_physics::{VehicleControl, VehicleState};
+    use game_player::{NpcSnowmobile, Snowmobile};
+    let (tuning, mut state) = world();
+    let slot = crate::gear::dealer::Slot {
+        owner: 1,
+        fleet: default(),
+        trial: None,
+    };
+    state.garages.insert(1, slot);
+    let mut app = App::new();
+    let mut time = Time::<()>::default();
+    time.advance_by(std::time::Duration::from_secs(1));
+    app.insert_resource(time)
+        .insert_resource(tuning)
+        .insert_resource(state)
+        .init_resource::<Meters>()
+        .init_resource::<crate::multiplayer::SledCommands>()
+        .add_systems(Update, measure);
+    let rider = app.world_mut().spawn_empty().id();
+    let mut impact = VehicleState::default();
+    impact.knock = 10.;
+    let control = VehicleControl {
+        throttle: 1.,
+        ..default()
+    };
+    let mut machine = app.world_mut().spawn((
+        Snowmobile::ridden_by(rider),
+        Transform::default(),
+        impact,
+        control,
+    ));
+    if npc {
+        machine.insert(NpcSnowmobile);
+    }
+    app.update();
+    app
+}
+
+#[test]
+fn a_machine_driven_by_the_game_never_uses_the_players_fuel() {
+    assert!(crash(false).world().resource::<Meters>().left(1).is_some());
+    assert!(crash(true).world().resource::<Meters>().left(1).is_none());
+}
+
+#[test]
+fn damage_from_just_before_a_repair_does_not_return_after_it() {
+    use bevy::ecs::system::RunSystemOnce;
+    let mut app = crash(false);
+    app.world_mut()
+        .run_system_once(|mut garage: Garage, mut world: ResMut<WorldState>| {
+            let whole = garage.tuning.new_sled();
+            let wear = |garage: &mut Garage, world: &mut WorldState, flush| {
+                garage.collect(world, |_, _| true, 0., flush)
+            };
+            // The crash is not reported yet, so the host would see nothing to repair.
+            assert!(!wear(&mut garage, &mut world, false));
+            assert_eq!(world.sleds[&1], whole);
+            assert!(wear(&mut garage, &mut world, true));
+            assert!((9625..=9626).contains(&world.sleds[&1].body));
+            let request = Action::Service.request(4);
+            let tuning = garage.tuning.clone();
+            assert!(world.repair(&tuning, 1, SERVICE_POINT, request, Some(1)));
+            garage.settle(&world);
+            assert!(!wear(&mut garage, &mut world, true));
+            assert_eq!(world.sleds[&1], whole);
+            let left = garage.gauges(1).unwrap();
+            assert!(left.iter().zip(whole.parts()).all(|(a, b)| b - a < 1.));
+        })
+        .unwrap();
 }
 
 #[test]

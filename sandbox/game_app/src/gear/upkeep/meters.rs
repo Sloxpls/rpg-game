@@ -5,7 +5,7 @@ use bevy::ecs::system::SystemParam;
 use game_core::ExternalMotion;
 use game_network::HOST_ID;
 use game_physics::{VehicleControl, VehicleState};
-use game_player::Snowmobile;
+use game_player::{NpcSnowmobile, Snowmobile};
 use std::collections::BTreeMap;
 
 /// Seconds between reports to the host.
@@ -90,6 +90,7 @@ type Driven<'a> = (
     &'a mut Snowmobile,
     Option<&'a SessionVehicle>,
 );
+type Simulated = (Without<ExternalMotion>, Without<NpcSnowmobile>);
 
 /// Use fuel and wear down the ridden machine, after every step of its simulation.
 pub(in crate::gear) fn measure(
@@ -97,7 +98,7 @@ pub(in crate::gear) fn measure(
     tuning: Res<Tuning>,
     world: Option<Res<WorldState>>,
     mut meters: ResMut<Meters>,
-    mut machines: Query<Driven, Without<ExternalMotion>>,
+    mut machines: Query<Driven, Simulated>,
 ) {
     let Some(world) = world else { return };
     let protected = meters.protected;
@@ -163,21 +164,19 @@ pub(in crate::gear) fn measure(
     }
 }
 
+type Serviced<'a> = (
+    &'a Snowmobile,
+    &'a Transform,
+    Option<&'a SessionVehicle>,
+    Has<ExternalMotion>,
+);
+
 #[derive(SystemParam)]
 pub(in crate::gear) struct Garage<'w, 's> {
     pub tuning: Res<'w, Tuning>,
     meters: ResMut<'w, Meters>,
     reports: ResMut<'w, SledCommands>,
-    machines: Query<
-        'w,
-        's,
-        (
-            &'static Snowmobile,
-            &'static Transform,
-            Option<&'static SessionVehicle>,
-            Has<ExternalMotion>,
-        ),
-    >,
+    machines: Query<'w, 's, Serviced<'static>, Without<NpcSnowmobile>>,
 }
 
 impl Garage<'_, '_> {
@@ -190,29 +189,27 @@ impl Garage<'_, '_> {
             .map(|(_, _, vehicle, _)| number(vehicle))
     }
 
-    pub fn confirm_service(&mut self, op: u8, id: u8, world: &WorldState, authoritative: bool) {
-        let active = world
-            .garages
-            .get(&id)
-            .map(|slot| slot.fleet.active)
-            .unwrap_or_default();
-        if let (Some(meter), Some(sled)) = (self.meters.machines.get_mut(&id), world.sleds.get(&id))
-            && meter.kind == active
-        {
-            let parts = sled.parts();
-            let fields = if op == REPAIR_MOUNTED { 1..3 } else { 0..1 };
-            for i in fields {
-                // A guest flushed its old wear before requesting repairs. Preserve newer wear.
-                if authoritative {
-                    meter.unsent[i] = 0.;
+    #[cfg(test)]
+    pub fn gauges(&self, id: u8) -> Option<[f32; 3]> {
+        self.meters.left(id)
+    }
+
+    /// Read the gauges again after a repair. Wear that is still unsent stays subtracted.
+    pub fn settle(&mut self, world: &WorldState) {
+        for (id, meter) in &mut self.meters.machines {
+            let active = world
+                .garages
+                .get(id)
+                .map(|slot| slot.fleet.active)
+                .unwrap_or_default();
+            if let Some(&sled) = world.sleds.get(id)
+                && meter.kind == active
+            {
+                meter.left = sled.parts();
+                for (left, unsent) in meter.left.iter_mut().zip(meter.unsent) {
+                    *left = (*left - unsent).max(0.);
                 }
-                meter.left[i] = (parts[i] - meter.unsent[i]).max(0.);
-            }
-            if op == REPAIR_MOUNTED {
-                meter.seen.belt = sled.belt;
-                meter.seen.body = sled.body;
-            } else {
-                meter.seen.fuel = sled.fuel;
+                meter.seen = sled;
             }
         }
     }

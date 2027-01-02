@@ -6,7 +6,9 @@ use game_app::actors::{NetworkPlay, SessionPlayer};
 use game_camera::CameraTarget;
 use game_core::{ExternalMotion, GroundContact};
 use game_network::{CAPACITY, DrivenVehicle, VehiclePose, VehicleState};
-use game_player::{RemoteControl, RemotePlayer, RideActions, Snowmobile, Snowmobiles, take_over};
+use game_player::{
+    NpcSnowmobile, RemoteControl, RemotePlayer, RideActions, Snowmobile, Snowmobiles, take_over,
+};
 use game_world::{Phase, SnowmobileStart};
 
 use crate::menu::Selection;
@@ -195,6 +197,12 @@ pub(super) fn command(world: &mut World, rider: Entity, message: &[u8]) {
     }
 }
 
+type Unnumbered = (
+    With<Snowmobile>,
+    Without<SessionVehicle>,
+    Without<NpcSnowmobile>,
+);
+
 /// React to every change of rider: raise the claim and choose who simulates the machine.
 pub(super) fn hand_off(world: &mut World) {
     if !world.resource::<NetworkPlay>().authoritative {
@@ -203,7 +211,7 @@ pub(super) fn hand_off(world: &mut World) {
     let now = world.resource::<Time>().elapsed_secs_f64();
     let real = world.resource::<Time<Real>>().delta_secs();
     let new: Vec<_> = world
-        .query_filtered::<Entity, (With<Snowmobile>, Without<SessionVehicle>)>()
+        .query_filtered::<Entity, Unnumbered>()
         .iter(world)
         .collect();
     for machine in new {

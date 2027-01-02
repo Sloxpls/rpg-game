@@ -1216,6 +1216,12 @@ fn rejoining_a_running_game_never_adds_a_machine() {
         !poses(g)[1].3 && machines(h).len() == 2 && machines(g).len() == 2
     });
     let id = guest_machine(&mut g);
+    // A machine that the game drives stays on the host and takes no place in the session.
+    h.world_mut().spawn((
+        game_player::NpcSnowmobile,
+        Snowmobile::default(),
+        Transform::from_xyz(0., 200., 0.),
+    ));
     for round in 0..3 {
         // Burn some fuel, then leave while riding, on foot, or by closing the game.
         guest_drive(&mut g, 1.);

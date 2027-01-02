@@ -123,6 +123,12 @@ pub fn part(command: u64) -> Part {
     }
 }
 
+/// Whether wear has to reach the host first, because the command changes the machine or its
+/// condition. Otherwise damage from just before a repair would arrive after it.
+pub fn needs_wear(command: u64) -> bool {
+    matches!(part(command), Part::Dealer | Part::Upkeep)
+}
+
 /// The local player's pending action, kept until the host acknowledges it.
 #[derive(Resource, Default)]
 pub struct Request {

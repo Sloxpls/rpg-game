@@ -21,6 +21,8 @@ pub const WHOLE: u32 = 10_000;
 const CAN_PART: u32 = 50;
 /// A field repair restores half of the body.
 const KIT_REPAIRS: u32 = WHOLE / 2;
+/// Spares are kept while the part they replace is in better shape than this.
+const GOOD: u32 = WHOLE * 9 / 10;
 /// A single report can never claim more than this. Fuel and belt last far longer in practice.
 const MOST: Sled = Sled {
     fuel: 200,
@@ -145,11 +147,11 @@ impl Sled {
                 // A can stays, full or empty. The camp fills it again.
                 (poured > 0).then(|| unit.condition - poured.div_ceil(CAN_PART) as u8)
             }
-            BELT if self.belt < WHOLE * 9 / 10 && unit.condition > 0 => {
+            BELT if self.belt < GOOD && unit.condition > 0 => {
                 self.belt = WHOLE * u32::from(unit.condition) / 100;
                 Some(0)
             }
-            KIT if self.body < WHOLE && unit.condition > 0 => {
+            KIT if self.body < GOOD && unit.condition > 0 => {
                 self.body = (self.body + KIT_REPAIRS).min(WHOLE);
                 Some(0)
             }
@@ -183,11 +185,7 @@ impl WorldState {
         let sled = machine.and_then(|id| self.sleds.get_mut(&id));
         let op = request as u8;
         m.success = if mounted_service(op) {
-            let trial = machine
-                .and_then(|id| self.garages.get(&id))
-                .is_some_and(|slot| slot.trial.is_some());
             if cfg!(feature = "debug-tools")
-                && !trial
                 && let Some(sled) = sled
             {
                 if op == REPAIR_MOUNTED {

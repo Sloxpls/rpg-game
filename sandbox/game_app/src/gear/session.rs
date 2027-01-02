@@ -2,7 +2,7 @@
 //! A guest sends its request and reads the answer.
 use super::{
     Panel,
-    action::{Part, Request, WORKSHOP, mounted_service, part},
+    action::{Part, Request, WORKSHOP, mounted_service, needs_wear, part},
     camp, dealer, fishing,
     items::Catalog,
     save::{SaveFolder, Store, WorldFile},
@@ -110,10 +110,7 @@ pub(super) fn sync(
     let authoritative = net.as_ref().is_none_or(|n| n.authoritative);
     if !authoritative {
         let Some(session) = session else { return };
-        // Send pending usage before switching models, repairing or refuelling.
-        let needs_flush = !request.sent
-            && (matches!(part(request.command), Part::Dealer)
-                || mounted_service(request.command as u8));
+        let needs_flush = !request.sent && needs_wear(request.command);
         let reported = garage.report(session, time.delta_secs(), needs_flush);
         let raw = session.shared_state();
         if raw != ledger.cached
@@ -159,9 +156,7 @@ pub(super) fn sync(
         };
         ledger.unsent += time.delta_secs();
         ledger.unsaved += time.delta_secs();
-        let flush = commands.iter().any(|&(_, command)| {
-            matches!(part(command), Part::Dealer) || mounted_service(command as u8)
-        });
+        let flush = commands.iter().any(|&(_, command)| needs_wear(command));
         if garage.collect(&mut world, close_to, time.delta_secs(), flush) {
             ledger.store.worn = true;
             ledger.stale = true;
@@ -195,9 +190,7 @@ pub(super) fn sync(
             let dirty = match part(command) {
                 Part::Dealer => {
                     let trial = command as u8 == super::action::TRIAL;
-                    let actor = players
-                        .iter()
-                        .find(|(_, _, p)| p.map_or(HOST_ID, |p| p.0) == id);
+                    let actor = player(id);
                     let machine =
                         actor.and_then(|(entity, _, _)| garage.own(entity, id, at, trial));
                     let success =
@@ -220,11 +213,8 @@ pub(super) fn sync(
                         garage.nearest(at, op == WORKSHOP)
                     };
                     let repaired = world.repair(&garage.tuning, id, at, command, machine);
-                    if repaired
-                        && mounted_service(op)
-                        && let Some(machine) = machine
-                    {
-                        garage.confirm_service(op, machine, &world, true);
+                    if repaired {
+                        garage.settle(&world);
                     }
                     repaired
                 }
@@ -254,12 +244,8 @@ pub(super) fn sync(
         && m.ack >= (request.command >> 32) as u32
     {
         let op = request.command as u32;
-        if !authoritative
-            && mounted_service(op as u8)
-            && m.success
-            && let Ok(id) = u8::try_from(op >> 8)
-        {
-            garage.confirm_service(op as u8, id, &world, false);
+        if !authoritative && m.success && matches!(part(request.command), Part::Upkeep) {
+            garage.settle(&world);
         }
         panel.notice = match part(request.command) {
             Part::Dealer => dealer::reply(m, op),

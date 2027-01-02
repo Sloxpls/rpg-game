@@ -62,6 +62,13 @@ impl Snowmobile {
     }
 }
 
+/// Marks a machine that the game drives itself. It belongs to no player, so nobody can mount it
+/// and it has no fuel, wear or session number.
+#[derive(Component, Default)]
+pub struct NpcSnowmobile;
+
+type PlayerMachine = (With<Snowmobile>, Without<NpcSnowmobile>);
+
 /// Runs in PostUpdate after movement. Order readers of a machine's pose after this set.
 #[derive(SystemSet, Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct PlaceSnowmobiles;
@@ -69,7 +76,7 @@ pub struct PlaceSnowmobiles;
 /// Read-only questions about the machines around a player.
 #[derive(SystemParam)]
 pub struct Snowmobiles<'w, 's> {
-    machines: Query<'w, 's, (&'static Snowmobile, &'static Transform)>,
+    machines: Query<'w, 's, (&'static Snowmobile, &'static Transform), PlayerMachine>,
 }
 
 impl Snowmobiles<'_, '_> {
@@ -95,8 +102,12 @@ impl Snowmobiles<'_, '_> {
     }
 }
 
-pub(super) type Machines<'w, 's> =
-    Query<'w, 's, (Entity, &'static mut Snowmobile, &'static mut Transform), Without<Player>>;
+pub(super) type Machines<'w, 's> = Query<
+    'w,
+    's,
+    (Entity, &'static mut Snowmobile, &'static mut Transform),
+    (Without<Player>, Without<NpcSnowmobile>),
+>;
 
 pub(super) fn machine_of(machines: &Machines, rider: Entity) -> Option<Entity> {
     machines
@@ -282,9 +293,15 @@ mod tests {
             sled(&mut app, if x < 0.5 { x - 0.4 } else { x + 0.4 })
         });
         let far = sled(&mut app, 3.5);
+        // A machine that the game drives is never taken, even when it is the nearest.
+        let npc = [0., 1.].map(|x| sled(&mut app, x));
+        for id in npc {
+            app.world_mut().entity_mut(id).insert(NpcSnowmobile);
+        }
         toggle(&mut app);
         assert_eq!(near.map(|id| rider(&app, id)), players.map(Some));
         assert_eq!(rider(&app, far), None);
+        assert_eq!(npc.map(|id| rider(&app, id)), [None; 2]);
     }
 
     #[test]

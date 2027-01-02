@@ -8,7 +8,7 @@ use super::{
 use crate::multiplayer::SessionVehicle;
 use bevy::prelude::*;
 use game_app::SledKind;
-use game_player::Snowmobile;
+use game_player::{NpcSnowmobile, Snowmobile};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
@@ -120,7 +120,7 @@ type Selected<'a> = (Entity, Option<&'a SessionVehicle>, Option<&'a SledKind>);
 pub(super) fn equip(
     mut commands: Commands,
     world: Res<WorldState>,
-    machines: Query<Selected, With<Snowmobile>>,
+    machines: Query<Selected, (With<Snowmobile>, Without<NpcSnowmobile>)>,
     network: Option<Res<game_app::actors::NetworkPlay>>,
 ) {
     for (entity, vehicle, current) in &machines {
@@ -178,10 +178,12 @@ pub(crate) fn trial(world: &mut World, name: &str) -> Result<String, &'static st
     })
 }
 
+type Parked<'a> = (Entity, &'a Snowmobile, Option<&'a SessionVehicle>);
+
 #[derive(bevy::ecs::system::SystemParam)]
 pub(super) struct Delivery<'w, 's> {
     commands: Commands<'w, 's>,
-    sleds: Query<'w, 's, (Entity, &'static Snowmobile, Option<&'static SessionVehicle>)>,
+    sleds: Query<'w, 's, Parked<'static>, Without<NpcSnowmobile>>,
 }
 
 impl Delivery<'_, '_> {

@@ -9,7 +9,7 @@
 - **Repairs.** A carried fuel can, belt or tool kit works anywhere. The camp refuels and repairs for free, and refills cans.
 - **Authority.** The computer that simulates a machine measures its use, applies an empty tank at once and reports once a second. The host limits each report, ignores senders more than 60 m from the machine, keeps the values and decides all repairs.
 - **Saving.** Each player's own machine is stored under the same lasting identity as the backpack. Save version 4 adds them, and gives older worlds the spares once. Wear is saved every 30 seconds and when the world or game closes. Session ID 9 keeps older builds out.
-- **Debug commands.** `repair` restores the belt and body, and `refuel` fills the tank. The host checks that the requester is riding the specified sled, then saves and shares the result. A guest reports its pending wear before sending either request. Test rides already have temporary protection. These commands require debug tools on the host and use session protocol 20.
+- **Debug commands.** `repair` restores the belt and body, and `refuel` fills the tank. The host checks that the requester is riding the specified sled, then saves and shares the result. Wear that is still pending is counted before every repair, so damage from just before it cannot return after it. Test rides already have temporary protection. These commands require debug tools on the host and use session protocol 20.
 
 ## Consequences
 

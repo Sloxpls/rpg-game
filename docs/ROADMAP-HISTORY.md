@@ -198,6 +198,7 @@ Part of M7. Keep singleplayer offline and simulation on the local host. The prot
 - [x] **2.17** Add an in-game debug console
 - [x] **2.17a** Hide the hotbar while the F5 console is open. The inventory desktop probe verifies that it disappears and returns, and the headless test covers both F5 and Escape.
 - [x] **2.17b** Add F5 repair and refuel for the mounted sled. Solo and local multiplayer tests verify that each command changes only its own values and that the host rejects a request for another sled.
+- [x] **2.17c** Count pending wear before every repair, keep tool kits on a nearly whole engine, and stop the reindeer owner's machine from using the player's fuel and a place in the session. Tests cover all three.
 - [x] **2.18** Add a validated teleport command
 - [x] **2.19** Spawn test objects by stable ID
 - [x] **2.20** Adjust simulation time scale

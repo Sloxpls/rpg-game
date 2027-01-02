@@ -1,7 +1,9 @@
 //! Sandbox locomotion. Does not read hardware, own a camera or create meshes.
 mod riding;
 mod snowmobile;
-pub use riding::{PlaceSnowmobiles, RideActions, Snowmobile, Snowmobiles, take_over};
+pub use riding::{
+    NpcSnowmobile, PlaceSnowmobiles, RideActions, Snowmobile, Snowmobiles, take_over,
+};
 
 /// An actor driven by a separate input provider, such as a guest on the host.
 #[derive(Component)]

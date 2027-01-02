@@ -95,7 +95,7 @@ The panel in the lower right corner shows speed, fuel, drive belt and engine whi
 - Park your own empty sled within 9 m and stand by the wrench sign at the workshop. Press **Y** for the snowmobile shop, **Up/Down** to choose, **Enter** to buy or switch and **Y** or **Esc** to close. The Spitfire 340 is yours from the start. The agile Saga 440 costs 5,000 kr, the deep-snow Fjell 600 costs 15,000 kr and the fast Korp 850 costs 35,000 kr. Switching back is free. Each machine keeps its own fuel, belt and damage.
 - Hard crashes damage the sled. A 10 m/s impact costs 3.75% of engine health. Below 50 % it loses power, but it always limps home.
 - At the red drums and workbench by the start, park within nine metres, step off and press **E** (**F** if a sled is within reach) to refuel and repair for free. This also fills the fuel cans in your backpack.
-- Bring spares on long trips. The supply cache has two 5 litre fuel cans, two belts and two tool kits. Step off, select one and **left-click** beside the sled. A tool kit restores half of the engine. Belts and tool kits are used up. Village shops sell more. Older worlds get these spares once, as far as the cache has room.
+- Bring spares on long trips. The supply cache has two 5 litre fuel cans, two belts and two tool kits. Step off, select one and **left-click** beside the sled. A tool kit restores half of the engine. Belts and tool kits are kept while the part is at 90 % or better. Belts and tool kits are used up. Village shops sell more. Older worlds get these spares once, as far as the cache has room.
 
 Every player has their own sled, and its condition is saved with the world. Adjust the numbers in [upkeep.ron](config/upkeep.ron).
 

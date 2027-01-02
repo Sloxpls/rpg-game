@@ -1,7 +1,7 @@
 use bevy::prelude::*;
 use game_camera::CameraTarget;
 use game_core::Player;
-use game_player::Snowmobile;
+use game_player::{NpcSnowmobile, Snowmobile};
 use game_world::Phase;
 
 use super::wildlife::Reindeer;
@@ -204,6 +204,7 @@ fn spawn_pursuer(
         .spawn((
             Name::new("Pursuer snowmobile"),
             Pursuer,
+            NpcSnowmobile,
             Snowmobile::ridden_by(driver),
             Transform::from_translation(position).with_rotation(Quat::from_rotation_y(yaw)),
         ))

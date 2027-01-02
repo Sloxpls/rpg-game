@@ -5,7 +5,7 @@ use crate::{
     multiplayer::SessionVehicle,
 };
 use bevy::text::FontSize;
-use game_player::Snowmobile;
+use game_player::{NpcSnowmobile, Snowmobile};
 use game_world::Phase;
 
 #[derive(Component)]
@@ -64,7 +64,7 @@ pub(in crate::gear) fn spawn(
 pub(in crate::gear) fn draw(
     (world, tuning, panel, meters): (Res<WorldState>, Res<Tuning>, Res<Panel>, Res<Meters>),
     players: LocalWalker,
-    machines: Query<(&Snowmobile, &Transform, Option<&SessionVehicle>)>,
+    machines: Query<(&Snowmobile, &Transform, Option<&SessionVehicle>), Without<NpcSnowmobile>>,
     mut gauges: Query<(&mut Text, &mut TextColor, &mut Visibility), With<Gauges>>,
 ) {
     let (Ok((mut text, mut color, mut visible)), Ok((player, pose, _))) =

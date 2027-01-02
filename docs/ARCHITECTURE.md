@@ -44,7 +44,7 @@ The sections below describe Winter Valley.
 | `Snowmobile` entity: rider, gear, ski angle and machine pose | `game_player` for local machines, the multiplayer adapter for machines driven elsewhere | Riding bridge, equipment prompts and sled rig |
 | Capsule position and `GroundContact` | `game_physics` for simulated actors | Steering, camera, animation, HUD and host snapshots |
 | Active model, owned sleds and test rides | `gear::dealer` on the host, stored in `WorldState` | Riding bridge (hull and driving profile), sled rig and world save. See [decision 028](decisions/028-snowmobile-garage.md). |
-| Reindeer and the owner who chases you | `wilds::wildlife` and `wilds::pursuit` on each computer. They are not sent to other players. | Bevy renderer and the local rider |
+| Reindeer and the owner who chases you | `wilds::wildlife` and `wilds::pursuit` on each computer. They are not sent to other players, and `NpcSnowmobile` keeps the owner's machine out of mounting, fuel and wear. | Bevy renderer and the local rider |
 | Dynamic prop transforms | Avian in `game_physics` | Queries and rendering |
 | Admitted participants, input and pose packets | `game_network` worker | Desktop menu and multiplayer adapter |
 | Actor mapping, `RemoteControl` and guest replica poses | Multiplayer adapter with player spawning helpers | Host steering, guest camera and avatars |
