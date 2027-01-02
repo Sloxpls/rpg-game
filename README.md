@@ -59,6 +59,7 @@ Press **I** to open the backpack. Near the woodpile or supply cache at the start
 
 Take the hand auger, ice rod and one jig from the supply cache. New worlds have two rods, so a second angler only needs a rod and jig. Older saves keep their number of rods. The shop sells more. Try the lake east of camp near X 72, Z -86. Park and walk onto flat ice until the depth appears.
 
+- Right-click either ice rod in your backpack to hold it or put it away. With the rod selected on your hotbar, left-click away from a hole to do the same. At a hole, left-click starts fishing.
 - Select the hand auger and **left-click** on the ice when the green ring appears. Move more than 1.6 m from existing holes into at least 0.3 m of water. Select the ice rod and **left-click** to lower the jig and again to strike. **F** still chooses the action for you. Anyone can use a drilled hole.
 - A bite takes 20 to 60 seconds. Tap **J** once just after lowering the lure for a 1 to 40 second wait. Jigging later cuts up to 20 seconds off the remaining wait. Watch the lower left corner for the orange **BITE** cue and press **F** at once. You have 0.85 to 1.4 seconds with the basic rod, depending on the species. Striking early or late misses the fish.
 - Depth influences what bites. Pike prefer the shallows down to about 3.5 m and pull hard. Perch give quick taps, most often between 1.5 and 7 m. Whitefish nibble faintly and prefer deeper water. Perch and pike remain possible well below their preferred depths. All three live in the first lake.
@@ -72,6 +73,8 @@ Take the hand auger, ice rod and one jig from the supply cache. New worlds have 
 - Most fish are small. Each fish takes space in the backpack. Its saved weight determines the displayed length. Holes last until the host leaves the world.
 
 ### Villages and shops
+
+Dark green **Dense** areas on the map are thick spruce woods. Watch for low snow-capped stumps and fallen trunks across your path.
 
 The first village lies 1.1 km north of the start, past the first lake. More villages are spread over the wilderness, usually one to two kilometres apart. The map (**M**) marks the three closest in purple and shows their names, distances and directions.
 
@@ -88,7 +91,8 @@ The panel in the lower right corner shows speed, fuel, drive belt and engine whi
 
 - A full tank lasts about 12 minutes at full throttle on packed snow and longer at a gentle pace. An empty tank stops the engine.
 - The belt lasts about an hour at full throttle. A spinning track wears it much faster. A broken belt also stops the sled.
-- Hard crashes damage the sled. Below 50 % it loses power, but it always limps home.
+- Each village has an open workshop opposite the shop. Look for a yellow sign with a black wrench. Park inside, dismount, then use **F** (or **E** away from the saddle) to repair the nearest sled's engine and belt for 100 kr. No fuel is included. An intact sled costs nothing.
+- Hard crashes damage the sled. A 10 m/s impact now costs 3.75% of engine health instead of 37.5%. Below 50 % it loses power, but it always limps home.
 - At the red drums and workbench by the start, park within nine metres, step off and press **E** (**F** if a sled is within reach) to refuel and repair for free. This also fills the fuel cans in your backpack.
 - Bring spares on long trips. The supply cache has two 5 litre fuel cans, two belts and two tool kits. Step off, select one and **left-click** beside the sled. A tool kit restores half of the engine. Belts and tool kits are used up. Village shops sell more. Older worlds get these spares once, as far as the cache has room.
 
@@ -143,7 +147,7 @@ Enter a course to use the debug controls. The default desktop build starts with 
 | F2 | Avian collider outlines and a two-metre reference grid |
 | F3 | Mesh wireframes on supported desktop GPUs |
 | F4 | Detach the camera or return to player follow |
-| F5 | Command console. Enter submits, Backspace edits and Escape cancels. |
+| F5 | Command console. Use `sled on` for unlimited fuel, no wear or crash damage and full engine power. Use `sled off` to resume from the actual condition. Protection applies to locally simulated sleds until leaving the session. Enter submits, Backspace edits and Escape cancels. |
 
 In free flight, use WASD, E to rise, Q to descend, Shift to boost and move the mouse to look. Build without these tools with `cargo build -p game_app --release --no-default-features`.
 

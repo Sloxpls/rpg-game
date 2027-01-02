@@ -147,6 +147,10 @@ pub enum Input {
     Jig = 6,
     Strike = 7,
 }
+pub(super) fn rod(kind: Item) -> bool {
+    matches!(kind, ROD | CARBON)
+}
+
 pub fn valid(c: &WorldState, defs: &Catalog) -> bool {
     let known = |kind| defs.0.get(&kind).is_some_and(|d| d.fish.is_some());
     c.holes.len() <= LIMIT
@@ -161,7 +165,11 @@ pub fn valid(c: &WorldState, defs: &Catalog) -> bool {
                     && (1..=PACK).contains(&g)
                     && (1..=super::catch::pulls(g)).contains(&left)
             }
-            Line::Holding(id) => m.pack.0.get(&id).is_some_and(|u| known(u.kind)),
+            Line::Holding(id) => m
+                .pack
+                .0
+                .get(&id)
+                .is_some_and(|u| known(u.kind) || rod(u.kind)),
             line => line
                 .active()
                 .is_none_or(|(i, t, kind)| i < c.holes.len() && t.is_finite() && known(kind)),
@@ -428,6 +436,7 @@ pub fn hint(c: &WorldState, defs: &Catalog, m: &Member, at: Vec3) -> Option<Stri
             ));
         }
         Line::Caught(..) => return None,
+        Line::Holding(id) if rod(m.pack.0[&id].kind) => "F   Lower jig",
         Line::Holding(_) => "F   Put away and fish",
         Line::Idle if !tackle(m) => "Need ice rod and jig",
         Line::Idle => "F   Lower jig",

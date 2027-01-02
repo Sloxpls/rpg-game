@@ -12,6 +12,7 @@ use game_world::Phase;
 const WIDTH: i32 = 256;
 const METRES: f32 = 3.;
 const HIGH: [u8; 3] = [150, 154, 179];
+const THICKET: [u8; 3] = [14, 53, 38];
 const SPRUCE: [u8; 3] = [37, 100, 92];
 const PINE: [u8; 3] = [112, 147, 86];
 const BIRCH: [u8; 3] = [214, 171, 89];
@@ -107,6 +108,7 @@ fn open(commands: &mut Commands, atlas: &mut Atlas, images: &mut Assets<Image>) 
                     })
                     .with_children(|legend| {
                         for (title, [r, g, b]) in [
+                            ("Dense", THICKET),
                             ("Spruce", SPRUCE),
                             ("Pine", PINE),
                             ("Birch", BIRCH),
@@ -148,6 +150,7 @@ fn chart(seed: u32, centre: Vec2) -> Vec<u8> {
             let tint = match biome(seed, p, h) {
                 Biome::Highland => HIGH,
                 Biome::Fell => [214, 225, 222],
+                Biome::Thicket => THICKET,
                 Biome::Spruce => SPRUCE,
                 Biome::Pine => PINE,
                 Biome::Birch => BIRCH,

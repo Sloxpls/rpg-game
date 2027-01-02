@@ -15,6 +15,7 @@ pub enum Action {
     Fish(fishing::Input),
     /// Refuel and repair at the camp.
     Service,
+    Workshop,
     /// Use a carried item on the nearest machine.
     Use(Serial),
     Buy(Item),
@@ -42,11 +43,13 @@ pub const WHACK: u8 = 160;
 pub const KEEP: u8 = 161;
 pub const DROP_FISH: u8 = 162;
 pub const PICKUP: u8 = 163;
+pub const WORKSHOP: u8 = 164;
 impl Action {
     pub fn request(self, seq: u32) -> u64 {
         let op = match self {
             Self::Fish(input) => input as u64,
             Self::Gather => 1,
+            Self::Workshop => WORKSHOP.into(),
             Self::Service => u64::from(SERVICE),
             Self::Use(id) => u64::from(USE) | (u64::from(id) << 8),
             Self::Buy(kind) => u64::from(BUY) | (u64::from(kind) << 8),
@@ -81,7 +84,7 @@ pub enum Part {
 pub fn part(command: u64) -> Part {
     if (REEL..=PICKUP).contains(&(command as u8)) {
         Part::Catch
-    } else if matches!(command as u8, SERVICE | USE) {
+    } else if matches!(command as u8, SERVICE | USE | WORKSHOP) {
         Part::Upkeep
     } else if (BUY..=SELL_ALL).contains(&(command as u8)) {
         Part::Shop
@@ -115,6 +118,7 @@ mod tests {
             (Action::Move(last, 0, false), Part::Camp),
             (Action::Move(last, 71, true), Part::Camp),
             (Action::Service, Part::Upkeep),
+            (Action::Workshop, Part::Upkeep),
             (Action::Use(last), Part::Upkeep),
             (Action::Buy(Item::MAX), Part::Shop),
             (Action::Sell(last), Part::Shop),

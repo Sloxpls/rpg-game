@@ -90,7 +90,14 @@ pub(in crate::gear) fn draw(
             let left = meters
                 .left(id)
                 .or_else(|| Some(world.sleds.get(&id)?.parts()))?;
-            Some((sled.speed, left))
+            Some((
+                sled.speed,
+                if meters.protected {
+                    tuning.new_sled().parts()
+                } else {
+                    left
+                },
+            ))
         });
     let Some((speed, [fuel, belt, body])) = state else {
         visible.set_if_neq(Visibility::Hidden);
@@ -105,6 +112,9 @@ pub(in crate::gear) fn draw(
     let mut line = String::new();
     if ridden.is_some() {
         line = format!("{:.0} km/h\n", speed.abs() * 3.6);
+    }
+    if meters.protected {
+        line += "DEV  Sled protected\n";
     }
     line += &format!("Fuel   {fuel:3} %\nBelt   {belt:3} %\nEngine {body:3} %");
     for (bad, advice) in [

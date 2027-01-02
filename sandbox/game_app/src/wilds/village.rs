@@ -148,6 +148,11 @@ impl Village {
         self.at + (Quat::from_rotation_y(self.turn()) * local.extend(0.).xzy()).xz()
     }
 
+    /// Open repair bay opposite the shop, facing the square.
+    pub fn workshop(&self) -> Vec2 {
+        self.place(Vec2::new(0., 10.))
+    }
+
     /// Where customers stand, indoors in front of the counter.
     pub fn shop(&self) -> Vec2 {
         self.place(Vec2::from(SHOP) + Vec2::Y * house::CUSTOMER)
@@ -212,6 +217,10 @@ pub(super) fn build(g: &mut Geometry, seed: u32, key: IVec2, solid: bool) {
     let Some(village) = in_chunk(seed, key) else {
         return;
     };
+    let bay = village.workshop();
+    if inside(key, bay) {
+        workshop(g, pose(seed, key, bay, village.turn()), solid);
+    }
     for house in village.houses() {
         if inside(key, house.at) {
             house.raise(g, pose(seed, key, house.at, house.turn), solid);
@@ -220,6 +229,37 @@ pub(super) fn build(g: &mut Geometry, seed: u32, key: IVec2, solid: bool) {
     for at in LAMPS.map(|at| village.place(at.into())) {
         if inside(key, at) {
             house::lamp(g, pose(seed, key, at, 0.));
+        }
+    }
+}
+
+fn workshop(g: &mut Geometry, pose: Transform, solid: bool) {
+    let steel = [0.07, 0.12, 0.17];
+    let amber = [1., 0.44, 0.025];
+    let mut block = |at: [f32; 3], half: [f32; 3], color| {
+        g.block(pose, at.into(), half.into(), color);
+    };
+    for side in [-1., 1.] {
+        block([side * 3.2, 1.65, 0.], [0.12, 1.75, 3.], steel);
+        block([side * 3.2, 1.65, -3.], [0.18, 1.75, 0.16], amber);
+    }
+    block([0., 1.65, 3.], [3.3, 1.75, 0.12], steel);
+    block([0., 3.5, 0.], [3.65, 0.17, 3.55], steel);
+    block([0., 3.18, -3.1], [3.36, 0.32, 0.13], amber);
+    block([0., 0.49, 2.45], [2.4, 0.52, 0.42], [0.58, 0.045, 0.02]);
+    if !solid {
+        block([0., 3.76, 0.], [3.7, 0.12, 3.6], [0.88, 0.94, 1.]);
+        // A black spanner against the yellow lintel.
+        block([0., 3.18, -3.25], [0.77, 0.065, 0.035], steel);
+        for side in [-1., 1.] {
+            for y in [3.04, 3.32] {
+                block([side * 0.88, y, -3.25], [0.2, 0.07, 0.035], steel);
+            }
+            block([side * 0.72, 3.18, -3.25], [0.07, 0.16, 0.035], steel);
+            block([side * 1.9, 3.28, 0.], [0.09, 0.06, 2.4], [1.8, 1.7, 1.3]);
+        }
+        for y in [0.3, 0.6, 0.9] {
+            block([0., y, 2.01], [2.2, 0.027, 0.035], steel);
         }
     }
 }

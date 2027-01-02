@@ -17,6 +17,16 @@ struct View(Option<[Vec3; 2]>);
 #[test]
 #[ignore = "requires a desktop GPU"]
 fn village_window() {
+    run(false);
+}
+
+#[test]
+#[ignore = "requires a desktop GPU"]
+fn workshop_and_forest_window() {
+    run(true);
+}
+
+fn run(short: bool) {
     std::env::set_current_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/../..")).unwrap();
     let mut app = crate::build_app(false).unwrap();
     app.init_resource::<View>()
@@ -25,7 +35,7 @@ fn village_window() {
         ));
     app.add_systems(
         PreUpdate,
-        direct
+        (if short { obstacles } else { direct })
             .after(bevy::input::InputSystems)
             .before(game_core::ReadActions),
     );
@@ -43,6 +53,61 @@ fn village_window() {
         .before(VisibilitySystems::UpdateFrusta),
     );
     assert_eq!(app.run(), AppExit::Success);
+}
+
+fn obstacles(world: &mut World, mut frame: Local<u32>) {
+    *frame += 1;
+    let seed = DEFAULT_SEED;
+    let stand = |at: Vec2| at.extend(height(seed, at)).xzy();
+    let place = |world: &mut World, at: Vec2, camera: Vec2| {
+        world
+            .query_filtered::<&mut Transform, With<Player>>()
+            .single_mut(world)
+            .unwrap()
+            .translation = stand(at) + Vec3::Y * 0.1;
+        world.resource_mut::<View>().0 =
+            Some([stand(camera) + Vec3::Y * 2.5, stand(at) + Vec3::Y * 1.3]);
+    };
+    match *frame {
+        7 | 60 => world
+            .resource_mut::<ButtonInput<KeyCode>>()
+            .press(if *frame == 7 {
+                KeyCode::Enter
+            } else {
+                KeyCode::KeyE
+            }),
+        8 | 61 => world
+            .resource_mut::<ButtonInput<KeyCode>>()
+            .release(if *frame == 8 {
+                KeyCode::Enter
+            } else {
+                KeyCode::KeyE
+            }),
+        70 => {
+            assert!(sky::request_hour(world, 12).unwrap());
+            let v = home(seed);
+            place(world, v.workshop(), v.place(Vec2::new(1., -3.)));
+        }
+        185 | 320 => {
+            let name = if *frame == 185 { "workshop" } else { "forest" };
+            world
+                .spawn(Screenshot::primary_window())
+                .observe(save_to_disk(format!("target/{name}.png")));
+        }
+        200 => {
+            use super::super::land::{Biome, feature};
+            let log = super::super::square(IVec2::ZERO, 180)
+                .filter_map(|cell| feature(seed, cell))
+                .find(|f| f.tree == Some(Biome::Thicket) && (0.14..0.36).contains(&f.variant))
+                .unwrap();
+            let at = log.point;
+            place(world, at, at + Vec2::new(4., 7.));
+        }
+        340 => {
+            world.write_message(AppExit::Success);
+        }
+        _ => {}
+    }
 }
 
 fn direct(world: &mut World, mut frame: Local<u32>) {

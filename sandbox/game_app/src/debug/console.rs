@@ -3,7 +3,7 @@ use game_core::{BodyKind, SurfaceMaterial};
 use game_world::Phase;
 
 pub(super) struct ConsolePlugin;
-const HELP: &str = "inspect player|floor|camera|last   teleport X Z   spawn cube|pillar   speed 0.1..4   pause   resume\ntime set 0..23   weather set clear|light snow|blizzard|foggy\nresolution W H   mode windowed|borderless|fullscreen   vsync on|off   fps N";
+const HELP: &str = "inspect player|floor|camera|last   teleport X Z   spawn cube|pillar   sled on|off   speed 0.1..4   pause   resume\ntime set 0..23   weather set clear|light snow|blizzard|foggy\nresolution W H   mode windowed|borderless|fullscreen   vsync on|off   fps N";
 
 #[derive(Component)]
 struct Prompt;
@@ -102,6 +102,13 @@ fn execute(world: &mut World, line: &str) -> Result<String, &'static str> {
     let words: Vec<_> = line.split_whitespace().collect();
     match words.as_slice() {
         ["help"] | [] => Ok(HELP.into()),
+        ["sled", mode @ ("on" | "off")] => {
+            let mut meters = world
+                .get_resource_mut::<crate::gear::upkeep::Meters>()
+                .ok_or("No sled simulation")?;
+            meters.protected = *mode == "on";
+            Ok(format!("Sled protection and unlimited fuel: {mode}"))
+        }
         ["inspect", target] => {
             let id = match *target {
                 "player" => select::<Player>(world)?,
@@ -234,6 +241,18 @@ fn execute(world: &mut World, line: &str) -> Result<String, &'static str> {
 mod tests {
     use super::*;
     use bevy::time::TimeUpdateStrategy;
+    #[test]
+    fn sled_protection_requires_an_explicit_switch() {
+        use crate::gear::upkeep::Meters;
+        let mut world = World::new();
+        world.init_resource::<Meters>();
+        execute(&mut world, "sled on").unwrap();
+        assert!(execute(&mut world, "sled maybe").is_err());
+        assert!(world.resource::<Meters>().protected);
+        execute(&mut world, "sled off").unwrap();
+        assert!(!world.resource::<Meters>().protected);
+    }
+
     #[test]
     fn commands_validate_before_mutation_and_obey_virtual_time() {
         let mut app = App::new();

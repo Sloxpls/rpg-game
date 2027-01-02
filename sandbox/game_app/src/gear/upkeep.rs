@@ -6,7 +6,9 @@ use serde::{Deserialize, Serialize};
 
 mod meters;
 pub(super) mod view;
-pub(super) use meters::{Garage, Meters, measure};
+pub(crate) use meters::Meters;
+pub(super) use meters::{Garage, measure};
+pub(super) const PRICE: u32 = 100;
 
 pub const CAN: Item = 6;
 pub const BELT: Item = 7;
@@ -167,7 +169,20 @@ impl WorldState {
             return false;
         }
         let sled = machine.and_then(|id| self.sleds.get_mut(&id));
-        m.success = if request as u8 == SERVICE {
+        m.success = if request as u8 == WORKSHOP {
+            if workshop(self.seed, at)
+                && m.money >= PRICE
+                && let Some(sled) = sled
+                && (sled.belt < WHOLE || sled.body < WHOLE)
+            {
+                m.money -= PRICE;
+                sled.belt = WHOLE;
+                sled.body = WHOLE;
+                true
+            } else {
+                false
+            }
+        } else if request as u8 == SERVICE {
             let mut changed = false;
             if camp(at) == Some(Target::Service) {
                 for can in m.pack.0.values_mut().filter(|u| u.kind == CAN) {
@@ -205,6 +220,9 @@ impl WorldState {
 /// Tell the player what came of a refill or a repair.
 pub(super) fn reply(m: &Member, op: u8) -> &'static str {
     match (m.success, op) {
+        (true, WORKSHOP) => "Engine and belt repaired (-100 kr)",
+        (false, WORKSHOP) if m.money < PRICE => "Need 100 kr for repairs",
+        (false, WORKSHOP) => "Park a damaged sled closer to the workshop",
         (true, SERVICE) => "Refuelled and repaired",
         (true, _) => "Done",
         (false, SERVICE) => "Nothing to fix. Park the sled closer",

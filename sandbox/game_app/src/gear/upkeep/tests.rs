@@ -23,10 +23,10 @@ fn a_tank_lasts_a_long_drive_and_spinning_wears_the_belt() {
     let spin = tuning.usage(1., 4., 4., 0., 1.);
     assert!(spin[0] < cruise[0] && spin[1] > cruise[1] * 2.);
     assert!(tuning.usage(0., 0., 0., 0., 1.)[0] > 0.);
-    // Normal bumps are free. A tree at 10 m/s hurts and two or three of them cripple.
+    // Normal bumps are free. A 10 m/s impact now costs 3.75% instead of 37.5%.
     assert_eq!(tuning.usage(1., 20., 0., 2., 1.)[2], 0.);
     let tree = tuning.usage(1., 20., 0., 10., 1.)[2] / WHOLE as f32;
-    assert!((0.3..0.5).contains(&tree));
+    assert!((tree - 0.0375).abs() < 1e-6);
 }
 
 #[test]
@@ -92,6 +92,86 @@ fn carried_items_and_the_camp_put_a_machine_right() {
     assert_eq!(world.sleds[&1], tuning.new_sled());
     assert_eq!(world.members[&1].pack.0[&9].condition, 100);
     assert!(!act(&mut world, SERVICE_POINT, 52));
+}
+
+#[test]
+fn workshop_charges_once_only_for_needed_repairs() {
+    let (tuning, mut world) = world();
+    let bay = crate::wilds::village::home(world.seed)
+        .workshop()
+        .extend(0.)
+        .xzy();
+    let act = |w: &mut WorldState, at, seq, machine| {
+        w.repair(&tuning, 1, at, Action::Workshop.request(seq), machine)
+    };
+    world.sleds.insert(
+        1,
+        Sled {
+            fuel: 120,
+            belt: 0,
+            body: 50,
+        },
+    );
+    world.members.get_mut(&1).unwrap().money = 99;
+    assert!(!act(&mut world, bay, 4, Some(1)));
+    world.members.get_mut(&1).unwrap().money = 250;
+    assert!(!act(&mut world, SERVICE_POINT, 5, Some(1)));
+    assert!(!act(&mut world, bay, 6, None));
+    assert!(act(&mut world, bay, 7, Some(1)));
+    assert!(!act(&mut world, bay, 7, Some(1)));
+    assert!(!act(&mut world, bay, 8, Some(1)));
+    assert_eq!(world.members[&1].money, 150);
+    assert_eq!(
+        world.sleds[&1],
+        Sled {
+            fuel: 120,
+            ..tuning.new_sled()
+        }
+    );
+}
+
+#[test]
+fn protection_freezes_usage_and_overrides_a_disabled_sled_until_switched_off() {
+    use game_physics::{VehicleControl, VehicleState};
+    use game_player::Snowmobile;
+    let (tuning, state) = world();
+    let mut app = App::new();
+    let mut time = Time::<()>::default();
+    time.advance_by(std::time::Duration::from_secs(1));
+    app.insert_resource(time)
+        .insert_resource(tuning)
+        .insert_resource(state)
+        .init_resource::<Meters>()
+        .add_systems(Update, measure);
+    let rider = app.world_mut().spawn_empty().id();
+    let mut impact = VehicleState::default();
+    impact.knock = 10.;
+    let id = app
+        .world_mut()
+        .spawn((
+            Snowmobile::ridden_by(rider),
+            impact,
+            VehicleControl {
+                throttle: 1.,
+                ..default()
+            },
+        ))
+        .id();
+    app.world_mut().resource_mut::<Meters>().protected = true;
+    app.update();
+    assert_eq!(
+        app.world().resource::<Meters>().left(1),
+        Some(Tuning::default().new_sled().parts())
+    );
+    app.world_mut()
+        .resource_mut::<WorldState>()
+        .sleds
+        .insert(1, Sled::default());
+    app.update();
+    assert_eq!(app.world().get::<Snowmobile>(id).unwrap().weakness, 0.);
+    app.world_mut().resource_mut::<Meters>().protected = false;
+    app.update();
+    assert_eq!(app.world().get::<Snowmobile>(id).unwrap().weakness, 1.);
 }
 
 #[test]

@@ -53,6 +53,10 @@ pub(super) fn input(
                 panel.ui.drag = None;
                 panel.notice.clear();
             }
+            Some(Target::Workshop) if !panel.open => {
+                ride.toggle_ride = false;
+                action = Some(Action::Workshop);
+            }
             Some(Target::Service) => {
                 ride.toggle_ride = false;
                 action = Some(Action::Service);
@@ -113,12 +117,21 @@ pub(super) fn input(
     } else if free
         && keys.just_pressed(KeyCode::KeyG)
         && let fishing::Line::Holding(id) = me.line
+        && !fishing::rod(me.pack.0[&id].kind)
     {
         action = Some(Action::DropFish(id));
     } else if use_tool
         && !panel.open
         && !machines.carries(player)
-        && let Some((id, _)) = held.filter(|(_, u)| defs.0[&u.kind].fish.is_some())
+        && let Some((id, _)) = held.filter(|(_, u)| {
+            defs.0[&u.kind].fish.is_some()
+                || (fishing::rod(u.kind)
+                    && me.line.active().is_none()
+                    && !matches!(
+                        fishing::input(&world, me, pose.translation, false),
+                        Some(fishing::Input::Lower)
+                    ))
+        })
     {
         action = Some(Action::Hold(id));
     } else if use_tool

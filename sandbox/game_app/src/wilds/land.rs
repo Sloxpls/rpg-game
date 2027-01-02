@@ -118,6 +118,7 @@ pub fn ground(seed: u32, point: Vec3) -> game_physics::Ground {
 pub enum Biome {
     Fell,
     Highland,
+    Thicket,
     Spruce,
     Pine,
     Birch,
@@ -128,6 +129,7 @@ impl Biome {
         match self {
             Self::Highland => "High mountains",
             Self::Fell => "Open fell",
+            Self::Thicket => "Dense forest",
             Self::Spruce => "Spruce valley",
             Self::Pine => "Pine ridge",
             Self::Birch => "Birch hollow",
@@ -171,6 +173,8 @@ pub fn feature(seed: u32, cell: IVec2) -> Option<Feature> {
     let variant = seeded_random(seed, cell, 23);
     let (tree, size) = if chance < 0.038 {
         (None, 0.42 + seeded_random(seed, cell, 24).powi(2) * 1.62)
+    } else if kind == Biome::Thicket && chance < 0.93 {
+        (Some(kind), 0.83 + seeded_random(seed, cell, 24) * 0.41)
     } else if matches!(kind, Biome::Spruce | Biome::Pine | Biome::Birch) && chance < 0.27 {
         (Some(kind), 0.72 + seeded_random(seed, cell, 24) * 0.63)
     } else {
@@ -225,7 +229,7 @@ mod tests {
         let seed = DEFAULT_SEED;
         assert_eq!(height(seed, Vec2::ZERO), 0.);
         assert_eq!(height(seed, Vec2::new(72., -86.)), ICE);
-        let mut counts = [0; 5];
+        let mut counts = [0; 6];
         for x in -180..180 {
             for z in -180..180 {
                 let cell = IVec2::new(x, z);
@@ -236,6 +240,7 @@ mod tests {
                         Some(Biome::Pine) => 1,
                         Some(Biome::Birch) => 2,
                         None => 3,
+                        Some(Biome::Thicket) => 5,
                         _ => panic!(),
                     }] += 1;
                 } else {
@@ -244,6 +249,7 @@ mod tests {
             }
         }
         assert!(counts[..4].iter().all(|n| *n > 0));
+        assert!(counts[5] > 0);
         assert!(counts[4] > 100000);
     }
 }

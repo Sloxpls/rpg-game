@@ -1,7 +1,7 @@
 //! The camp at the start: the woodpile, the supply cache and moving items between slots.
 use super::{
     action::{HOLD, RELEASE},
-    fishing::Line,
+    fishing::{Line, rod},
     items::*,
     places::*,
     slots,
@@ -60,12 +60,9 @@ impl WorldState {
         let id = (request as u32) >> 8;
         m.success = match (super::places::camp(at), request as u32) {
             (_, op) if matches!(op as u8, HOLD | RELEASE) && at.is_finite() => {
-                if !m
-                    .pack
-                    .0
-                    .get(&id)
-                    .is_some_and(|u| defs.0[&u.kind].fish.is_some())
-                {
+                if !m.pack.0.get(&id).is_some_and(|u| {
+                    defs.0[&u.kind].fish.is_some() || (op as u8 == HOLD && rod(u.kind))
+                }) {
                     false
                 } else if op as u8 == RELEASE {
                     m.pack.0.remove(&id);
@@ -122,10 +119,11 @@ pub fn reply(world: &WorldState, defs: &Catalog, m: &Member, op: u32) -> String 
     if matches!(op as u8, HOLD | RELEASE) {
         return match (m.success, op as u8, m.line) {
             (true, RELEASE, _) => "Fish deleted",
+            (true, _, Line::Holding(id)) if rod(m.pack.0[&id].kind) => "Holding ice rod",
             (true, _, Line::Holding(_)) => "Holding fish",
-            (true, _, _) => "Fish put away",
+            (true, _, _) => "Item put away",
             (false, HOLD, line) if line.active().is_some() => "Finish fishing first",
-            _ => "Select a fish in your pack",
+            _ => "Select a fish or ice rod in your pack",
         }
         .into();
     }

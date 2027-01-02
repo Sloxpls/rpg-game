@@ -23,9 +23,10 @@ struct Meter {
 }
 
 #[derive(Resource, Default)]
-pub(in crate::gear) struct Meters {
+pub(crate) struct Meters {
     machines: BTreeMap<u8, Meter>,
     clock: f32,
+    pub(crate) protected: bool,
 }
 
 /// The number of a machine in the shared state. There is only one in singleplayer.
@@ -49,6 +50,7 @@ pub(in crate::gear) fn measure(
     mut machines: Query<Driven, Without<ExternalMotion>>,
 ) {
     let Some(world) = world else { return };
+    let protected = meters.protected;
     for (state, control, mut sled, vehicle) in &mut machines {
         let id = number(vehicle);
         let Some(&seen) = world.sleds.get(&id) else {
@@ -69,6 +71,10 @@ pub(in crate::gear) fn measure(
             *left = if now > before { now } else { left.min(now) };
         }
         meter.seen = seen;
+        if protected {
+            sled.weakness = 0.;
+            continue;
+        }
         if sled.rider.is_some() {
             let slip = state.belt_speed - state.speed;
             let running = tuning.weakness(meter.left) < 1.;
@@ -123,8 +129,8 @@ impl Garage<'_, '_> {
     }
 
     /// The nearest machine that a player on foot can work on.
-    pub fn nearest(&self, at: Vec3) -> Option<u8> {
-        let reach = if camp(at) == Some(Target::Service) {
+    pub fn nearest(&self, at: Vec3, workshop: bool) -> Option<u8> {
+        let reach = if workshop || camp(at) == Some(Target::Service) {
             YARD
         } else {
             REACH

@@ -183,7 +183,7 @@ pub(super) fn sync(
             changed = true;
             let dirty = match part(command) {
                 Part::Upkeep => {
-                    let machine = garage.nearest(at);
+                    let machine = garage.nearest(at, command as u8 == super::action::WORKSHOP);
                     world.repair(&garage.tuning, id, at, command, machine)
                 }
                 Part::Catch => world.handle_catch(&defs, id, at, command, now),

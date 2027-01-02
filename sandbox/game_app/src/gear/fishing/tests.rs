@@ -259,6 +259,29 @@ fn upgraded_tackle_and_lake_affinity_change_the_catch() {
 }
 
 #[test]
+fn both_rods_can_be_held_and_stowed_but_never_deleted_as_fish() {
+    let defs = Catalog::load("../../content/items.ron").unwrap();
+    for kind in [ROD, CARBON] {
+        let mut c = WorldState::fresh(&defs);
+        let mut m = Member::default();
+        let id = c.next;
+        assert!(
+            m.pack
+                .insert(&defs, PACK, id, Instance::new(kind, defs.0[&kind].grams))
+        );
+        c.next += 1;
+        c.members.insert(ID, m);
+        c.carry(&defs, ID, AT, Action::Hold(id).request(1));
+        assert_eq!(c.members[&ID].line, Line::Holding(id));
+        assert!(c.valid(&defs));
+        assert!(!c.carry(&defs, ID, AT, Action::Release(id).request(2)));
+        c.carry(&defs, ID, AT, Action::Hold(id).request(3));
+        assert_eq!(c.members[&ID].line, Line::Idle);
+        assert!(c.members[&ID].pack.0.contains_key(&id));
+    }
+}
+
+#[test]
 fn held_catch_stays_unique_and_only_its_owner_can_release_it() {
     let defs = Catalog::load("../../content/items.ron").unwrap();
     let mut c = WorldState::fresh(&defs);

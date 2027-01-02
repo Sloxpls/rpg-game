@@ -362,7 +362,7 @@ impl Geometry {
         }
     }
 
-    fn detail(&mut self, f: Feature, p: Vec3, solid: bool) {
+    fn detail(&mut self, world_seed: u32, f: Feature, p: Vec3, solid: bool) {
         let scale = f.size;
         let up = Vec3::Y * scale;
         let seed = (f.point * 8.).as_ivec2();
@@ -400,6 +400,61 @@ impl Geometry {
             }
             return;
         };
+        if tree == Biome::Thicket && f.variant < 0.36 {
+            if f.variant < 0.14 {
+                self.taper(
+                    p - up * 0.35,
+                    0.49 * scale,
+                    0.32 * scale,
+                    1.04 * scale,
+                    8,
+                    wood,
+                );
+                self.taper(
+                    p + up * 0.69,
+                    0.34 * scale,
+                    0.28 * scale,
+                    0.09 * scale,
+                    8,
+                    SNOW,
+                );
+            } else {
+                // Both collision and display use the same trunk laid across the local slope.
+                let axis = Quat::from_rotation_y((f.variant - 0.14) * 14.28) * Vec3::X;
+                let end = |sign: f32| {
+                    let d = axis * (sign * 2.55 * scale);
+                    (p + d).with_y(height(world_seed, f.point + d.xz()) + 0.31 * scale)
+                };
+                let (a, b) = (end(-1.), end(1.));
+                let dir = (b - a).normalize();
+                let first = self.points.len();
+                self.taper(a, 0.43 * scale, 0.27 * scale, a.distance(b), 8, wood);
+                // Unlike standing trees the broad end is exposed, so close it too.
+                for i in 1..7 {
+                    let k = first as u32;
+                    self.face([k, k + i * 2, k + i * 2 + 2], [0.54, 0.31, 0.12]);
+                }
+                let turn = Quat::from_rotation_arc(Vec3::Y, dir);
+                for point in &mut self.points[first..] {
+                    *point = a + turn * (*point - a);
+                }
+                if !solid {
+                    let snow = Transform::from_translation((a + b) * 0.5 + up * 0.32)
+                        .with_rotation(Quat::from_rotation_arc(Vec3::X, dir));
+                    self.block(snow, Vec3::ZERO, Vec3::new(2.42, 0.075, 0.21) * scale, SNOW);
+                    for i in 1..5 {
+                        let side = if i % 2 == 0 { 1. } else { -1. };
+                        self.branch(
+                            a.lerp(b, i as f32 / 5.),
+                            up * 0.66 + dir.cross(up) * side * 0.58,
+                            0.11,
+                            wood,
+                        );
+                    }
+                }
+            }
+            return;
+        }
         let birch = tree == Biome::Birch;
         let bark = if birch { [0.85, 0.80, 0.72] } else { wood };
         self.taper(
@@ -414,7 +469,7 @@ impl Geometry {
             return;
         }
         match tree {
-            Biome::Spruce => {
+            Biome::Spruce | Biome::Thicket => {
                 let layers = 6;
                 let width = 0.80 + f.variant * 0.35;
                 for i in 0..layers {
@@ -573,7 +628,7 @@ impl Geometry {
                     continue;
                 };
                 let p = f.point - origin;
-                g.detail(f, Vec3::new(p.x, height(seed, f.point), p.y), solid);
+                g.detail(seed, f, Vec3::new(p.x, height(seed, f.point), p.y), solid);
             }
         }
         super::village::build(&mut g, seed, key, solid);
@@ -668,6 +723,36 @@ fn shelter(seed: u32, at: Vec2) -> f32 {
         0.55
     } else {
         0.
+    }
+}
+
+#[test]
+fn dense_forest_obstacles_match_their_physics() {
+    for variant in [0.08, 0.22, 0.75] {
+        let f = Feature {
+            point: Vec2::ZERO,
+            tree: Some(Biome::Thicket),
+            variant,
+            size: 1.,
+        };
+        let mut visible = Geometry::default();
+        let mut solid = Geometry::default();
+        visible.detail(DEFAULT_SEED, f, Vec3::ZERO, false);
+        solid.detail(DEFAULT_SEED, f, Vec3::ZERO, true);
+        assert!(visible.points.starts_with(&solid.points));
+        assert!(visible.faces.starts_with(&solid.faces));
+        assert!(!solid.faces.is_empty());
+        let high = solid.points.iter().map(|p| p.y).fold(0., f32::max);
+        let reach = solid
+            .points
+            .iter()
+            .map(|p| p.xz().length())
+            .fold(0., f32::max);
+        match variant {
+            v if v < 0.14 => assert!(high > 0.6 && high < 1. && reach < 0.6),
+            v if v < 0.36 => assert!(reach > 2.5 && high < 1.),
+            _ => assert!(high > 4.),
+        }
     }
 }
 

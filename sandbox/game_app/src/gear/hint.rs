@@ -62,7 +62,17 @@ pub(super) fn draw(
                 fishing::Line::Caught(..) | fishing::Line::Reeling(..)
             )
         {
-            line.push_str("   LMB  Use");
+            if fishing::rod(u.kind)
+                && me.line.active().is_none()
+                && !matches!(
+                    fishing::input(&world, me, pose.translation, false),
+                    Some(fishing::Input::Lower)
+                )
+            {
+                line.push_str("   LMB  Hold / stow");
+            } else {
+                line.push_str("   LMB  Use");
+            }
         }
         if defs.0[&u.kind].fish.is_some() && !machines.carries(player) {
             line.push_str("   LMB  Hold / stow");
@@ -79,6 +89,13 @@ pub(super) fn draw(
     match at {
         Some(Target::Wood) if world.logs > 0 => {
             let _ = write!(line, "\n{key}   Collect firewood  ({})", world.logs);
+        }
+        Some(Target::Workshop) => {
+            let _ = write!(
+                line,
+                "\n{key}   Workshop  /  Repair engine and belt  100 kr  ({} kr)",
+                me.money
+            );
         }
         Some(Target::Service) => {
             let _ = write!(line, "\n{key}   Refuel and repair");

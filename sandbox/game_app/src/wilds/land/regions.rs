@@ -62,6 +62,7 @@ pub(super) fn land_kind(seed: u32, p: Vec2) -> Biome {
         return Biome::Fell;
     }
     match seeded_noise(seed, p / 570., 48) {
+        v if v < 0.26 => Biome::Thicket,
         v if v < 0.46 => Biome::Spruce,
         v if v < 0.68 => Biome::Pine,
         _ => Biome::Birch,

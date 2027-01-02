@@ -146,6 +146,9 @@ pub(super) fn draw(
                     };
                     return format!("{name}  {} g  {cm:.1} cm  {value}{controls}", u.grams);
                 }
+                if n < SLOTS && !shop && super::fishing::rod(u.kind) {
+                    return format!("{name}  {}%  |  RMB hold/stow", u.condition);
+                }
                 let line = format!("{}  #{}   {} g   {}%", name, id, u.grams, u.condition);
                 line
             })
