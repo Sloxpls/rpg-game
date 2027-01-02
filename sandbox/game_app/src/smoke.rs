@@ -1,6 +1,7 @@
 mod layouts;
 mod loads;
 pub(crate) mod performance;
+mod terrain;
 use super::*;
 use bevy::{
     core_pipeline::prepass::{MotionVectorPrepass, ViewPrepassTextures},

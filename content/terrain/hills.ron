@@ -1,0 +1,3 @@
+// Test ground of 128 m x 128 m. Flat in the middle, a sharp ridge 34 m to the north with 32 degree
+// slopes on both sides, and a round hill to the south.
+(columns: 129, rows: 129, spacing: 1.0, lowest: 0.0, highest: 24.0)

@@ -5,7 +5,7 @@ Open ideas and checks from the numbered phases. Loose gameplay ideas are collect
 | Existing phase | Disposition |
 | --- | --- |
 | [0](ROADMAP-HISTORY.md#phase-0), [3](ROADMAP-HISTORY.md#phase-3), [4](ROADMAP-HISTORY.md#phase-4) | Completed sandbox foundations. Preserve as regressions. |
-| [1](#phase-1) | 1.12 waits for 6.04. Current pointer behavior is 4.18. |
+| [1](ROADMAP-HISTORY.md#phase-1) | Completed. Current pointer behavior is 4.18. |
 | [2](ROADMAP-HISTORY.md#phase-2) | Diagnostics completed through 2.24. 2.25, an old Git setup issue, is retired. |
 | [5](#phase-5) | 5.03a waits for recoverable exclusive switching. Profile presets in 5.28. |
 | [6](#phase-6), [7](#phase-7), [8](#phase-8) | Boxes, materials, streamed terrain and imported snowmobile models exist. They seed M4–M6. |
@@ -13,12 +13,6 @@ Open ideas and checks from the numbered phases. Loose gameplay ideas are collect
 | [11](#phase-11), [12](#phase-12), [13](#phase-13) | Interaction, audio and UI. Winter Valley has its own E and F actions, engine sound, menu music and menus. These items cover general versions. |
 | [14](#phase-14), [MP](ROADMAP.md#phase-mp) | Saves and private sessions work in Winter Valley. The test between two separate networks remains open. |
 | [15](#phase-15), [16](#phase-16) | Performance and demonstration scenes. |
-
-## Phase 1
-
-### Camera system
-
-- [ ] **1.12** Prevent clipping on slopes and ridges. **Blocked by 6.04**
 
 ## Phase 5
 
@@ -30,16 +24,12 @@ Open ideas and checks from the numbered phases. Loose gameplay ideas are collect
 
 ### Terrain and world architecture
 
-- [ ] **6.02** Load a heightmap
-- [ ] **6.03** Generate a terrain mesh from height samples
-- [ ] **6.04** Generate matching terrain collision and test alignment
 - [ ] **6.05** Blend terrain materials using masks
 - [ ] **6.06** Place textures using slope and elevation
 - [ ] **6.07** Paint terrain layers
 - [ ] **6.08** Place rocks and cliffs
 - [ ] **6.09** Build roads and paths
 - [ ] **6.10** Define water levels and shorelines
-- [ ] **6.11** Add terrain level of detail without visible cracks
 - [ ] **6.12** Build terrain editing tools
 - [ ] **6.14** Switch between two distinct areas at runtime
 - [ ] **6.16** Stream assets asynchronously during travel
@@ -48,7 +38,6 @@ Open ideas and checks from the numbered phases. Loose gameplay ideas are collect
 - [ ] **6.20** Place authored objects by asset ID
 - [ ] **6.21** Apply area-specific environment overrides
 - [ ] **6.22** Test separate interiors and return points
-- [ ] **6.23** Evaluate coordinate precision at large distances
 - [ ] **6.24** Evaluate a 512 × 512 m test region after chunk loading and profiling.
 
 ## Phase 7
@@ -128,6 +117,7 @@ Open ideas and checks from the numbered phases. Loose gameplay ideas are collect
 - [ ] **10.21** Test wind across vegetation and particles
 - [ ] **10.22** Test wet surfaces
 - [ ] **10.24** Measure weather particle cost
+- [ ] **10.26** Remove the thin shadow stripes on slopes that almost face away from the sun. Run `terrain_probe` and look at the far slope in `target/terrain-north.png`. The sun is shared, so compare Winter Valley before and after.
 
 ## Phase 11
 

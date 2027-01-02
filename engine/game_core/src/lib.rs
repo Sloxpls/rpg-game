@@ -3,6 +3,7 @@
 mod content;
 pub mod grid;
 pub mod object;
+pub mod terrain;
 use bevy::prelude::*;
 pub use content::{read_ron, valid_id};
 

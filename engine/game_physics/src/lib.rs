@@ -1,6 +1,9 @@
 use avian3d::prelude::*;
 use bevy::prelude::*;
-use game_core::{BodyKind, BoxSize};
+use game_core::{
+    BodyKind, BoxSize,
+    terrain::{Surface, Terrain},
+};
 
 #[cfg(feature = "debug-tools")]
 pub mod debug;
@@ -55,6 +58,22 @@ pub fn terrain_surface(vertices: Vec<Vec3>, triangles: Vec<[u32; 3]>) -> impl Bu
     )
 }
 
+/// A height field would need less memory, but Avian 0.8 casts spheres through it, so that the
+/// camera ends up under the ground. `tests/terrain.rs` checks such casts.
+fn attach_terrain(mut commands: Commands, grounds: Query<(Entity, &Terrain), Added<Terrain>>) {
+    for (entity, Terrain(map)) in &grounds {
+        let count = map.patches();
+        for patch in (0..count.y).flat_map(|z| (0..count.x).map(move |x| UVec2::new(x, z))) {
+            let Surface { points, faces, .. } = map.patch(patch, 1, [1; 4]);
+            commands.spawn((
+                ChildOf(entity),
+                Transform::IDENTITY,
+                terrain_surface(points, faces),
+            ));
+        }
+    }
+}
+
 pub struct SimulationPlugin;
 
 /// Spawn descriptor for non-blocking static boxes that detect dynamic props.
@@ -95,7 +114,7 @@ impl Plugin for SimulationPlugin {
         app.add_plugins(PhysicsPlugins::default())
             .add_message::<TriggerChange>()
             .add_systems(FixedPostUpdate, report_triggers)
-            .add_systems(PreUpdate, attach_bodies);
+            .add_systems(PreUpdate, (attach_bodies, attach_terrain));
     }
 }
 

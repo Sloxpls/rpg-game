@@ -63,6 +63,20 @@ The machine never sinks below 47 cm or nine tenths of the loose snow, whichever 
 
 Two ways to carry a machine are compared in [decision 031](decisions/031-sprung-or-sliding-chassis.md).
 
+## Far from the origin
+
+Positions are 32 bit numbers, so they get coarser with distance. `cargo test --locked -p game_physics --test terrain far_from -- --ignored --nocapture` walks 16 m at 4 m/s, places a box and compares ground heights, at the same distance along X and Z.
+
+| Distance | Walked instead of 16.00 m | Most one step is off |
+| --- | --- | --- |
+| 0 and 1 km | 16.00 m | 0.0 mm |
+| 4 km | 16.01 m | 0.2 mm |
+| 16 and 64 km | 15.94 m | 0.3 mm |
+| 128 km | 16.88 m | 3.6 mm |
+| 256 km | 15.00 m | 4.2 mm |
+
+Ground heights matched and the box lay still everywhere. Up to 64 km nothing needs to change. At top speed a snowmobile needs more than 40 minutes to get there. Beyond that, walking speed is wrong by 6 %, and a game would have to move its origin along with the player. Drawing far away was not measured.
+
 ## Limits
 
 **Joints are switched off.** Avian solves them only with its `xpbd_joints` feature. Without it a joint is accepted and does nothing. No game uses joints, so only the tests enable it. Add the feature to the workspace dependency together with the first joint.

@@ -306,6 +306,21 @@ impl Palette {
             entries: HashMap::new(),
         }
     }
+
+    /// The material with this ID, requested on first use.
+    pub(super) fn handle(
+        &mut self,
+        id: &str,
+        materials: &mut Assets<StandardMaterial>,
+        server: &AssetServer,
+    ) -> Handle<StandardMaterial> {
+        let entry = self.entries.entry(id.to_owned()).or_insert_with(|| {
+            let mut entry = Entry::new(materials.add(fallback()));
+            entry.request(&self.root, id, server);
+            entry
+        });
+        entry.handle.clone()
+    }
 }
 
 fn block_mesh(size: Vec3) -> Mesh {
@@ -326,16 +341,11 @@ pub(super) fn draw_blocks(
     server: Res<AssetServer>,
     mut palette: ResMut<Palette>,
 ) {
-    let Palette { root, entries } = &mut *palette;
     for (entity, size, material) in &blocks {
-        let entry = entries.entry(material.0.clone()).or_insert_with(|| {
-            let mut entry = Entry::new(materials.add(fallback()));
-            entry.request(root, &material.0, &server);
-            entry
-        });
+        let handle = palette.handle(&material.0, &mut materials, &server);
         commands.entity(entity).insert((
             Mesh3d(meshes.add(block_mesh(size.0))),
-            MeshMaterial3d(entry.handle.clone()),
+            MeshMaterial3d(handle),
         ));
     }
 }

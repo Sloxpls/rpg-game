@@ -11,6 +11,7 @@ pub mod memory;
 mod quality;
 mod shader_preview;
 mod sky;
+mod terrain;
 pub use assets::missing_assets;
 pub use environment::Environment;
 pub use material::check_materials;
@@ -68,6 +69,7 @@ impl Plugin for PresentationPlugin {
                 lens.run_if(resource_exists_and_changed::<VerticalFov>),
             )
             .add_systems(Update, material::draw_blocks.before(material::settle))
+            .add_systems(Update, terrain::draw.before(material::settle))
             .add_systems(Update, material::settle);
         #[cfg(debug_assertions)]
         app.add_systems(Update, material::refresh.before(material::settle));

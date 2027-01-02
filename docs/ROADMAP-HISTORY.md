@@ -2,6 +2,36 @@
 
 Finished checkpoints and what was verified at the time. Open this only to look up an old ID or an earlier measurement. Current work is in the [roadmap](ROADMAP.md) and open ideas are in the [backlog](ROADMAP-BACKLOG.md).
 
+## Terrain
+
+- [x] **6.23** Measure the precision far from the origin. See [the physics baseline](PHYSICS_BASELINE.md#far-from-the-origin).
+
+**6.23 verification.** On Windows, walking, resting boxes and ground heights were right up to 64 km. Drawing was not measured.
+
+- [x] **M5.01** Complete matching terrain and collision, and test the camera on the same ridge from both directions.
+
+**M5.01 verification.** See 6.04 and 1.12. A snowmobile was not driven over height map terrain.
+
+- [x] **1.12** Keep the camera above slopes and ridges.
+
+**1.12 verification.** On Windows, a walker crossed a 14 m ridge both ways with four camera settings each, also while the view circled. The camera stayed at least 0.29 m above the ground and nothing covered the walker's head.
+
+- [x] **6.11** Draw distant terrain with less detail and without gaps.
+
+**6.11 verification.** On Windows, a test joined patches of six different levels and found every inner edge closed. One flaw where a patch folded over itself was found and fixed. Whether the change of level is noticeable in motion was not judged.
+
+- [x] **6.04** Build collision that matches the picture.
+
+**6.04 verification.** On Windows, 2,000 rays hit within 2 mm of the height map, also on a map that is not square. Avian's own height field let spheres pass through the ground, so a triangle mesh is used.
+
+- [x] **6.03** Build the ground from the heights.
+
+**6.03 verification.** On Windows, a test compares the drawn triangles with the heights. Pictures of a 128 m and a 1 km wide map were looked at. Some far slopes show thin shadow stripes, kept as 10.26.
+
+- [x] **6.02** Load a height map. See [terrain](TERRAIN.md).
+
+**6.02 verification.** On Windows, tests load a map from its two files and name the broken one when a value or the length is wrong.
+
 ## Performance
 
 - [x] **15.14** Record FPS and frame-time percentiles at 3440 × 1440. See [performance](PERFORMANCE.md#baseline).

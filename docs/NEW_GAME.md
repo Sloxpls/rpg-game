@@ -23,6 +23,7 @@ Run it with `cargo run --locked -p game_<name>` and test it with `cargo test --l
 | Save files that survive crashes | `engine/game_storage` |
 | Stick dead zone and input order | `engine/game_input` |
 | Square map chunks, common markers, RON files | `engine/game_core` |
+| Landscape from a height map, with collision | [Terrain](TERRAIN.md) |
 | Objects described once in a file and placed many times | [object.rs](../engine/game_core/src/object.rs) in `engine/game_core` |
 | Lobby, shared controls and player poses | `shared/game_sessions` |
 

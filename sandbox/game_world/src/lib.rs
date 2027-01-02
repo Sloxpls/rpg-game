@@ -1,12 +1,29 @@
 use bevy::prelude::*;
-use game_core::{BodyKind, BoxSize, SurfaceMaterial, Walkable, read_ron, valid_id};
+use game_core::{
+    BodyKind, BoxSize, SurfaceMaterial, Walkable, read_ron,
+    terrain::{HeightMap, Terrain},
+    valid_id,
+};
 use serde::Deserialize;
+use std::sync::Arc;
 
 #[derive(Resource, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Area {
     id: String,
+    #[serde(default)]
+    terrain: Option<Ground>,
     objects: Vec<Object>,
+}
+
+/// Ground from a height map in `content/terrain`, with its middle at the origin.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Ground {
+    map: String,
+    material: String,
+    #[serde(skip)]
+    loaded: Option<Arc<HeightMap>>,
 }
 
 #[derive(Deserialize)]
@@ -29,6 +46,7 @@ impl Area {
     pub fn wilderness() -> Self {
         Self {
             id: "wilderness".into(),
+            terrain: None,
             objects: vec![],
         }
     }
@@ -37,16 +55,26 @@ impl Area {
         if !valid_id(id) {
             return Err(format!("Invalid area ID: {id}"));
         }
-        let area: Self = read_ron(&format!("content/areas/{id}.ron"))?;
+        let mut area: Self = read_ron(&format!("content/areas/{id}.ron"))?;
         area.validate(id)?;
+        if let Some(ground) = &mut area.terrain {
+            let map = HeightMap::load(&format!("content/terrain/{}.ron", ground.map))?;
+            ground.loaded = Some(Arc::new(map));
+        }
         Ok(area)
     }
 
     fn validate(&self, id: &str) -> Result<(), String> {
-        if self.id != id || self.objects.is_empty() {
+        if self.id != id || (self.objects.is_empty() && self.terrain.is_none()) {
             return Err(format!("Area {id}: ID mismatch or empty object list"));
         }
-        if self.objects.iter().filter(|o| o.walkable).count() > 1 {
+        if let Some(ground) = &self.terrain
+            && !(valid_id(&ground.map) && valid_id(&ground.material))
+        {
+            return Err(format!("Area {id}: invalid terrain or material ID"));
+        }
+        let walkable = self.objects.iter().filter(|o| o.walkable).count();
+        if walkable + usize::from(self.terrain.is_some()) > 1 {
             return Err(format!("Area {id}: only one walking surface supported"));
         }
         for (i, obj) in self.objects.iter().enumerate() {
@@ -107,6 +135,25 @@ fn spawn_area(mut commands: Commands, area: Res<Area>) {
         ));
         return;
     }
+    if let Some(ground) = &area.terrain
+        && let Some(map) = &ground.loaded
+    {
+        let size = map.size();
+        commands.spawn((
+            DespawnOnExit(Phase::Sandbox),
+            Terrain(map.clone()),
+            SurfaceMaterial(ground.material.clone()),
+            Transform::from_xyz(-size.x / 2., 0., -size.y / 2.),
+        ));
+        // Where players start and how far they can walk.
+        let level = map.height(size / 2.).unwrap_or_default();
+        commands.spawn((
+            DespawnOnExit(Phase::Sandbox),
+            Walkable,
+            Transform::from_xyz(0., level, 0.),
+            BoxSize(Vec3::new(size.x, 0., size.y)),
+        ));
+    }
     for obj in &area.objects {
         let mut entity = commands.spawn((
             DespawnOnExit(Phase::Sandbox),
@@ -145,6 +192,20 @@ mod tests {
         area.objects[0].snowmobile = false;
         area.objects[0].size[0] = 0.0;
         assert!(area.validate("test").is_err());
+    }
+
+    #[test]
+    fn terrain_is_checked_and_gives_the_only_start() {
+        let mut area: Area = read_ron("../../content/areas/hills.ron").unwrap();
+        assert!(area.validate("hills").is_ok());
+        let meadow: Area = read_ron("../../content/areas/meadow.ron").unwrap();
+        area.objects = meadow.objects;
+        assert!(area.validate("hills").is_err());
+        area.objects.clear();
+        area.terrain.as_mut().unwrap().map = "../hills".into();
+        assert!(area.validate("hills").is_err());
+        area.terrain = None;
+        assert!(area.validate("hills").is_err());
     }
 
     #[test]

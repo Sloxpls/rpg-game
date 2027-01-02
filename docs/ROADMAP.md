@@ -34,7 +34,7 @@ What to do next. Finished work is in the [history](ROADMAP-HISTORY.md) and open 
 | M2 | [Physics validation](#m2-through-m5-simulation) | Extend phase 3 with measurements and missing cases. |
 | M3 | Reusable mechanics | Compare with current winter driving. Requires M2 evidence. |
 | M4 | Object definitions and characters | [Blender rider](ROADMAP-HISTORY.md#phase-8) authored. Runtime integration remains open. Build from 4, 6, 7, 8 and 11. |
-| M5 | Terrain and traction | 6.02–6.04 unlock 1.12. See 9 and 16 for test scenes. |
+| M5 | Terrain and traction | [Height map terrain](TERRAIN.md) with matching collision is done. See 6, 9 and 16 for materials and test scenes. |
 | M6 | [Presentation and shared gameplay](#m6-through-m9-products-and-tools) | V0.1.4e verified Blender sled presentation. [Phase 10](ROADMAP-HISTORY.md#phase-10) verified the shared sky, weather and snowmobile headlight locally. Select from 5, 7–13 as real game slices need them. |
 | M7 | Saves and networked simulation | 14 and [MP](#phase-mp). MP.10 and MP.13 verified locally, including returning guests with their gear, money and sleds. MP.04 remains open before MP.09. |
 | M8 | [Independent game slices](#game-directions) | Winter Valley 0.1 verified locally. Design approval required for each slice. |
@@ -44,7 +44,6 @@ What to do next. Finished work is in the [history](ROADMAP-HISTORY.md) and open 
 
 - [ ] **M3.02** Demonstrate a second assembly reusing suspension and contact behavior with different geometry and tuning. Check reaction forces and grip limits.
 - [ ] **M4.02** Exercise interaction, mount, dismount and a rider or cargo mass change. Verify the effect on motion and restore on removal. Reuse 11.01–11.12 where applicable.
-- [ ] **M5.01** Complete matching terrain geometry and collision in 6.02–6.04, then revisit camera clipping in 1.12. Test the same slope and ridge from both directions.
 
 ## M6 through M9 products and tools
 
