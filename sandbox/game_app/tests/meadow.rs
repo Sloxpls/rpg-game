@@ -230,7 +230,7 @@ fn forward_reverse_and_rapid_taps_keep_a_straight_path() {
 }
 
 #[test]
-fn keyboard_heading_and_mouse_steering_survive_camera_follow() {
+fn keys_move_without_turning_and_mouse_steering_survives_camera_follow() {
     for fps in [30, 60, 144] {
         let mut app = App::new();
         app.add_plugins((
@@ -277,17 +277,21 @@ fn keyboard_heading_and_mouse_steering_survive_camera_follow() {
         key(&mut app, KeyCode::KeyA, true);
         step(&mut app, fps / 2);
         let left = pose(&app);
-        assert!(left.forward().x < -0.95 && left.translation == Vec3::ZERO);
+        assert!(left.forward().z < -0.99999);
+        assert!(left.translation.x < -1.5 && left.translation.z.abs() < 0.001);
         key(&mut app, KeyCode::KeyA, false);
         step(&mut app, fps / 4);
         assert!(pose(&app).rotation.abs_diff_eq(left.rotation, 0.00001));
+        let rested = pose(&app);
         key(&mut app, KeyCode::KeyW, true);
         key(&mut app, KeyCode::KeyD, true);
         step(&mut app, fps / 2);
-        let curve = pose(&app);
-        assert!(
-            curve.forward().z < -0.999 && curve.translation.x < -0.5 && curve.translation.z < -0.5
-        );
+        let diagonal = pose(&app);
+        let moved = diagonal.translation - rested.translation;
+        assert!(diagonal.forward().z < -0.99999);
+        assert!(moved.x > 1. && (moved.x + moved.z).abs() < 0.01);
+        // Two keys are not faster than one.
+        assert!(moved.length() < 2.01);
         key(&mut app, KeyCode::KeyD, false);
 
         app.world_mut()
@@ -340,6 +344,15 @@ fn keyboard_heading_and_mouse_steering_survive_camera_follow() {
         key(&mut app, KeyCode::KeyW, true);
         step(&mut app, fps);
         assert!((pose(&app).translation - aimed.translation).dot(*aimed.forward()) > 3.);
+        key(&mut app, KeyCode::KeyW, false);
+        step(&mut app, fps);
+        // Sideways follows where the mouse aimed.
+        let stopped = pose(&app);
+        key(&mut app, KeyCode::KeyD, true);
+        step(&mut app, fps);
+        let aside = pose(&app);
+        assert!((aside.translation - stopped.translation).dot(*aimed.right()) > 3.);
+        assert!(aside.rotation.abs_diff_eq(aimed.rotation, 0.00001));
     }
 }
 

@@ -46,7 +46,8 @@ pub struct VerticalFov(pub f32);
 pub struct Actions {
     /// Camera-relative movement, e.g. a gamepad stick.
     pub movement: Vec2,
-    /// Signed character-relative travel (positive forward) and yaw (positive right).
+    /// Signed travel relative to the character (positive forward), and sideways (positive right).
+    /// What carries a player or a game without strafing can steer with `turn` instead.
     pub drive: f32,
     pub turn: f32,
     pub sprint: bool,

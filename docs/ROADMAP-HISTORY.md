@@ -25,6 +25,10 @@ The goal was a complete loop for two players over the internet. Each drives to t
 
 - [x] **V0.1.7a** Jig for a 1-40 second wait, reel in a hooked fish, handle it with the stick and choose whether to keep or drop it. Allow inventory drops, pickup and deletion.
 
+- [x] **V0.1.9b** Walk sideways with A/D on foot and turn only with the mouse. Snowmobile steering is unchanged. Replaces the keyboard turning of 4.16. Requested by the owner.
+
+**V0.1.9b verification.** On Windows, 220 workspace tests, lint and the architecture, headless and feature checks passed. At 30, 60 and 144 FPS the keys never turn the walker, two keys are not faster than one and sideways follows the aim. Pictures of the side-step were inspected. The winter drive, ice fishing, guest and debug window probes passed. Play by hand and across two separate networks was not tested.
+
 - [x] **V0.1.9a** Ask before Esc leaves the game, with Resume, a choice that fits solo, host or guest, and Quit Game. Requested by the owner.
 
 **V0.1.9a verification.** On Windows, 218 workspace tests, lint and the architecture, headless and feature checks passed. New tests cover resuming, a held Esc, quitting and that no key, click or steering reaches the game behind the question. Every multiplayer test now leaves through it. The new `pause_window` probe clicks Resume and Main Menu. Five other window probes passed. Play across two separate networks was not tested.

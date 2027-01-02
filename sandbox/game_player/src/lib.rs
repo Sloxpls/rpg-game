@@ -34,7 +34,6 @@ struct Movement {
     edge_margin: f32,
     steering_time: f32,
     turn_time: f32,
-    turn_degrees_per_second: f32,
 }
 
 pub struct PlayerPlugin(Movement);
@@ -53,7 +52,6 @@ impl PlayerPlugin {
             config.sprint_speed,
             config.steering_time,
             config.turn_time,
-            config.turn_degrees_per_second,
         ]
         .iter()
         .all(|v| v.is_finite() && *v > 0.0)
@@ -256,15 +254,15 @@ fn walk(
         let (dir, speed, response) = {
             let stick_dir = Quat::from_rotation_y(yaw) * Vec3::new(input.x, 0., input.y);
             let dir = if actions.drive != 0. || actions.turn != 0. || aiming {
-                let keyboard = -actions.turn * settings.turn_degrees_per_second.to_radians() * dt;
-                // Integrate heading directly so releasing a key stops angular motion immediately.
-                let rotation = Quat::from_rotation_y(keyboard + mouse) * transform.rotation;
+                // Only the mouse turns the body. The keys move it relative to where it looks.
+                let rotation = Quat::from_rotation_y(mouse) * transform.rotation;
                 transform.rotation = rotation.normalize();
                 steering.facing = transform.rotation;
                 if input != Vec2::ZERO {
                     stick_dir
                 } else {
-                    transform.rotation * Vec3::NEG_Z * actions.drive
+                    let keys = Vec3::new(actions.turn, 0., -actions.drive);
+                    transform.rotation * keys.clamp_length_max(1.)
                 }
             } else {
                 if input != Vec2::ZERO {
@@ -357,7 +355,6 @@ mod tests {
                 edge_margin: 0.6,
                 steering_time: 0.065,
                 turn_time: 0.085,
-                turn_degrees_per_second: 150.,
             }),
         ))
         .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_millis(

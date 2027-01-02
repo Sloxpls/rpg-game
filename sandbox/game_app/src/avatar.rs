@@ -36,21 +36,29 @@ struct Gait {
     stride: f32,
     swing: f32,
     bend: f32,
+    /// Direction of travel as the body sees it: right and forward.
+    travel: Vec2,
 }
 
 impl Gait {
-    fn advance(&mut self, position: Vec3, dt: f32) {
+    fn advance(&mut self, pose: &Transform, dt: f32) {
         if dt <= 0. {
             return;
         }
-        let distance = position.xz().distance(self.last.xz());
-        self.last = position;
+        let step = (pose.translation - self.last).with_y(0.);
+        let distance = step.length();
+        self.last = pose.translation;
         let speed = distance / dt;
         // Longer steps at sprint speed. Keep phase continuous when stopping or turning.
         let run = ((speed - 4.) / 4.).clamp(0., 1.);
         self.stride = (self.stride + distance * (3. - run * 0.9)) % std::f32::consts::TAU;
         let target = (speed / 4.).min(1.) * 0.55 + run * 0.18;
         self.swing += (target - self.swing) * -(-dt / 0.075).exp_m1();
+        if distance > 0.0001 {
+            let local = pose.rotation.inverse() * step;
+            let way = Vec2::new(local.x, -local.z).normalize_or_zero();
+            self.travel = self.travel.lerp(way, -(-dt / 0.075).exp_m1());
+        }
     }
 }
 
@@ -86,6 +94,7 @@ fn avatar(
                 stride: 0.,
                 swing: 0.,
                 bend: 0.,
+                travel: Vec2::Y,
             },
         ));
         let suit = materials.add(Color::srgb(0.09, 0.16, 0.28));
@@ -202,7 +211,7 @@ fn animate(
             _ => 0.,
         };
         gait.bend += (target - gait.bend) * -(-time.delta_secs() / 0.055).exp_m1();
-        gait.advance(transform.translation, time.delta_secs());
+        gait.advance(transform, time.delta_secs());
     }
     for (joint, parent, mut pose) in &mut joints {
         if let Ok((body, gait, _)) = walkers.get(parent.parent()) {
@@ -241,6 +250,8 @@ fn animate(
                 continue;
             }
             let swing = gait.stride.sin() * gait.swing;
+            // Side-step with short steps, so that the legs do not pass through each other.
+            let (aside, ahead) = (gait.travel.x * 0.35, gait.travel.y.abs());
             match joint {
                 Joint::Limb(sign, height) => {
                     let leg = *height < 1.;
@@ -250,12 +261,18 @@ fn animate(
                     } else {
                         -gait.bend * 0.55
                     };
-                    pose.rotation =
-                        Quat::from_rotation_x(sign * swing * (1. - 0.75 * gait.bend) + bend);
+                    let step = sign * swing * (1. - 0.75 * gait.bend);
+                    let (ahead, aside) = if leg {
+                        (ahead, aside)
+                    } else {
+                        (ahead.max(0.35), 0.)
+                    };
+                    pose.rotation = Quat::from_rotation_z(step * aside)
+                        * Quat::from_rotation_x(step * ahead + bend);
                 }
                 Joint::Torso => {
-                    pose.rotation = Quat::from_rotation_y(swing * 0.18)
-                        * Quat::from_rotation_x(-gait.swing * 0.16 - gait.bend * 0.55);
+                    pose.rotation = Quat::from_rotation_y(swing * 0.18 * ahead)
+                        * Quat::from_rotation_x(-gait.swing * 0.16 * ahead - gait.bend * 0.55);
                     pose.translation.y = 0.81 - 0.52 * gait.bend - swing * swing * 0.10;
                 }
             }
@@ -270,13 +287,39 @@ fn stopping_blends_back_to_idle_without_resetting_phase() {
         stride: 0.,
         swing: 0.,
         bend: 0.,
+        travel: Vec2::Y,
     };
-    let position = Vec3::X * 0.4;
-    gait.advance(position, 0.1);
+    let position = Transform::from_translation(Vec3::X * 0.4);
+    gait.advance(&position, 0.1);
     let (phase, swing) = (gait.stride, gait.swing);
-    gait.advance(position, 0.016);
+    gait.advance(&position, 0.016);
     assert_eq!(gait.stride, phase);
     assert!(gait.swing > 0. && gait.swing < swing);
-    gait.advance(position, 0.6);
+    gait.advance(&position, 0.6);
     assert!(gait.swing < 0.001);
+}
+
+#[test]
+fn travel_is_seen_from_the_body() {
+    let facing = Quat::from_rotation_y(1.2);
+    for (way, expected) in [
+        (Vec3::NEG_Z, Vec2::Y),
+        (Vec3::Z, Vec2::NEG_Y),
+        (Vec3::X, Vec2::X),
+        (Vec3::NEG_X, Vec2::NEG_X),
+    ] {
+        let mut gait = Gait {
+            last: Vec3::ZERO,
+            stride: 0.,
+            swing: 0.,
+            bend: 0.,
+            travel: Vec2::Y,
+        };
+        for step in 1..60 {
+            let at = facing * way * step as f32 * 0.07;
+            let pose = Transform::from_translation(at).with_rotation(facing);
+            gait.advance(&pose, 1. / 60.);
+        }
+        assert!(gait.travel.distance(expected) < 0.01, "{:?}", gait.travel);
+    }
 }
