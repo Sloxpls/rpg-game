@@ -1,6 +1,7 @@
 //! Data shared by independent plugins. Behavior and device or engine adapters live with their owners.
 
 mod content;
+pub mod grid;
 use bevy::prelude::*;
 pub use content::{read_ron, valid_id};
 

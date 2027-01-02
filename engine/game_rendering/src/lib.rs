@@ -8,9 +8,11 @@ mod grass;
 mod material;
 mod quality;
 mod shader_preview;
+mod sky;
 pub use environment::Environment;
 pub use quality::Quality;
 pub use shader_preview::{SHADER_PREVIEW_PATH, ShaderPreviewPlugin};
+pub use sky::sky_dome;
 
 use bevy::prelude::*;
 use game_core::{MainCamera, VerticalFov};

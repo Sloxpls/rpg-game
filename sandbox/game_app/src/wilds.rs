@@ -15,7 +15,10 @@ pub(crate) mod weather;
 
 use bevy::prelude::*;
 use game_camera::CameraTarget;
-use game_core::Player;
+use game_core::{
+    Player,
+    grid::{ChunkGrid, square},
+};
 use game_world::Phase;
 use land::SIDE;
 pub(crate) use land::{DEFAULT_SEED, height};
@@ -96,15 +99,16 @@ fn end(mut commands: Commands) {
     commands.remove_resource::<map::Atlas>();
 }
 
+const GRID: ChunkGrid = ChunkGrid::new(SIDE);
+
 fn sector(pos: Vec2) -> IVec2 {
-    (pos / SIDE as f32).floor().as_ivec2()
+    GRID.sector(pos)
 }
-fn square(center: IVec2, r: i32) -> impl Iterator<Item = IVec2> {
-    (-r..=r).flat_map(move |z| (-r..=r).map(move |x| center + IVec2::new(x, z)))
-}
+
 fn at(key: IVec2) -> Transform {
-    Transform::from_xyz((key.x * SIDE) as f32, 0., (key.y * SIDE) as f32)
+    GRID.origin(key)
 }
+
 fn retain(active: &mut HashMap<IVec2, Entity>, wanted: &HashSet<IVec2>, commands: &mut Commands) {
     active.retain(|key, entity| {
         if wanted.contains(key) {

@@ -6,11 +6,8 @@ use bevy::{
     asset::RenderAssetUsages,
     camera::visibility::NoFrustumCulling,
     image::{ImageAddressMode, ImageSampler, ImageSamplerDescriptor},
-    mesh::Indices,
     prelude::*,
-    render::render_resource::{
-        AsBindGroup, Extent3d, PrimitiveTopology, TextureDimension, TextureFormat,
-    },
+    render::render_resource::{AsBindGroup, Extent3d, TextureDimension, TextureFormat},
     shader::ShaderRef,
 };
 use game_app::actors::NetworkPlay;
@@ -218,34 +215,6 @@ fn clouds() -> Image {
 }
 
 /// Inward-facing sphere. The shader uses world-space rays for the sky.
-fn dome() -> Mesh {
-    const COLUMNS: u32 = 48;
-    const ROWS: u32 = 24;
-    const RADIUS: f32 = 800.;
-    let (mut points, mut faces) = (Vec::new(), Vec::new());
-    for row in 0..=ROWS {
-        let v = row as f32 / ROWS as f32;
-        let (rise, span) = ((v - 0.5) * PI).sin_cos();
-        for column in 0..=COLUMNS {
-            let u = column as f32 / COLUMNS as f32;
-            let (s, c) = (u * TAU).sin_cos();
-            points.push([c * span * RADIUS, rise * RADIUS, s * span * RADIUS]);
-            if row < ROWS && column < COLUMNS {
-                let a = row * (COLUMNS + 1) + column;
-                let b = a + COLUMNS + 1;
-                faces.extend([a, a + 1, b, a + 1, b + 1, b]);
-            }
-        }
-    }
-    Mesh::new(
-        PrimitiveTopology::TriangleList,
-        RenderAssetUsages::RENDER_WORLD,
-    )
-    .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, vec![[0., 1., 0.]; points.len()])
-    .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, points)
-    .with_inserted_indices(Indices::U32(faces))
-}
-
 fn spawn(
     mut commands: Commands,
     (real, game): (Res<Time<Real>>, Res<Time<Virtual>>),
@@ -278,7 +247,7 @@ fn spawn(
         Name::new("Winter Valley sky"),
         DespawnOnExit(Phase::Sandbox),
         Sky,
-        Mesh3d(meshes.add(dome())),
+        Mesh3d(meshes.add(game_rendering::sky_dome(800.))),
         MeshMaterial3d(materials.add(material)),
         NoFrustumCulling,
         ChildOf(camera),
