@@ -78,12 +78,17 @@ pub fn distance(seed: u32, p: Vec2) -> f32 {
 
 /// The closest villages, nearest first.
 pub fn closest(seed: u32, p: Vec2) -> Vec<Village> {
+    let mut all = nearby(seed, p);
+    all.truncate(3);
+    all
+}
+
+pub(super) fn nearby(seed: u32, p: Vec2) -> Vec<Village> {
     let key = square_of(p);
     let mut all: Vec<_> = super::square(key, 3)
         .filter_map(|key| find(seed, key))
         .collect();
     all.sort_by(|a, b| a.at.distance(p).total_cmp(&b.at.distance(p)));
-    all.truncate(3);
     all
 }
 
@@ -272,7 +277,6 @@ pub(super) fn rooms(seed: u32, p: Vec2) -> Vec<Room> {
 }
 
 /// The first village in a world with this seed.
-#[cfg(test)]
 pub(crate) fn home(seed: u32) -> Village {
     find(seed, IVec2::NEG_Y).unwrap()
 }

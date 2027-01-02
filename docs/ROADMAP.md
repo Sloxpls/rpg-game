@@ -4,7 +4,9 @@ What to do next. Finished work is in the [history](ROADMAP-HISTORY.md) and open 
 
 ## Now
 
-- [ ] **V0.1.10** Verify workshop repairs, dense forest obstacles, sled protection and carrying both ice rods in a two-player session. Both players need session 15.
+- [ ] **V0.1.10** Verify workshop repairs, dense forest obstacles, sled protection and carrying both ice rods in a two-player session. Both players need the same session version.
+
+- [ ] **V0.1.11** Ride the red X snowmobile routes from the first village and onward. Check that the marks are easy to follow both ways and that the bends, slopes and clearings are rideable. See [decision 026](decisions/026-snowmobile-routes.md).
 
 [Version 0.1](ROADMAP-HISTORY.md#version-01) of Winter Valley is verified locally. Nobody has yet played the whole loop by hand between two separate networks. The next gameplay step requires owner approval.
 

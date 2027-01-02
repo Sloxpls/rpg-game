@@ -3,6 +3,7 @@ mod chunk;
 pub(crate) mod lakes;
 mod land;
 mod map;
+mod routes;
 mod save;
 mod share;
 pub(crate) mod sky;
@@ -18,7 +19,10 @@ use game_core::Player;
 use game_world::Phase;
 use land::SIDE;
 pub(crate) use land::{DEFAULT_SEED, height};
-use std::collections::{HashMap, HashSet};
+use std::{
+    collections::{HashMap, HashSet},
+    sync::Arc,
+};
 
 pub struct WildsPlugin;
 impl Plugin for WildsPlugin {
@@ -65,6 +69,7 @@ impl Plugin for WildsPlugin {
 struct Stream {
     surfaces: surface::Surfaces,
     seed: Option<u32>,
+    routes: Arc<routes::Routes>,
     visible: HashMap<IVec2, Entity>,
     physical: HashMap<IVec2, Entity>,
     focus: Vec<IVec2>,
@@ -126,6 +131,8 @@ fn stream(
     let seed = state.map_or(DEFAULT_SEED, |c| c.seed);
     if world.seed != Some(seed) {
         world.seed = Some(seed);
+        world.routes = Arc::new(routes::Routes::new(seed));
+        let routes = Arc::clone(&world.routes);
         let fresh = trail::Trails::new(seed);
         if let Some(file) = file {
             commands.insert_resource(save::Archive::open(&file, &fresh));
@@ -135,6 +142,7 @@ fn stream(
         commands.insert_resource(game_physics::GroundCover::new(move |at| {
             let mut ground = land::ground(seed, at);
             if ground.loose > 0. {
+                ground.loose *= routes::snow_scale(routes.packed_snow(at.xz()));
                 ground.rut = fresh.read().packed(at.xz());
             }
             ground
@@ -163,9 +171,10 @@ fn stream(
     if world.focus != focus {
         let solids: HashSet<_> = focus.iter().flat_map(|&c| square(c, 1)).collect();
         retain(&mut world.physical, &solids, &mut commands);
+        let routes = Arc::clone(&world.routes);
         for key in solids {
             world.physical.entry(key).or_insert_with(|| {
-                let g = chunk::Geometry::build(seed, key, true);
+                let g = chunk::Geometry::build(seed, key, true, routes.chunk(key));
                 commands
                     .spawn((
                         DespawnOnExit(Phase::Sandbox),
@@ -194,7 +203,7 @@ fn stream(
             ice,
             props,
             mut land,
-        } = chunk::Geometry::build(seed, key, false).meshes(seed, key);
+        } = chunk::Geometry::build(seed, key, false, world.routes.chunk(key)).meshes(seed, key);
         let surfaces = world.surfaces.clone();
         let id = commands
             .spawn((

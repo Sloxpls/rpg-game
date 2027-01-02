@@ -24,6 +24,7 @@ Find the task below and open those files first. Then follow imports as needed. D
 | Gear keys, hint and sync | `app/gear/input.rs`, `app/gear/hint.rs`, `app/gear/session.rs`, `app/gear/action.rs` | `gear::` |
 | World save | `app/gear/save.rs`, `app/gear/world.rs`, `app/wilds/save.rs`, `engine/game_storage/src/lib.rs`, decision 016 | `gear::save`, `wilds::save`, `-p game_storage` |
 | Terrain, trees and streaming | `app/wilds.rs`, `app/wilds/land.rs`, `app/wilds/chunk.rs`, `app/wilds/surface.rs` | `wilds::` |
+| Marked snowmobile routes | `app/wilds/routes.rs`, `app/wilds/village.rs`, decision 026 | `wilds::routes` |
 | Snow tracks | `app/wilds/trail.rs`, `app/wilds/share.rs`, decision 018 | `wilds::trail` |
 | Sky, time of day and map | `app/wilds/sky.rs`, `app/wilds/map.rs`, decision 021 | `wilds::sky`, `wilds::map` |
 | Weather and snowfall | `app/wilds/weather.rs`, `app/wilds/snowfall.rs`, `app/wilds/share.rs` | `weather`, `wilds::snowfall` |

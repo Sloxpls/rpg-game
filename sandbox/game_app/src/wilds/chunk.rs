@@ -560,7 +560,12 @@ impl Geometry {
         }
     }
 
-    pub fn build(seed: u32, key: IVec2, solid: bool) -> Self {
+    pub fn build(
+        seed: u32,
+        key: IVec2,
+        solid: bool,
+        route: Option<&super::routes::RouteChunk>,
+    ) -> Self {
         let mut g = Self::default();
         let origin = (key * SIDE).as_vec2();
         for z in 0..=N {
@@ -587,7 +592,9 @@ impl Geometry {
                 if solid {
                     0.
                 } else {
-                    loose_snow(seed, origin + p.xz(), p.y)
+                    let at = origin + p.xz();
+                    let packed = route.map_or(0., |r| r.packed_snow(at));
+                    loose_snow(seed, at, p.y) * super::routes::snow_scale(packed)
                 }
             })
             .collect();
@@ -613,7 +620,9 @@ impl Geometry {
                             // Packed snow is greyer and deep snow is white.
                             let deep = (snow[i as usize] / 0.6).min(1.);
                             let t = polish(at) * 0.3 + deep * 0.7;
-                            mix([0.60, 0.72, 0.88], [0.97, 0.98, 1.], t)
+                            let tint = mix([0.60, 0.72, 0.88], [0.97, 0.98, 1.], t);
+                            let packed = route.map_or(0., |r| r.packed_snow(at));
+                            mix(tint, [0.63, 0.72, 0.83], packed * 0.65)
                         }
                     });
                     g.faces.push(face);
@@ -627,11 +636,17 @@ impl Geometry {
                 let Some(f) = feature(seed, key * cells + IVec2::new(x, z)) else {
                     continue;
                 };
+                if route.is_some_and(|r| r.clears(f.point)) {
+                    continue;
+                }
                 let p = f.point - origin;
                 g.detail(seed, f, Vec3::new(p.x, height(seed, f.point), p.y), solid);
             }
         }
         super::village::build(&mut g, seed, key, solid);
+        if let Some(route) = route {
+            route.build(&mut g, seed, origin, solid);
+        }
         g
     }
 
@@ -758,8 +773,8 @@ fn dense_forest_obstacles_match_their_physics() {
 
 #[test]
 fn shared_edges_match_across_negative_chunks_and_physics() {
-    let a = Geometry::build(DEFAULT_SEED, IVec2::NEG_X, false);
-    let b = Geometry::build(DEFAULT_SEED, IVec2::ZERO, true);
+    let a = Geometry::build(DEFAULT_SEED, IVec2::NEG_X, false, None);
+    let b = Geometry::build(DEFAULT_SEED, IVec2::ZERO, true, None);
     for row in 0..=N {
         assert_eq!(
             a.points[row * (N + 1) + N] - Vec3::X * SIDE as f32,
@@ -775,7 +790,7 @@ fn shared_edges_match_across_negative_chunks_and_physics() {
 #[test]
 fn every_face_lands_in_one_visible_part() {
     for key in [IVec2::ZERO, IVec2::new(1, -2), IVec2::new(-2, -2)] {
-        let g = Geometry::build(DEFAULT_SEED, key, false);
+        let g = Geometry::build(DEFAULT_SEED, key, false, None);
         let faces = g.faces.len();
         let parts = g.meshes(DEFAULT_SEED, key);
         let count = |mesh: &Option<Mesh>| mesh.as_ref().map_or(0, |mesh| mesh.count_vertices());
@@ -788,7 +803,8 @@ fn every_face_lands_in_one_visible_part() {
 #[test]
 fn driven_quads_meet_the_untouched_surface() {
     let field = Field::default();
-    let parts = Geometry::build(DEFAULT_SEED, IVec2::ZERO, false).meshes(DEFAULT_SEED, IVec2::ZERO);
+    let parts =
+        Geometry::build(DEFAULT_SEED, IVec2::ZERO, false, None).meshes(DEFAULT_SEED, IVec2::ZERO);
     let snow = parts.snow.as_ref().unwrap().count_vertices();
     let land = parts.land;
     let count = |detail: Option<Detail>| land.mesh(&field, |_| detail).count_vertices();

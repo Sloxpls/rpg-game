@@ -370,7 +370,7 @@ mod tests {
         app.finish();
         app.cleanup();
         for key in square(crate::wilds::sector(village.at), 1) {
-            let g = Geometry::build(seed, key, true);
+            let g = Geometry::build(seed, key, true, None);
             let land = game_physics::terrain_surface(g.points, g.faces);
             app.world_mut().spawn((crate::wilds::at(key), land));
         }

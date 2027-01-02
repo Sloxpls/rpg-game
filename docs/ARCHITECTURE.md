@@ -45,7 +45,7 @@ The sections below describe Winter Valley.
 | Admitted participants, input and pose packets | `game_network` worker | Desktop menu and multiplayer adapter |
 | Actor mapping, `RemoteControl` and guest replica poses | Multiplayer adapter with player spawning helpers | Host steering, guest camera and avatars |
 | Main camera transform | Presentation at creation, then orbit or detached debug flight | Bevy renderer |
-| `GroundCover` (loose depth and slickness at a point) | Winter Valley's terrain, from the world seed | Vehicle simulation. Without it the ground is firm. |
+| `GroundCover` (loose depth and slickness at a point) | Winter Valley's terrain and marked routes, from the world seed, plus driven snow | Vehicle simulation. Without it the ground is firm. |
 | `Environment` (sky, fog, sun, sky light, startup camera pose) | App composition before startup, with engine defaults as fallback | Presentation reads it once at startup |
 | Winter Valley sky clock | The local world in singleplayer and the host in multiplayer | Guests advance between reliable phase samples. The sky, lighting, and fog read the resulting time. |
 | Winter Valley weather | The local world in singleplayer and the host in multiplayer | Guests receive reliable transition snapshots and blend locally. The sky, distance fog, sunlight, and snowfall read the same weather weights. |
