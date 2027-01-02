@@ -1,9 +1,14 @@
 //! Regional terrain fields. All distances are in metres.
-use super::{Biome, VILLAGE, seeded_noise, seeded_random, smooth};
+use super::{
+    super::village::{self, HOME},
+    Biome, seeded_noise, seeded_random, smooth,
+};
 use bevy::prelude::*;
 
 const RANGE: f32 = 4000.;
-const SAFE: f32 = 200.;
+/// New relief keeps this far from the start and from villages, and then grows over `EASE`.
+pub const SAFE: f32 = 200.;
+pub const EASE: f32 = 160.;
 
 // One possible massif per cell. Its longest flank fits inside the cell,
 // so queries never have to search neighbouring cells.
@@ -20,7 +25,7 @@ fn mountain(seed: u32, p: Vec2) -> (f32, f32) {
             seeded_random(seed, cell, 43) - 0.5,
         ) * 1400.;
     let d = p - centre;
-    if d.length_squared() >= 1300. * 1300. || centre.distance_squared(VILLAGE) < 1500. * 1500. {
+    if d.length_squared() >= 1300. * 1300. || centre.distance_squared(HOME) < 1500. * 1500. {
         return (0., 1.);
     }
     // A long approach on one side and a steep headwall on the other.
@@ -33,6 +38,16 @@ fn mountain(seed: u32, p: Vec2) -> (f32, f32) {
     let peak = 330. + 120. * seeded_random(seed, cell, 44);
     let ribs = (seeded_noise(seed, p / 145., 45) - 0.5) * 18.;
     (smooth(1. - radius) * (peak + ribs), 0.)
+}
+
+/// Whether a mountain rises within `SAFE` of a place. Villages are not built there.
+pub fn under_mountain(seed: u32, p: Vec2) -> bool {
+    let rises = |at| mountain(seed, at).0 > 0.;
+    rises(p)
+        || (0..8).any(|i| {
+            let out = Vec2::from_angle(i as f32 * std::f32::consts::FRAC_PI_4);
+            rises(p + out * SAFE) || rises(p + out * SAFE / 2.)
+        })
 }
 
 fn openness(seed: u32, p: Vec2) -> f32 {
@@ -58,7 +73,7 @@ pub(super) fn relief(seed: u32, p: Vec2) -> f32 {
     if scarps == 0. {
         return peak;
     }
-    let clear = p.distance(VILLAGE).min(p.length());
+    let clear = village::distance(seed, p).min(p.length());
     if clear <= SAFE {
         return peak;
     }
@@ -70,7 +85,7 @@ pub(super) fn relief(seed: u32, p: Vec2) -> f32 {
     peak + scarps
         * 28.
         * shelf
-        * smooth((clear - SAFE) / 160.)
+        * smooth((clear - SAFE) / EASE)
         * smooth((0.646 - openness(seed, p)) / 0.16)
 }
 
@@ -136,7 +151,8 @@ mod tests {
     #[test]
     fn no_added_cliffs_near_village_or_start() {
         for seed in [DEFAULT_SEED, 1, 77, 121212, u32::MAX] {
-            for centre in [VILLAGE, Vec2::ZERO] {
+            let villages = village::closest(seed, HOME).into_iter().map(|v| v.at);
+            for centre in villages.chain([Vec2::ZERO]) {
                 for x in -20..=20 {
                     for y in -20..=20 {
                         let d = Vec2::new(x as f32, y as f32) * 10.;

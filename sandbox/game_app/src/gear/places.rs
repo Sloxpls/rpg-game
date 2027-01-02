@@ -1,36 +1,43 @@
 //! Places where a player on foot can do something with E or F.
+use crate::wilds::village::{self, Village};
 use bevy::prelude::*;
 
 pub const PILE: Vec3 = Vec3::new(1.5, 0., -5.);
 pub const LOCKER: Vec3 = Vec3::new(5., 0., -4.);
 pub const SERVICE_POINT: Vec3 = Vec3::new(-4., 0., -5.);
 
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq)]
 pub enum Target {
     Wood,
     Chest,
     Service,
-    Shop,
+    Shop(Village),
 }
-pub fn target(pos: Vec3) -> Option<Target> {
+/// Places at the camp where everyone starts.
+pub fn camp(pos: Vec3) -> Option<Target> {
     if pos.distance(PILE) <= 2.35 {
         Some(Target::Wood)
     } else if pos.distance(LOCKER) <= 2.35 {
         Some(Target::Chest)
     } else if pos.distance(SERVICE_POINT) <= 2.35 {
         Some(Target::Service)
-    } else if pos.xz().distance(crate::wilds::village::SHOP) <= 3. {
-        Some(Target::Shop)
     } else {
         None
     }
 }
 
-/// The place a player can use. Nobody can while riding.
-pub fn nearby(pose: &Transform, riding: bool) -> Option<Target> {
+/// The shop that a customer stands in.
+pub fn shop(seed: u32, pos: Vec3) -> Option<Village> {
+    let p = pos.xz();
+    village::near(seed, p).filter(|village| village.shop().distance(p) <= 3.)
+}
+
+/// The place a player can use in this world. Nobody can while riding.
+pub fn nearby(seed: u32, pose: &Transform, riding: bool) -> Option<Target> {
     if riding {
         None
     } else {
-        target(pose.translation)
+        let pos = pose.translation;
+        camp(pos).or_else(|| shop(seed, pos).map(Target::Shop))
     }
 }

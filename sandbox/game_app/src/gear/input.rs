@@ -32,7 +32,7 @@ pub(super) fn input(
     let Some(me) = world.members.get(&id.map_or(HOST_ID, |p| p.0)) else {
         return;
     };
-    let at = nearby(pose, machines.carries(player));
+    let at = nearby(world.seed, pose, machines.carries(player));
     if keys.just_pressed(KeyCode::KeyI) || (panel.open && keys.just_pressed(KeyCode::Escape)) {
         panel.open = !panel.open;
         panel.ui.drag = None;
@@ -47,7 +47,7 @@ pub(super) fn input(
                 ride.toggle_ride = false;
                 action = Some(Action::Gather);
             }
-            Some(Target::Chest | Target::Shop) => {
+            Some(Target::Chest | Target::Shop(_)) => {
                 ride.toggle_ride = false;
                 panel.open = !panel.open;
                 panel.ui.drag = None;
@@ -77,15 +77,17 @@ pub(super) fn input(
         {
             action = Some(Action::Take(id));
         }
-        if at == Some(Target::Shop) {
+        if let Some(Target::Shop(village)) = at {
             if keys.just_pressed(KeyCode::Enter) {
                 action = Some(Action::SellAll);
             }
             action = action.and_then(|action| {
-                shop::gesture(&defs, me, action).unwrap_or_else(|reason| {
-                    panel.notice = reason;
-                    None
-                })
+                shop::gesture(&shop::Market::new(&defs, village), me, action).unwrap_or_else(
+                    |reason| {
+                        panel.notice = reason;
+                        None
+                    },
+                )
             });
         }
     }

@@ -1,5 +1,6 @@
 //! Camera-relative sky and local time of day for Winter Valley.
 use super::{land::noise, weather::Weather};
+use crate::gear::world::WorldState;
 use bevy::time::{Real, Virtual};
 use bevy::{
     asset::RenderAssetUsages,
@@ -378,14 +379,17 @@ fn end(mut commands: Commands) {
     commands.remove_resource::<SkyClock>();
 }
 
+/// How far a camera inside a house sees in any weather, in metres.
+const ROOM_VIEW: f32 = 90.;
+
 fn paint(
     (clock, weather): (Res<SkyClock>, Option<Res<Weather>>),
-    (real, game): (Res<Time<Real>>, Res<Time<Virtual>>),
+    (real, game, mut indoors): (Res<Time<Real>>, Res<Time<Virtual>>, Local<f32>),
     dome: Query<&MeshMaterial3d<SkyMaterial>, With<Sky>>,
     materials: Option<ResMut<Assets<SkyMaterial>>>,
-    camera: Query<(&mut AmbientLight, &mut DistanceFog), With<Camera3d>>,
+    camera: Query<(&mut AmbientLight, &mut DistanceFog, &GlobalTransform), With<Camera3d>>,
+    (state, clear): (Option<Res<WorldState>>, Option<ResMut<ClearColor>>),
     light: Query<(&mut DirectionalLight, &mut Transform)>,
-    clear: Option<ResMut<ClearColor>>,
 ) {
     let mut frame = SkyFrame::at(clock.elapsed(clock.now(&real, &game)));
     if let Some(weather) = weather {
@@ -396,8 +400,19 @@ fn paint(
     {
         material.update(&frame);
     }
+    let camera = camera.single_inner();
+    if let Ok((.., eye)) = &camera {
+        // Fog and drifting snow stay outside. Blend, because the camera passes through doorways.
+        let seed = state.map_or(super::DEFAULT_SEED, |world| world.seed);
+        let rooms = super::village::rooms(seed, eye.translation().xz());
+        let roofed = rooms.iter().any(|room| room.contains(eye.translation()));
+        let blend = -(-real.delta_secs() * 4.).exp_m1();
+        *indoors += (f32::from(u8::from(roofed)) - *indoors) * blend;
+        let clear = frame.visibility.max(ROOM_VIEW);
+        frame.visibility += (clear - frame.visibility) * *indoors;
+    }
     let env = frame.environment();
-    if let Ok((mut ambient, mut fog)) = camera.single_inner() {
+    if let Ok((mut ambient, mut fog, _)) = camera {
         ambient.color = env.ambient_color;
         ambient.brightness = env.ambient_brightness;
         fog.color = env.sky;

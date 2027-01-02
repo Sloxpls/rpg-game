@@ -4,6 +4,7 @@ use super::{
     inventory::{Layout, beside, item},
     items::*,
     places::{Target, nearby},
+    shop::Market,
     world::WorldState,
 };
 use bevy::{prelude::*, text::FontSize, window::PrimaryWindow};
@@ -89,10 +90,14 @@ pub(super) fn draw(
     let Some(me) = world.members.get(&id.map_or(HOST_ID, |p| p.0)) else {
         return;
     };
-    let at = nearby(pose, machines.carries(player));
+    let at = nearby(world.seed, pose, machines.carries(player));
     let other = beside(at, &world, &defs);
     let layout = Layout::new(window.size(), panel.open, other.is_some());
-    let shop = at == Some(Target::Shop);
+    let market = match at {
+        Some(Target::Shop(village)) => Some(Market::new(&defs, village)),
+        _ => None,
+    };
+    let shop = market.is_some();
     let other = other.unwrap_or(&world.chest);
     let s = layout.cell;
     let (selected, hover, dragging) = (
@@ -112,29 +117,42 @@ pub(super) fn draw(
             .and_then(|n| Some((n, item(me, other, n)?)))
             .map(|(n, (id, u))| {
                 let name = &defs.0[&u.kind].name;
-                if shop && n >= SLOTS {
-                    let price = defs.price(u.kind).unwrap_or(0);
+                if let Some(market) = market.as_ref().filter(|_| n >= SLOTS) {
+                    let price = market.price(u.kind).unwrap_or(0);
+                    let usual = defs.0[&u.kind].buy.unwrap_or(0);
                     let bonus = match u.kind {
                         13 => "   +0.45 s to strike",
                         14 => "   Attracts trout and char",
                         _ => "",
                     };
-                    return format!("{name}   {} g   {price} kr{bonus}", u.grams);
+                    return format!(
+                        "{name}   {} g   {price} kr (usually {usual}){bonus}",
+                        u.grams
+                    );
                 }
                 if let Some(fish) = &defs.0[&u.kind].fish {
                     let cm = fish.length_cm(u.grams);
-                    let value = defs.worth(u).unwrap_or(0);
-                    let controls = if n < SLOTS {
+                    let usual = defs.worth(u).unwrap_or(0);
+                    let value = match &market {
+                        Some(market) => {
+                            format!("{} kr (usually {usual})", market.worth(u).unwrap_or(0))
+                        }
+                        None => format!("about {usual} kr"),
+                    };
+                    let controls = if n < SLOTS && !shop {
                         "  |  RMB hold/stow  Shift+RMB delete"
                     } else {
                         ""
                     };
-                    return format!("{name}  {} g  {cm:.1} cm  {value} kr{controls}", u.grams);
+                    return format!("{name}  {} g  {cm:.1} cm  {value}{controls}", u.grams);
                 }
                 let line = format!("{}  #{}   {} g   {}%", name, id, u.grams, u.condition);
                 line
             })
-            .unwrap_or_else(|| "Select a slot to inspect gear".into())
+            .unwrap_or_else(|| match &market {
+                Some(market) => market.board(),
+                None => "Select a slot to inspect gear".into(),
+            })
     };
     let highlight = || {
         if let Some(n) = hover {
@@ -247,7 +265,9 @@ pub(super) fn draw(
                 ChildOf(root),
                 label(
                     pos(0., 3.18),
-                    if shop { "SHOP" } else { "SUPPLY CACHE" },
+                    market.as_ref().map_or("SUPPLY CACHE".into(), |market| {
+                        format!("{} SHOP", market.village.name().to_uppercase())
+                    }),
                     s * 0.29,
                     gold,
                 ),
@@ -256,8 +276,8 @@ pub(super) fn draw(
                 ChildOf(root),
                 label(
                     pos(5.96, 3.2),
-                    if shop {
-                        format!("Your fish: {} kr", defs.catch(&me.pack))
+                    if let Some(market) = &market {
+                        format!("Your fish: {} kr", market.catch(&me.pack))
                     } else {
                         format!("{:.2} / 60 kg", world.chest.grams() as f32 / 1000.)
                     },
@@ -266,11 +286,13 @@ pub(super) fn draw(
                 ),
             ));
         }
+        // Lines with prices are longer.
+        let size = if shop { 0.215 } else { 0.25 };
         grid.details = Some(
             commands
                 .spawn((
                     ChildOf(root),
-                    label(pos(0., footer), describe(), s * 0.25, white),
+                    label(pos(0., footer), describe(), s * size, white),
                 ))
                 .id(),
         );
@@ -336,7 +358,7 @@ pub(super) fn draw(
             }
             let bag = if n < SLOTS { &me.pack } else { other };
             let count = bag.0.values().filter(|v| v.slot == u.slot).count();
-            if shop && n >= SLOTS {
+            if let Some(market) = market.as_ref().filter(|_| n >= SLOTS) {
                 commands.spawn((
                     ChildOf(root),
                     rect(p + Vec2::new(0., s * 0.68), s - 3., s * 0.28),
@@ -346,7 +368,7 @@ pub(super) fn draw(
                     ChildOf(root),
                     label(
                         p + Vec2::new(s * 0.08, s * 0.69),
-                        format!("{} kr", defs.price(u.kind).unwrap_or(0)),
+                        format!("{} kr", market.price(u.kind).unwrap_or(0)),
                         s * 0.215,
                         gold,
                     ),

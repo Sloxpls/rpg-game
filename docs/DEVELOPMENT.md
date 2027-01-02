@@ -122,6 +122,8 @@ Use the [M1.01 package map](../ENGINE_MIGRATION_PLAN.md#step-2-package-move) as 
 
 Every package under `engine/` and `sandbox/` sits two levels below the root. The binary resolves `config/`, `content/` and `assets/` from the working directory. Cargo runs package tests from their package directories. Several tests use `../../` and hidden-window probes set the working directory relative to `CARGO_MANIFEST_DIR`. Keep both directory depths intact. The launchers, CI exclusions and profiler also rely on package names.
 
+After changes to villages, houses, the shop or the map, run `cargo test --locked -p game_app --bin game_app village_window -- --ignored` and inspect `target/village-*.png`.
+
 ## Graphics quality probes
 
 ### Winter Valley sky

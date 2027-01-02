@@ -124,7 +124,7 @@ impl Garage<'_, '_> {
 
     /// The nearest machine that a player on foot can work on.
     pub fn nearest(&self, at: Vec3) -> Option<u8> {
-        let reach = if target(at) == Some(Target::Service) {
+        let reach = if camp(at) == Some(Target::Service) {
             YARD
         } else {
             REACH

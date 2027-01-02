@@ -1,5 +1,7 @@
 # 020 · Village, shop and three species
 
+[Decision 024](024-villages.md) adds more villages and replaces the fixed prices and the open counter described here.
+
 **Approved by the owner on 2027-01-01** as step V0.1.6. The place, species and prices below are defaults that playing can change.
 
 ## What

@@ -54,19 +54,31 @@ impl Gait {
     }
 }
 
+/// Someone who lives here, built like a player but dressed for indoors. They look along -Z.
+#[derive(Component, Clone)]
+pub struct Figure {
+    pub coat: Color,
+    pub hat: Color,
+    pub hair: Color,
+    pub beard: bool,
+}
+
 #[derive(Component)]
 enum Joint {
     Limb(f32, f32),
     Torso,
 }
 
+type Newcomer<'a> = (Entity, &'a Transform, Option<&'a Figure>);
+type Arrived = Or<(Added<Player>, Added<Figure>)>;
+
 fn avatar(
     mut commands: Commands,
-    players: Query<(Entity, &Transform), Added<Player>>,
+    players: Query<Newcomer, Arrived>,
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
 ) {
-    for (player, transform) in &players {
+    for (player, transform, figure) in &players {
         commands.entity(player).insert((
             Visibility::default(),
             Gait {
@@ -77,7 +89,7 @@ fn avatar(
             },
         ));
         let suit = materials.add(Color::srgb(0.09, 0.16, 0.28));
-        let jacket = materials.add(Color::srgb(1., 0.43, 0.055));
+        let jacket = materials.add(figure.map_or(Color::srgb(1., 0.43, 0.055), |f| f.coat));
         let helmet = materials.add(Color::srgb(0.96, 0.95, 0.88));
         let torso = commands
             .spawn((
@@ -107,27 +119,50 @@ fn avatar(
             Vec3::Y * 0.29,
             &jacket,
         );
-        part(
-            torso,
-            Vec3::new(0.4, 0.4, 0.42),
-            0.17,
-            Vec3::Y * 0.84,
-            &helmet,
-        );
-        part(
-            torso,
-            Vec3::new(0.34, 0.16, 0.10),
-            0.05,
-            Vec3::new(0., 0.86, -0.185),
-            &glass,
-        );
-        part(
-            torso,
-            Vec3::new(0.36, 0.44, 0.18),
-            0.07,
-            Vec3::new(0., 0.32, 0.24),
-            &suit,
-        );
+        if let Some(figure) = figure {
+            let skin = materials.add(Color::srgb(0.80, 0.56, 0.43));
+            let hat = materials.add(figure.hat);
+            let hair = materials.add(figure.hair);
+            let apron = materials.add(Color::srgb(0.80, 0.77, 0.68));
+            for (size, round, at, mat) in [
+                ([0.29, 0.34, 0.31], 0.11, [0., 0.78, 0.], &skin),
+                ([0.33, 0.20, 0.35], 0.09, [0., 0.94, 0.01], &hat),
+                ([0.35, 0.07, 0.37], 0.03, [0., 0.87, 0.01], &hat),
+                ([0.31, 0.20, 0.14], 0.06, [0., 0.76, 0.11], &hair),
+                ([0.06, 0.07, 0.07], 0.03, [0., 0.77, -0.17], &skin),
+                ([0.035, 0.045, 0.02], 0.01, [-0.065, 0.82, -0.152], &glass),
+                ([0.035, 0.045, 0.02], 0.01, [0.065, 0.82, -0.152], &glass),
+                ([0.40, 0.62, 0.03], 0.01, [0., 0.20, -0.175], &apron),
+            ] {
+                part(torso, size.into(), round, at.into(), mat);
+            }
+            if figure.beard {
+                let size = Vec3::new(0.25, 0.17, 0.12);
+                part(torso, size, 0.05, Vec3::new(0., 0.67, -0.12), &hair);
+            }
+        } else {
+            part(
+                torso,
+                Vec3::new(0.4, 0.4, 0.42),
+                0.17,
+                Vec3::Y * 0.84,
+                &helmet,
+            );
+            part(
+                torso,
+                Vec3::new(0.34, 0.16, 0.10),
+                0.05,
+                Vec3::new(0., 0.86, -0.185),
+                &glass,
+            );
+            part(
+                torso,
+                Vec3::new(0.36, 0.44, 0.18),
+                0.07,
+                Vec3::new(0., 0.32, 0.24),
+                &suit,
+            );
+        }
         for side in [-1., 1.] {
             for (x, y, length, sign, mat) in [
                 (0.15, 0.81, 0.81, side, &suit),

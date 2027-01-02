@@ -169,7 +169,7 @@ impl WorldState {
         let sled = machine.and_then(|id| self.sleds.get_mut(&id));
         m.success = if request as u8 == SERVICE {
             let mut changed = false;
-            if target(at) == Some(Target::Service) {
+            if camp(at) == Some(Target::Service) {
                 for can in m.pack.0.values_mut().filter(|u| u.kind == CAN) {
                     changed |= can.condition < 100;
                     can.condition = 100;

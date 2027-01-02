@@ -1,4 +1,4 @@
-use super::{land::*, sector, village::VILLAGE};
+use super::{land::*, sector, village};
 use bevy::{
     asset::RenderAssetUsages,
     prelude::*,
@@ -68,6 +68,8 @@ fn open(commands: &mut Commands, atlas: &mut Atlas, images: &mut Assets<Image>) 
                 height: percent(100),
                 align_items: AlignItems::Center,
                 justify_content: JustifyContent::Center,
+                // Stay clear of the item bar.
+                padding: UiRect::bottom(px(70)),
                 ..default()
             },
             BackgroundColor(Color::srgba(0.015, 0.046, 0.072, 0.74)),
@@ -94,8 +96,8 @@ fn open(commands: &mut Commands, atlas: &mut Atlas, images: &mut Assets<Image>) 
                     card.spawn((
                         ImageNode::new(atlas.texture.clone()),
                         Node {
-                            width: Val::VMin(66.),
-                            height: Val::VMin(66.),
+                            width: Val::VMin(61.),
+                            height: Val::VMin(61.),
                             ..default()
                         },
                     ));
@@ -206,7 +208,7 @@ fn marker(data: &mut [u8], pos: Vec2, forward: Vec2, local: bool) {
     }
 }
 
-/// A square for the village. Beyond the map it stays at the edge in its direction.
+/// A square for a village. Beyond the map it stays at the edge in its direction.
 fn sign(data: &mut [u8], pos: Vec2) {
     let limit = WIDTH as f32 / 2. - 7.;
     let out = pos - Vec2::splat(WIDTH as f32 / 2.);
@@ -222,12 +224,15 @@ fn sign(data: &mut [u8], pos: Vec2) {
     }
 }
 
-/// Distance and compass direction to the village.
-fn heading(here: Vec2) -> String {
-    let way = VILLAGE - here;
-    let eighth = (way.x.atan2(-way.y) / std::f32::consts::FRAC_PI_4).round() as i32;
-    let name = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"][eighth.rem_euclid(8) as usize];
-    format!("Village {:.1} km {name}", way.length() / 1000.)
+/// Names, distances and compass directions of the closest villages.
+fn headings(seed: u32, here: Vec2) -> String {
+    let all = village::closest(seed, here).into_iter().map(|village| {
+        let way = village.at - here;
+        let eighth = (way.x.atan2(-way.y) / std::f32::consts::FRAC_PI_4).round() as i32;
+        let name = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"][eighth.rem_euclid(8) as usize];
+        format!("{} {:.1} km {name}", village.name(), way.length() / 1000.)
+    });
+    all.collect::<Vec<_>>().join("    /    ")
 }
 
 pub(super) fn update(
@@ -273,19 +278,21 @@ pub(super) fn update(
     };
     data.copy_from_slice(&atlas.base);
     let on_map = |at: Vec2| (at - centre) / METRES + Vec2::splat(WIDTH as f32 / 2.);
-    sign(data, on_map(VILLAGE));
+    for village in village::closest(seed, here) {
+        sign(data, on_map(village.at));
+    }
     for (actor, local) in &players {
         let pixel = on_map(actor.translation.xz());
         marker(data, pixel, actor.forward().xz().normalize_or_zero(), local);
     }
     if let Some(caption) = atlas.caption {
         commands.entity(caption).insert(Text::new(format!(
-            "{}    /    E {:.0}    N {:.0}    /    {:.0} m    /    {}",
+            "{}    /    E {:.0}    N {:.0}    /    {:.0} m\n{}",
             biome(seed, here, height(seed, here)).name(),
             here.x,
             -here.y,
             pose.translation.y,
-            heading(here)
+            headings(seed, here)
         )));
     }
 }
@@ -304,6 +311,16 @@ fn atlas_matches_lake_and_clips_remote_markers() {
         .filter(|i| map[i * 4..i * 4 + 3] == HOUSES)
         .collect();
     assert!(marked.len() == 49 && marked.iter().all(|i| i / (WIDTH as usize) < 12));
-    assert_eq!(heading(VILLAGE + Vec2::Y * 1234.), "Village 1.2 km N");
-    assert_eq!(heading(VILLAGE + Vec2::NEG_ONE * 100.), "Village 0.1 km SE");
+    let home = village::home(DEFAULT_SEED);
+    for (away, expected) in [
+        (Vec2::Y * 1234., "1.2 km N"),
+        (Vec2::NEG_ONE * 100., "0.1 km SE"),
+    ] {
+        let text = headings(DEFAULT_SEED, home.at + away);
+        assert!(
+            text.contains(&format!("{} {expected}", home.name())),
+            "{text}"
+        );
+        assert_eq!(text.matches(" km ").count(), 3);
+    }
 }

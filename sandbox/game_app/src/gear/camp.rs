@@ -58,7 +58,7 @@ impl WorldState {
             return false;
         }
         let id = (request as u32) >> 8;
-        m.success = match (target(at), request as u32) {
+        m.success = match (super::places::camp(at), request as u32) {
             (_, op) if matches!(op as u8, HOLD | RELEASE) && at.is_finite() => {
                 if !m
                     .pack

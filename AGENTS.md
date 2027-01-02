@@ -18,7 +18,7 @@ Find the task below and open those files first. Then follow imports as needed. D
 | Fishing and lakes | `app/gear/fishing.rs`, `app/wilds/lakes.rs`, looks in `app/gear/fishing/view.rs` | `fishing`, `lakes` |
 | Items, weights and prices | `content/items.ron`, `app/gear/items.rs` | `gear::` |
 | Backpack window | `app/gear/inventory.rs`, `app/gear/grid.rs`, `app/gear/slots.rs`, `app/gear/icons.rs` | `gear::` |
-| Shop and village | `app/gear/shop.rs`, `app/wilds/village.rs`, decision 020 | `shop`, `village` |
+| Shop and village | `app/gear/shop.rs`, `app/wilds/village.rs` (places, names), `app/wilds/village/house.rs`, `app/wilds/village/keeper.rs`, decisions 020 and 024 | `shop`, `village` |
 | Fuel, belt and damage | `app/gear/upkeep.rs`, `app/gear/upkeep/meters.rs`, `config/upkeep.ron`, decision 019 | `gear::upkeep` |
 | Woodpile and supply cache | `app/gear/camp.rs`, `app/gear/places.rs` | `gear::camp` |
 | Gear keys, hint and sync | `app/gear/input.rs`, `app/gear/hint.rs`, `app/gear/session.rs`, `app/gear/action.rs` | `gear::` |

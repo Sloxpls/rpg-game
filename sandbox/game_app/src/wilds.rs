@@ -43,6 +43,7 @@ impl Plugin for WildsPlugin {
                 weather::advance.before(share::exchange),
                 share::exchange,
                 carve.after(share::exchange),
+                village::greet,
             )
                 .run_if(in_state(Phase::Sandbox)),
         )
@@ -211,6 +212,14 @@ fn stream(
             let part = (ChildOf(id), mesh, MeshMaterial3d(material));
             Some(commands.spawn(part).id())
         });
+        village::furnish(
+            &mut commands,
+            &mut meshes,
+            &world.surfaces.glow,
+            id,
+            seed,
+            key,
+        );
         land.snow = snow;
         // A chunk that was driven on earlier shows its tracks again.
         land.stale = trails.as_ref().is_some_and(|trails| {

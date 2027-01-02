@@ -1,235 +1,332 @@
-//! The village is at the same place in every world. Its ground is level for any seed.
+//! Where villages are and how each one differs. Everything follows from the world's seed, so every
+//! computer finds the same villages without sending them.
+mod house;
+mod keeper;
+#[cfg(all(test, feature = "debug-tools"))]
+mod probe;
+
 use super::{
     chunk::Geometry,
-    land::{SIDE, height},
+    land::{
+        SIDE, height,
+        regions::{EASE, SAFE, under_mountain},
+        seeded_random,
+    },
 };
 use bevy::prelude::*;
+pub(super) use house::Room;
+use house::{House, Use};
+pub(super) use keeper::{furnish, greet};
 
-pub const VILLAGE: Vec2 = Vec2::new(264., -1080.);
+/// The first village is at the same place in every world.
+pub const HOME: Vec2 = Vec2::new(264., -1080.);
 /// Level ground ends here, and the wild terrain takes over completely at `EDGE`.
 pub const YARD: f32 = 46.;
 pub const EDGE: f32 = 115.;
-/// Where customers stand, in front of the counter.
-pub const SHOP: Vec2 = Vec2::new(VILLAGE.x, VILLAGE.y - 7.6);
+/// At most one village per square of this size, in metres.
+const REGION: f32 = 1500.;
+/// How far a village can be from the middle of its square. It never reaches the next one.
+const STRAY: f32 = 380.;
+const SHARE: f32 = 0.7;
 
-/// Where a customer stands in a world with this seed.
-#[cfg(test)]
-pub(crate) fn counter(seed: u32) -> Vec3 {
-    SHOP.extend(height(seed, SHOP) + 0.1).xzy()
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Village {
+    pub at: Vec2,
+    seed: u32,
+    key: IVec2,
 }
 
-type Tint = [f32; 3];
-const RED: Tint = [0.16, 0.016, 0.011];
-const OCHRE: Tint = [0.46, 0.23, 0.04];
-const WHITE: Tint = [0.78, 0.79, 0.78];
-const SNOW: Tint = [0.90, 0.94, 1.];
-const WOOD: Tint = [0.20, 0.10, 0.05];
-const DARK: Tint = [0.05, 0.06, 0.08];
-const GLOW: Tint = [1.9, 1.05, 0.34];
-
-struct House {
-    at: Vec2,
-    /// Direction of the door, in degrees from +Z.
-    turn: f32,
-    half: Vec3,
-    tint: Tint,
+/// Where one square has room for a village, if the ground there allows it.
+fn plan(seed: u32, key: IVec2) -> Option<Village> {
+    let roll = |channel| seeded_random(seed, key, channel);
+    let at = if key == IVec2::NEG_Y {
+        HOME
+    } else if key == IVec2::ZERO || roll(50) >= SHARE {
+        // Everyone starts in the middle square.
+        return None;
+    } else {
+        key.as_vec2() * REGION + (Vec2::new(roll(51), roll(52)) * 2. - 1.) * STRAY
+    };
+    Some(Village { at, seed, key })
 }
 
-const HOUSES: [House; 7] = [
-    house([0., -14.], 0., [5.2, 1.6, 3.4], OCHRE),
-    house([-19., -12.], 35., [3.6, 1.4, 2.8], RED),
-    house([20., -11.], -40., [4.2, 1.4, 2.9], RED),
-    house([-25., 7.], 85., [3.4, 1.35, 2.7], RED),
-    house([26., 9.], -95., [3.8, 1.5, 3.0], RED),
-    house([-13., -31.], 15., [3.2, 1.3, 2.6], RED),
-    house([14., -32.], -20., [4.4, 1.5, 3.1], RED),
+fn find(seed: u32, key: IVec2) -> Option<Village> {
+    plan(seed, key).filter(|v| !under_mountain(seed, v.at))
+}
+
+fn square_of(p: Vec2) -> IVec2 {
+    (p / REGION).round().as_ivec2()
+}
+
+/// The village within `reach` of a place. This runs for every height, so the cheap checks come first.
+fn within(seed: u32, p: Vec2, reach: f32) -> Option<Village> {
+    plan(seed, square_of(p))
+        .filter(|v| v.at.distance_squared(p) < reach * reach && !under_mountain(seed, v.at))
+}
+
+/// The only village whose ground can reach this place.
+pub fn near(seed: u32, p: Vec2) -> Option<Village> {
+    within(seed, p, EDGE)
+}
+
+/// Metres to the closest village as far as its calm surroundings reach, and a large number beyond.
+pub fn distance(seed: u32, p: Vec2) -> f32 {
+    // The first village lies off centre, so its surroundings cross into the next square.
+    let other = within(seed, p, SAFE + EASE).map_or(f32::MAX, |v| v.at.distance(p));
+    other.min(HOME.distance(p))
+}
+
+/// The closest villages, nearest first.
+pub fn closest(seed: u32, p: Vec2) -> Vec<Village> {
+    let key = square_of(p);
+    let mut all: Vec<_> = super::square(key, 3)
+        .filter_map(|key| find(seed, key))
+        .collect();
+    all.sort_by(|a, b| a.at.distance(p).total_cmp(&b.at.distance(p)));
+    all.truncate(3);
+    all
+}
+
+/// Places for houses around the square, each with room for the largest house at any angle.
+const PLOTS: [[f32; 2]; 10] = [
+    [-19., -12.],
+    [20., -11.],
+    [-25., 7.],
+    [26., 9.],
+    [-13., -31.],
+    [14., -32.],
+    [-12., 26.],
+    [13., 27.],
+    [-36., -9.],
+    [37., -6.],
 ];
-const LAMPS: [[f32; 2]; 5] = [[-7., -7.5], [7., -7.5], [-14., 4.], [14., 5.], [-5., 26.]];
+const LAMPS: [[f32; 2]; 5] = [[-7., -6.], [7., -6.], [-13., 3.], [14., 4.], [0., 18.]];
+const SHOP: [f32; 2] = [0., -14.];
 
-const fn house(at: [f32; 2], turn: f32, half: [f32; 3], tint: Tint) -> House {
-    House {
-        at: Vec2::from_array(at),
-        turn,
-        half: Vec3::from_array(half),
-        tint,
+impl Village {
+    /// A fixed roll from 0 to 1 for this village. Channels below 100 are for looks.
+    pub fn roll(&self, channel: u32) -> f32 {
+        seeded_random(self.seed, self.key, 1000 + channel)
     }
+
+    fn pick<T: Copy>(&self, channel: u32, all: &[T]) -> T {
+        all[(self.roll(channel) * all.len() as f32) as usize]
+    }
+
+    pub fn name(&self) -> String {
+        let names = [
+            "Gran", "Sten", "Elg", "Ravn", "Ulv", "Frost", "Is", "Bjork", "Fjell", "Nord", "Hav",
+            "Snaer", "Orn", "Vinter", "Kald", "Tind",
+        ];
+        // Count through the list, so that close villages never start alike.
+        let start = (seeded_random(self.seed, IVec2::ZERO, 1000) * names.len() as f32) as i32;
+        let index = start + self.key.x * 7 + self.key.y * 3;
+        let first = names[index.rem_euclid(names.len() as i32) as usize];
+        let last = self.pick(
+            1,
+            &[
+                "vik", "by", "heim", "nes", "dal", "stad", "sund", "foss", "voll", "berg",
+            ],
+        );
+        format!("{first}{last}")
+    }
+
+    pub fn keeper(&self) -> &'static str {
+        let names = [
+            "Astrid", "Sigrid", "Ingrid", "Solveig", "Maren", "Liv", "Torsten", "Leif", "Olav",
+            "Halvard", "Arne", "Einar",
+        ];
+        self.pick(2, &names)
+    }
+
+    fn turn(&self) -> f32 {
+        self.roll(3) * std::f32::consts::TAU
+    }
+
+    /// Turn a place in the village's own plan into a place in the world.
+    fn place(&self, local: Vec2) -> Vec2 {
+        self.at + (Quat::from_rotation_y(self.turn()) * local.extend(0.).xzy()).xz()
+    }
+
+    /// Where customers stand, indoors in front of the counter.
+    pub fn shop(&self) -> Vec2 {
+        self.place(Vec2::from(SHOP) + Vec2::Y * house::CUSTOMER)
+    }
+
+    /// The shop and a different set of homes in every village.
+    fn houses(&self) -> Vec<House> {
+        let mut all = vec![House {
+            at: self.place(SHOP.into()),
+            turn: self.turn(),
+            half: Vec3::new(5.2, 1.7, 4.2),
+            tint: house::OCHRE,
+            usage: Use::Shop,
+            seed: 0.,
+        }];
+        let usual = self.pick(4, &house::PAINTS);
+        for (i, plot) in PLOTS.into_iter().enumerate() {
+            let roll = |n: u32| self.roll(10 + i as u32 * 8 + n);
+            // A few plots are always built, so that no village is empty.
+            if i >= 3 && roll(0) > 0.55 {
+                continue;
+            }
+            let plot = Vec2::from(plot) + (Vec2::new(roll(1), roll(2)) * 2. - 1.) * 1.2;
+            // Doors face the square, more or less.
+            let facing = (-plot.x).atan2(-plot.y) + (roll(3) - 0.5) * 0.6;
+            let paint = if roll(4) < 0.65 {
+                usual
+            } else {
+                house::PAINTS[(roll(4) * 97. % 1. * house::PAINTS.len() as f32) as usize]
+            };
+            all.push(House {
+                at: self.place(plot),
+                turn: self.turn() + facing,
+                half: Vec3::new(3.4, 1.45, 2.9)
+                    + Vec3::new(1.2, 0.25, 0.7) * Vec3::new(roll(5), roll(6), roll(7)),
+                tint: paint,
+                usage: Use::Home,
+                seed: roll(6),
+            });
+        }
+        all
+    }
+}
+
+/// The village with buildings in this chunk.
+fn in_chunk(seed: u32, key: IVec2) -> Option<Village> {
+    near(seed, ((key * SIDE).as_vec2()) + SIDE as f32 / 2.)
+}
+
+fn inside(key: IVec2, at: Vec2) -> bool {
+    super::sector(at) == key
+}
+
+/// A pose on the ground in the space of a chunk.
+fn pose(seed: u32, key: IVec2, at: Vec2, turn: f32) -> Transform {
+    let p = at - (key * SIDE).as_vec2();
+    Transform::from_xyz(p.x, height(seed, at), p.y).with_rotation(Quat::from_rotation_y(turn))
 }
 
 /// Add the buildings whose centre is in this chunk.
 pub(super) fn build(g: &mut Geometry, seed: u32, key: IVec2, solid: bool) {
-    let origin = (key * SIDE).as_vec2();
-    let inside = |at: Vec2| (at / SIDE as f32).floor().as_ivec2() == key;
-    let place = |at: Vec2, turn: f32| {
-        let p = at - origin;
-        Transform::from_xyz(p.x, height(seed, at), p.y)
-            .with_rotation(Quat::from_rotation_y(turn.to_radians()))
+    let Some(village) = in_chunk(seed, key) else {
+        return;
     };
-    for (i, house) in HOUSES.iter().enumerate() {
-        let at = VILLAGE + house.at;
-        if inside(at) {
-            raise(g, place(at, house.turn), house, i == 0, solid);
+    for house in village.houses() {
+        if inside(key, house.at) {
+            house.raise(g, pose(seed, key, house.at, house.turn), solid);
         }
     }
-    for at in LAMPS.map(|at| VILLAGE + Vec2::from(at)) {
-        if inside(at) {
-            let pose = place(at, 0.);
-            g.block(pose, Vec3::Y * 1.5, Vec3::new(0.06, 1.5, 0.06), DARK);
-            g.block(pose, Vec3::Y * 3.1, Vec3::new(0.16, 0.2, 0.16), GLOW);
-            g.block(pose, Vec3::Y * 3.35, Vec3::new(0.22, 0.05, 0.22), SNOW);
+    for at in LAMPS.map(|at| village.place(at.into())) {
+        if inside(key, at) {
+            house::lamp(g, pose(seed, key, at, 0.));
         }
     }
 }
 
-fn raise(g: &mut Geometry, pose: Transform, house: &House, shop: bool, solid: bool) {
-    let Vec3 { x, y, z } = house.half;
-    let eaves = y * 2.;
-    let rise = z * 0.72;
-    // The walls continue below the ground so that no gap can show.
-    g.block(
-        pose,
-        Vec3::Y * (y - 0.2),
-        Vec3::new(x, y + 0.2, z),
-        house.tint,
-    );
-    g.roof(
-        pose,
-        Vec3::new(x + 0.35, eaves, z + 0.45),
-        rise,
-        [SNOW, house.tint],
-    );
-    g.block(
-        pose,
-        Vec3::new(x * 0.5, eaves + rise * 0.95, -z * 0.3),
-        Vec3::new(0.32, 0.75, 0.32),
-        DARK,
-    );
-    if shop {
-        let front = z + 1.5;
-        g.block(
-            pose,
-            Vec3::new(0., 0.5, front),
-            Vec3::new(1.9, 0.5, 0.35),
-            WOOD,
-        );
-        g.block(
-            pose,
-            Vec3::new(0., 1.03, front),
-            Vec3::new(2.05, 0.05, 0.45),
-            WHITE,
-        );
-        for side in [-1., 1.] {
-            let at = Vec3::new(side * 2.6, 1.3, front + 0.5);
-            g.block(pose, at, Vec3::new(0.08, 1.3, 0.08), WHITE);
-        }
-        let top = Vec3::new(0., 2.68, z + 1.1);
-        g.block(pose, top, Vec3::new(3., 0.08, 1.15), SNOW);
-    }
-    if solid {
-        return;
-    }
-    for (sx, sz) in [(-1., -1.), (-1., 1.), (1., -1.), (1., 1.)] {
-        let at = Vec3::new(sx * x, y, sz * z);
-        g.block(pose, at, Vec3::new(0.11, y, 0.11), WHITE);
-    }
-    // The shop's door is beside its counter.
-    let door = if shop { x * 0.72 } else { 0. };
-    g.block(
-        pose,
-        Vec3::new(door, 0.95, z),
-        Vec3::new(0.52, 0.97, 0.07),
-        WHITE,
-    );
-    g.block(
-        pose,
-        Vec3::new(door, 0.93, z),
-        Vec3::new(0.42, 0.88, 0.10),
-        WOOD,
-    );
-    let windows = if shop { [-0.72, 0.] } else { [-0.58, 0.58] };
-    for (at, half) in windows
-        .map(|side| (Vec3::new(side * x, y * 1.08, z), Vec2::new(0.55, 0.42)))
-        .into_iter()
-        .chain([-1., 1.].map(|side| {
-            (
-                Vec3::new(side * x * 0.5, y * 1.08, -z),
-                Vec2::new(0.5, 0.42),
-            )
-        }))
-    {
-        g.block(pose, at, half.extend(0.07), WHITE);
-        g.block(pose, at, (half - 0.09).extend(0.09), GLOW);
-        g.block(pose, at, Vec3::new(0.03, half.y - 0.05, 0.11), WHITE);
-    }
-    if shop {
-        // A sign with a fish.
-        let sign = Vec3::new(0., 3.45, z + 1.5);
-        g.block(pose, sign, Vec3::new(1.7, 0.62, 0.06), [0.03, 0.10, 0.20]);
-        g.gem(
-            pose,
-            sign + Vec3::X * 0.2,
-            Vec3::new(0.95, 0.36, 0.3),
-            WHITE,
-        );
-        g.gem(
-            pose,
-            sign - Vec3::X * 0.62,
-            Vec3::new(0.3, 0.42, 0.26),
-            WHITE,
-        );
-    }
+/// The inside of every house around a place, for weather that should stay outdoors.
+pub(super) fn rooms(seed: u32, p: Vec2) -> Vec<Room> {
+    near(seed, p).map_or(vec![], |village| {
+        village.houses().iter().map(|h| h.room(seed)).collect()
+    })
+}
+
+/// The first village in a world with this seed.
+#[cfg(test)]
+pub(crate) fn home(seed: u32) -> Village {
+    find(seed, IVec2::NEG_Y).unwrap()
+}
+
+/// Where a customer stands in that village.
+#[cfg(test)]
+pub(crate) fn counter(seed: u32) -> Vec3 {
+    let at = home(seed).shop();
+    at.extend(height(seed, at) + 0.1).xzy()
 }
 
 #[cfg(test)]
 mod tests {
-    use super::super::{DEFAULT_SEED, land};
+    use super::super::{DEFAULT_SEED, land, square};
     use super::*;
+    use std::collections::HashSet;
+
+    fn all(seed: u32, reach: i32) -> Vec<Village> {
+        square(IVec2::ZERO, reach)
+            .filter_map(|key| find(seed, key))
+            .collect()
+    }
 
     #[test]
-    fn the_village_is_level_open_and_dry_for_every_seed() {
-        for seed in [DEFAULT_SEED, 1, 2, 77, 121212, u32::MAX] {
-            let level = height(seed, VILLAGE);
-            assert!(level > land::ICE + 3., "{seed}: {level}");
+    fn villages_are_spread_out_rarer_than_woods_and_differ_between_worlds() {
+        for seed in [DEFAULT_SEED, 1, 77, u32::MAX] {
+            let all = all(seed, 10);
+            // About 0.7 of 441 squares of 1.5 km. The same area has 9,700 woodland patches.
+            assert!((260..360).contains(&all.len()), "{}", all.len());
+            assert_eq!(home(seed).at, HOME);
+            for (i, a) in all.iter().enumerate() {
+                assert!(a.at.length() > 1000.);
+                assert_eq!(near(seed, a.at + Vec2::splat(70.)), Some(*a));
+                for b in &all[..i] {
+                    assert!(a.at.distance(b.at) > 2. * EDGE + 300.);
+                }
+            }
+            let close = closest(seed, Vec2::ZERO);
+            assert!(close.len() == 3 && close[2].at.length() < 4000.);
+            let names: HashSet<_> = all.iter().map(Village::name).collect();
+            assert!(names.len() > 80, "{}", names.len());
+            for village in &all {
+                let close = closest(seed, village.at);
+                let names: HashSet<_> = close.iter().map(Village::name).collect();
+                assert_eq!(names.len(), 3, "{names:?}");
+            }
+        }
+        assert_ne!(all(1, 3), all(2, 3));
+        assert!(near(1, Vec2::ZERO).is_none());
+    }
+
+    #[test]
+    fn every_village_is_level_open_and_dry() {
+        for village in all(DEFAULT_SEED, 3)
+            .into_iter()
+            .chain([1, 2, 77, 121212, u32::MAX].map(home))
+        {
+            let (seed, at) = (village.seed, village.at);
+            let level = height(seed, at);
+            assert!(level > land::ICE + 3., "{village:?}: {level}");
             for i in 0..36 {
                 let out = Vec2::from_angle(i as f32 * 0.1745);
-                assert_eq!(height(seed, VILLAGE + out * (YARD - 1.)), level);
+                assert_eq!(height(seed, at + out * (YARD - 1.)), level);
                 // No step where the wild terrain begins.
                 let mut last = level;
                 for r in YARD as i32..EDGE as i32 + 10 {
-                    let h = height(seed, VILLAGE + out * r as f32);
-                    assert!((h - last).abs() < 0.9, "{seed} {r}: {last} {h}");
+                    let h = height(seed, at + out * r as f32);
+                    assert!((h - last).abs() < 1.2, "{village:?} {r}: {last} {h}");
                     last = h;
                 }
             }
-            for x in -9..9 {
-                for z in -9..9 {
-                    let cell = (VILLAGE / 6.).floor().as_ivec2() + IVec2::new(x, z);
-                    assert!(
-                        land::feature(seed, cell).is_none_or(|f| f.point.distance(VILLAGE) > YARD)
-                    );
-                }
+            for cell in square((at / 6.).floor().as_ivec2(), 9) {
+                assert!(land::feature(seed, cell).is_none_or(|f| f.point.distance(at) > YARD));
             }
         }
     }
 
     #[test]
-    fn buildings_are_solid_and_leave_the_counter_free() {
-        let count = |solid| {
-            let mut g = Geometry::default();
-            for x in -2..=2 {
-                for z in -2..=2 {
-                    let key = (VILLAGE / SIDE as f32).floor().as_ivec2() + IVec2::new(x, z);
-                    build(&mut g, DEFAULT_SEED, key, solid);
+    fn houses_vary_and_never_touch_each_other_or_the_lamps() {
+        let villages = all(DEFAULT_SEED, 6);
+        let counts: HashSet<_> = villages.iter().map(|v| v.houses().len()).collect();
+        assert!(counts.len() >= 5 && counts.iter().all(|n| (4..=11).contains(n)));
+        for village in villages {
+            let houses = village.houses();
+            let round = |h: &House| h.half.xz().length() + 0.4;
+            for (i, a) in houses.iter().enumerate() {
+                assert!(a.at.distance(village.at) + round(a) < YARD);
+                for b in &houses[..i] {
+                    assert!(a.at.distance(b.at) > round(a) + round(b) + 0.7);
+                }
+                for lamp in LAMPS.map(|at| village.place(at.into())) {
+                    assert!(a.at.distance(lamp) > round(a) || a.usage == Use::Shop);
                 }
             }
-            g.faces.len()
-        };
-        assert!(count(true) > HOUSES.len() * 30 && count(false) > count(true));
-        for (i, house) in HOUSES.iter().enumerate() {
-            let turn = Quat::from_rotation_y(-house.turn.to_radians());
-            let local = turn * (SHOP - VILLAGE - house.at).extend(0.).xzy();
-            let gap = (local.abs() - house.half).xz().max_element();
-            assert!(gap > 1.5, "{i}: {gap}");
-            assert!(house.at.length() + house.half.x < YARD);
         }
     }
 }

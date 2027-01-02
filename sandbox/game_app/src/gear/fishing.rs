@@ -385,7 +385,7 @@ pub fn hint(c: &WorldState, defs: &Catalog, m: &Member, at: Vec3) -> Option<Stri
             format!("H   Whack fish    {left} left")
         };
         return Some(format!(
-            "{}   {g} g   {length:.1} cm   {value} kr\n{instruction}",
+            "{}   {g} g   {length:.1} cm   about {value} kr\n{instruction}",
             d.name
         ));
     }

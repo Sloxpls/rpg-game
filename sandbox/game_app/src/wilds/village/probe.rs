@@ -1,0 +1,173 @@
+//! Pictures of two villages from outside and inside.
+use super::{
+    super::{DEFAULT_SEED, sky, weather},
+    *,
+};
+use crate::gear::Panel;
+use bevy::{
+    camera::visibility::VisibilitySystems,
+    render::view::screenshot::{Screenshot, save_to_disk},
+};
+use game_core::{MainCamera, Player};
+
+/// A fixed view from and towards places in the world, instead of the chase camera.
+#[derive(Resource, Default)]
+struct View(Option<[Vec3; 2]>);
+
+#[test]
+#[ignore = "requires a desktop GPU"]
+fn village_window() {
+    std::env::set_current_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/../..")).unwrap();
+    let mut app = crate::build_app(false).unwrap();
+    app.init_resource::<View>()
+        .insert_resource(bevy::time::TimeUpdateStrategy::ManualDuration(
+            std::time::Duration::from_secs_f64(1. / 60.),
+        ));
+    app.add_systems(
+        PreUpdate,
+        direct
+            .after(bevy::input::InputSystems)
+            .before(game_core::ReadActions),
+    );
+    app.add_systems(
+        PostUpdate,
+        (|view: Res<View>, mut camera: Query<&mut GlobalTransform, With<MainCamera>>| {
+            if let (Some([from, to]), Ok(mut camera)) = (view.0, camera.single_mut()) {
+                *camera = Transform::from_translation(from)
+                    .looking_at(to, Vec3::Y)
+                    .into();
+            }
+        })
+        .after(TransformSystems::Propagate)
+        .before(bevy::light::SimulationLightSystems::UpdateDirectionalLightCascades)
+        .before(VisibilitySystems::UpdateFrusta),
+    );
+    assert_eq!(app.run(), AppExit::Success);
+}
+
+fn direct(world: &mut World, mut frame: Local<u32>) {
+    *frame += 1;
+    let key = |world: &mut World, key, frame: u32, at: u32| {
+        let mut keys = world.resource_mut::<ButtonInput<KeyCode>>();
+        if frame == at {
+            keys.press(key);
+        } else if frame == at + 1 {
+            keys.release(key);
+        }
+    };
+    let frame = *frame;
+    key(world, KeyCode::Enter, frame, 7);
+    key(world, KeyCode::KeyE, frame, 60);
+    key(world, KeyCode::KeyF, frame, 300);
+    key(world, KeyCode::KeyI, frame, 320);
+    key(world, KeyCode::KeyM, frame, 340);
+    key(world, KeyCode::KeyM, frame, 355);
+    let seed = DEFAULT_SEED;
+    let [first, second] = [0, 1].map(|i| closest(seed, Vec2::ZERO)[i]);
+    let stand = |at: Vec2| at.extend(height(seed, at) + 0.1).xzy();
+    let put = |world: &mut World, at: Vec2| {
+        let mut players = world.query_filtered::<&mut Transform, With<Player>>();
+        players.single_mut(world).unwrap().translation = stand(at);
+    };
+    let above = |village: Village, up| {
+        let at = village.place(Vec2::new(14., 44.)).extend(0.).xzy();
+        let ground = Vec3::Y * height(seed, village.at);
+        [
+            at + ground + Vec3::Y * up,
+            stand(village.place(Vec2::new(0., -6.))),
+        ]
+    };
+    // A view in the plan of a house, from one corner to the other.
+    let within = |house: &House, from: Vec3, to: Vec3| {
+        let pose = Transform::from_translation(house.at.extend(height(seed, house.at)).xzy())
+            .with_rotation(Quat::from_rotation_y(house.turn));
+        [from, to].map(|at| pose * at)
+    };
+    let shop = &first.houses()[0];
+    let home = &first.houses()[1];
+    let view = match frame {
+        70 => {
+            assert!(sky::request_hour(world, 12).unwrap());
+            put(world, first.place(Vec2::new(0., 6.)));
+            Some(above(first, 15.))
+        }
+        190 => Some(within(
+            shop,
+            Vec3::new(3., 2.2, 15.),
+            Vec3::new(0., 1.6, 0.),
+        )),
+        210 => Some(within(
+            shop,
+            Vec3::new(3.6, 2.3, 3.4),
+            Vec3::new(-1.2, 1., -3.),
+        )),
+        230 => {
+            put(world, first.shop());
+            None
+        }
+        400 => Some(within(
+            home,
+            Vec3::new(2.4, 2.1, 2.3),
+            Vec3::new(-1., 0.7, -2.),
+        )),
+        420 => Some(within(
+            home,
+            Vec3::new(-2.4, 2.1, -2.),
+            Vec3::new(1., 0.7, 2.2),
+        )),
+        440 => {
+            put(world, home.at);
+            None
+        }
+        500 => {
+            assert!(weather::request(world, weather::Kind::Blizzard).unwrap());
+            return;
+        }
+        // The storm takes 15 seconds to build up.
+        1440 => Some(within(
+            home,
+            Vec3::new(2.4, 2.1, 2.3),
+            Vec3::new(-1., 0.9, 2.9),
+        )),
+        1460 => {
+            assert!(weather::request(world, weather::Kind::Clear).unwrap());
+            assert!(sky::request_hour(world, 23).unwrap());
+            put(world, first.place(Vec2::new(0., 6.)));
+            Some(above(first, 12.))
+        }
+        2400 => {
+            assert!(sky::request_hour(world, 12).unwrap());
+            put(world, second.place(Vec2::new(0., 6.)));
+            Some(above(second, 15.))
+        }
+        _ => {
+            let name = match frame {
+                185 => "outside",
+                205 => "shop-front",
+                225 => "shop-inside",
+                295 => "shop-chase",
+                318 => {
+                    assert!(world.resource::<Panel>().open);
+                    "shop-open"
+                }
+                350 => "map",
+                415 => "home-1",
+                435 => "home-2",
+                495 => "home-chase",
+                1455 => "storm-indoors",
+                2390 => "night",
+                2520 => "second",
+                2540 => {
+                    world.write_message(AppExit::Success);
+                    return;
+                }
+                _ => return,
+            };
+            world
+                .spawn(Screenshot::primary_window())
+                .observe(save_to_disk(format!("target/village-{name}.png")));
+            return;
+        }
+    };
+    world.resource_mut::<View>().0 = view;
+}

@@ -606,6 +606,7 @@ fn returning_profile_restores_gear_after_host_restart() {
         gear::{
             SaveFolder,
             items::{Catalog, Instance},
+            shop::Market,
         },
         wilds::village,
     };
@@ -705,7 +706,11 @@ fn returning_profile_restores_gear_after_host_restart() {
         .get_mut::<Window>(window)
         .unwrap()
         .set_cursor_position(None);
-    let worth = defs.worth(Instance::new(9, 4000)).unwrap();
+    let market = Market::new(
+        &defs,
+        village::home(h.world().resource::<WorldState>().seed),
+    );
+    let worth = market.worth(Instance::new(9, 4000)).unwrap();
     let shelf = defs.stock().0[&4].slot;
     // The host's idling machine makes it send the state now and then.
     until(&mut h, &mut g, |_, g| money(g) == 1);
@@ -728,7 +733,7 @@ fn returning_profile_restores_gear_after_host_restart() {
     g.world_mut()
         .resource_mut::<ButtonInput<MouseButton>>()
         .reset_all();
-    let left = worth + 1 - defs.price(4).unwrap();
+    let left = worth + 1 - market.price(4).unwrap();
     until(&mut h, &mut g, |_, g| money(g) == left);
     tap(&mut g, KeyCode::KeyI);
     stop(h, g);

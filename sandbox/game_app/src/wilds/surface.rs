@@ -16,6 +16,8 @@ pub struct Surfaces {
     pub snow: Handle<StandardMaterial>,
     pub ice: Handle<StandardMaterial>,
     pub props: Handle<StandardMaterial>,
+    /// Lamps, which shine in the dark.
+    pub glow: Handle<StandardMaterial>,
 }
 
 /// Value noise that repeats after `cells` steps along each axis.
@@ -166,6 +168,11 @@ pub fn create(images: &mut Assets<Image>, materials: &mut Assets<StandardMateria
         props: materials.add(StandardMaterial {
             perceptual_roughness: 0.9,
             reflectance: 0.25,
+            ..default()
+        }),
+        glow: materials.add(StandardMaterial {
+            base_color: Color::linear_rgb(1.9, 1.05, 0.34),
+            unlit: true,
             ..default()
         }),
     }

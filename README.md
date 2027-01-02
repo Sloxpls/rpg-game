@@ -63,7 +63,7 @@ Take the hand auger, ice rod and one jig from the supply cache. New worlds have 
 - A bite takes 20 to 60 seconds. Tap **J** once just after lowering the lure for a 1 to 40 second wait. Jigging later cuts up to 20 seconds off the remaining wait. Watch the lower left corner for the orange **BITE** cue and press **F** at once. You have 0.85 to 1.4 seconds with the basic rod, depending on the species. Striking early or late misses the fish.
 - Depth influences what bites. Pike prefer the shallows down to about 3.5 m and pull hard. Perch give quick taps, most often between 1.5 and 7 m. Whitefish nibble faintly and prefer deeper water. Perch and pike remain possible well below their preferred depths. All three live in the first lake.
 - Brown trout prefer 2.5 to 6 m and Arctic char prefer 8 to 24 m. The surveyed lake label shows which of these species is more common locally.
-- The village sells a glow jig (550 kr) that attracts trout and char and a carbon rod (1,500 kr) that adds 0.45 seconds to the strike window. Working upgrades in your backpack apply automatically and replace the basic gear.
+- Village shops sell a glow jig (usually 550 kr) that attracts trout and char and a carbon rod (usually 1,500 kr) that adds 0.45 seconds to the strike window. Working upgrades in your backpack apply automatically and replace the basic gear.
 - After the strike, tap **F** or **left-click** to reel. Stay by the hole. The catch goes straight into your hand. Tap **H** to whack it with the stick. Fish below 1 kg take four pulls and one hit, fish from 1 to under 3 kg take six pulls and two hits, and larger fish take eight pulls and three hits.
 - Press **K** to keep the fish or **G** to drop it at your feet. If your pack is full, the fish stays in hand. A new catch is saved only after you keep it or pick it up.
 - Drag a fish out of your pack onto empty space outside the slot grids to drop it. Either player can press **B** within 2 m to pick up the nearest fish. Up to 32 fish stay on the ground for five minutes of game time or until the session ends.
@@ -71,13 +71,16 @@ Take the hand auger, ice rod and one jig from the supply cache. New worlds have 
 - Walk away to stop.
 - Most fish are small. Each fish takes space in the backpack. Its saved weight determines the displayed length. Holes last until the host leaves the world.
 
-### Village and shop
+### Villages and shops
 
-The village lies 1.1 km north of the start, past the first lake. The map (**M**) marks it in purple and shows its distance and direction. Walk up to the counter of the yellow house and press **E** (**F** if a sled is within reach).
+The first village lies 1.1 km north of the start, past the first lake. More villages are spread over the wilderness, usually one to two kilometres apart. The map (**M**) marks the three closest in purple and shows their names, distances and directions.
 
-- The shop buys fish by weight and sells equipment at fixed prices. **Shift-click** or drag an item across to trade one. **Enter** sells all your fish. Hover over a fish to see its value.
+Every house has an open door and can be entered. The shop is the yellow house with a fish on its sign. Walk in, stand at the counter and press **E** (**F** if a sled is within reach) to trade with the shopkeeper.
+
+- The shop buys fish by weight and sells equipment. **Shift-click** or drag an item across to trade one. **Enter** sells all your fish.
+- Every village has its own prices, which stay the same in a world. The shop window lists what it pays per kilo. Hover over an item to compare its price with the usual one. Prices elsewhere can be much better for the fish you have.
 - Each player has their own money, shown at the top of the backpack. It is saved with the world.
-- Adjust prices and fish in [items.ron](content/items.ron).
+- Adjust the usual prices and the fish in [items.ron](content/items.ron).
 
 ### Fuel, belts and repairs
 
@@ -87,7 +90,7 @@ The panel in the lower right corner shows speed, fuel, drive belt and engine whi
 - The belt lasts about an hour at full throttle. A spinning track wears it much faster. A broken belt also stops the sled.
 - Hard crashes damage the sled. Below 50 % it loses power, but it always limps home.
 - At the red drums and workbench by the start, park within nine metres, step off and press **E** (**F** if a sled is within reach) to refuel and repair for free. This also fills the fuel cans in your backpack.
-- Bring spares on long trips. The supply cache has two 5 litre fuel cans, two belts and two tool kits. Step off, select one and **left-click** beside the sled. A tool kit restores half of the engine. Belts and tool kits are used up. The village shop sells more. Older worlds get these spares once, as far as the cache has room.
+- Bring spares on long trips. The supply cache has two 5 litre fuel cans, two belts and two tool kits. Step off, select one and **left-click** beside the sled. A tool kit restores half of the engine. Belts and tool kits are used up. Village shops sell more. Older worlds get these spares once, as far as the cache has room.
 
 Every player has their own sled, and its condition is saved with the world. Adjust the numbers in [upkeep.ron](config/upkeep.ron).
 

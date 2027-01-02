@@ -96,6 +96,7 @@ fn flake() -> Image {
 
 fn paint(
     weather: Res<Weather>,
+    state: Option<Res<crate::gear::world::WorldState>>,
     (real, game): (Res<Time<Real>>, Res<Time<Virtual>>),
     camera: Query<(&GlobalTransform, &AmbientLight), With<Camera3d>>,
     mut snow: Query<(&Mesh3d, &mut Visibility), With<Snowfall>>,
@@ -117,6 +118,9 @@ fn paint(
     };
     visibility.set_if_neq(Visibility::Inherited);
     let origin = camera.translation();
+    // No snow falls inside houses.
+    let seed = state.map_or(super::DEFAULT_SEED, |world| world.seed);
+    let rooms = super::village::rooms(seed, origin.xz());
     let world_to_view = camera.rotation().inverse();
     let seconds = now.as_secs_f64();
     let brightness = 2.4 * (ambient.brightness / 900.).clamp(0.06, 1.);
@@ -140,9 +144,11 @@ fn paint(
             let start = Vec3::new(random(id, 4), random(id, 5), random(id, 6)) * (2. * RADIUS);
             let offset = (start + travel).rem_euclid(Vec3::splat(2. * RADIUS)) - RADIUS;
             let point = world_to_view * offset;
+            let roofed = rooms.iter().any(|room| room.contains(origin + offset));
             let edge = ((RADIUS - offset.abs().max_element()) / 2.).clamp(0., 1.);
             let near = ((-point.z - 0.5) / 2.).clamp(0., 1.);
-            let alpha = intensity * edge * near * (0.50 + random(id, 7) * 0.40);
+            let open = if roofed { 0. } else { intensity };
+            let alpha = open * edge * near * (0.50 + random(id, 7) * 0.40);
             positions.extend(
                 [
                     point + axis + side,

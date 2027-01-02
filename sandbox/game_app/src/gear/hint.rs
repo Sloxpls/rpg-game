@@ -49,7 +49,7 @@ pub(super) fn draw(
     let Some(me) = world.members.get(&id.map_or(HOST_ID, |p| p.0)) else {
         return;
     };
-    let at = nearby(pose, machines.carries(player));
+    let at = nearby(world.seed, pose, machines.carries(player));
     let mut line = String::from("I   Backpack");
     if let Some((_, u)) = me.pack.first(panel.ui.selected) {
         let _ = write!(line, "   /   {}", defs.0[&u.kind].name);
@@ -83,8 +83,13 @@ pub(super) fn draw(
         Some(Target::Service) => {
             let _ = write!(line, "\n{key}   Refuel and repair");
         }
-        Some(Target::Shop) if !panel.open => {
-            let _ = write!(line, "\n{key}   Open shop  ({} kr)", me.money);
+        Some(Target::Shop(village)) if !panel.open => {
+            let (keeper, place) = (village.keeper(), village.name());
+            let _ = write!(
+                line,
+                "\n{key}   Trade with {keeper} in {place}  ({} kr)",
+                me.money
+            );
         }
         Some(Target::Chest) if !panel.open => {
             let _ = write!(line, "\n{key}   Open supply cache");

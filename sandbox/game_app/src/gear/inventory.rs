@@ -75,7 +75,7 @@ pub(super) fn beside<'a>(
 ) -> Option<&'a Bag> {
     match at {
         Some(Target::Chest) => Some(&world.chest),
-        Some(Target::Shop) => Some(defs.stock()),
+        Some(Target::Shop(_)) => Some(defs.stock()),
         _ => None,
     }
 }

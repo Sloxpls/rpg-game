@@ -1,8 +1,8 @@
 //! Pure world queries shared by terrain, vegetation, physics and the map.
-use super::village::{EDGE, VILLAGE, YARD};
+use super::village::{self, EDGE, YARD};
 use bevy::prelude::*;
 
-mod regions;
+pub(super) mod regions;
 
 pub const SIDE: i32 = 48;
 pub const STEP: i32 = 3;
@@ -17,7 +17,7 @@ pub fn noise(p: Vec2, channel: u32) -> f32 {
     seeded_noise(DEFAULT_SEED, p, channel)
 }
 
-fn seeded_random(seed: u32, cell: IVec2, channel: u32) -> f32 {
+pub(super) fn seeded_random(seed: u32, cell: IVec2, channel: u32) -> f32 {
     let mut h = seed
         ^ (cell.x as u32).wrapping_mul(0x9e3779b9)
         ^ (cell.y as u32).wrapping_mul(0x85ebca77)
@@ -49,11 +49,11 @@ pub fn height(seed: u32, p: Vec2) -> f32 {
 
 pub(super) fn bottom(seed: u32, p: Vec2) -> f32 {
     let wild = wilderness(seed, p);
-    let out = p.distance(VILLAGE);
-    if out >= EDGE {
+    let Some(village) = village::near(seed, p) else {
         return wild;
-    }
-    let level = wilderness(seed, VILLAGE).max(0.);
+    };
+    let out = p.distance(village.at);
+    let level = wilderness(seed, village.at).max(0.);
     level + (wild - level) * smooth((out - YARD) / (EDGE - YARD))
 }
 
@@ -90,8 +90,9 @@ pub fn loose_snow(seed: u32, p: Vec2, h: f32) -> f32 {
     };
     let windy = smooth((h - 5.) / 22.) * 0.22;
     let depth = smooth((drift + sheltered - windy - 0.44) / 0.3) * 0.9;
-    // Packed where everyone starts and in the village.
-    depth * smooth((p.length() - 20.) / 30.) * smooth((p.distance(VILLAGE) - YARD) / 30.)
+    // Packed where everyone starts and in villages.
+    let trodden = village::near(seed, p).map_or(1., |v| smooth((p.distance(v.at) - YARD) / 30.));
+    depth * smooth((p.length() - 20.) / 30.) * trodden
 }
 
 /// What a machine drives on at a contact point.
@@ -157,7 +158,7 @@ pub fn feature(seed: u32, cell: IVec2) -> Option<Feature> {
         * 6.;
     if p.length_squared() < 18. * 18.
         || (p.x.abs() < 3. && p.y.abs() < 82.)
-        || p.distance(VILLAGE) < YARD + 4.
+        || village::near(seed, p).is_some_and(|v| p.distance(v.at) < YARD + 4.)
     {
         return None;
     }

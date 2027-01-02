@@ -15,7 +15,7 @@ pub(crate) mod items;
 pub(crate) mod places;
 mod save;
 mod session;
-mod shop;
+pub(crate) mod shop;
 mod slots;
 mod trophy;
 pub(crate) mod upkeep;
