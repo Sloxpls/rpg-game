@@ -36,7 +36,11 @@ impl Distant {
             self.gas = 0.;
         }
         let kmh = self.speed * 3.6;
-        rpm_step(&mut self.rpm, &mut self.clutch, self.gas, kmh, dt);
+        if self.control.is_korp() {
+            korp::rpm_step(&mut self.rpm, &mut self.clutch, self.gas, kmh, dt);
+        } else {
+            rpm_step(&mut self.rpm, &mut self.clutch, self.gas, kmh, dt);
+        }
     }
 }
 
@@ -55,6 +59,7 @@ fn start_and_stop(
     mut commands: Commands,
     mut audio: ResMut<Assets<SpitfireSource>>,
     sleds: Query<(Entity, &Snowmobile, &Transform), Replica>,
+    kinds: Query<&SledKind>,
     local: Query<(), With<CameraTarget>>,
     voices: Query<(Entity, &ChildOf), With<Distant>>,
 ) {
@@ -70,6 +75,7 @@ fn start_and_stop(
             continue;
         }
         let control = Arc::new(Shared::new());
+        control.set_korp(kinds.get(machine).is_ok_and(|kind| *kind == SledKind::Korp));
         commands.spawn((
             ChildOf(machine),
             AudioPlayer(audio.add(SpitfireSource {
@@ -97,6 +103,7 @@ fn drive(
     time: Res<Time>,
     settings: Res<AudioSettings>,
     sleds: Query<&Transform, With<Snowmobile>>,
+    kinds: Query<&SledKind>,
     mut voices: Query<(&mut Distant, &ChildOf)>,
 ) {
     let dt = time.delta_secs().min(0.1);
@@ -107,6 +114,7 @@ fn drive(
         let Ok(place) = sleds.get(parent.parent()) else {
             continue;
         };
+        voice.control.set_korp(kinds.get(parent.parent()).is_ok_and(|kind| *kind == SledKind::Korp));
         voice.follow(place.translation, dt);
         voice.control.write(Input {
             rpm: voice.rpm,
@@ -154,7 +162,7 @@ mod tests {
         world.spawn((Snowmobile::default(), ExternalMotion));
         world.spawn(Snowmobile::ridden_by(friend));
         let theirs = world
-            .spawn((Snowmobile::ridden_by(friend), ExternalMotion))
+            .spawn((Snowmobile::ridden_by(friend), ExternalMotion, SledKind::Korp))
             .id();
         let mut ride = |speed: f32, frames: usize| {
             for _ in 0..frames {
@@ -167,6 +175,7 @@ mod tests {
             let (voice, parent) = voices.next().unwrap();
             assert!(voices.next().is_none());
             assert_eq!(parent.parent(), theirs);
+            assert!(voice.control.is_korp());
             voice.control.read()
         };
         let idle = ride(0., 10);

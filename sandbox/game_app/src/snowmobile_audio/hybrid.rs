@@ -1,5 +1,7 @@
 // Spitfire sound laboratory v10: one active register, short transitions.
 mod others;
+mod korp;
+use crate::SledKind;
 use super::{AudioSettings, EngineAssets, EnginePhase, EngineState, EngineVoice};
 use bevy::{
     audio::{AddAudioSource, AudioPlayer, AudioSinkPlayback, Decodable, Source},
@@ -84,14 +86,22 @@ impl Default for Input {
 }
 struct Shared {
     values: [AtomicU32; 8],
+    korp: AtomicU32,
 }
 impl Shared {
     fn new() -> Self {
         let v = Self {
             values: std::array::from_fn(|_| AtomicU32::new(0)),
+            korp: AtomicU32::new(0),
         };
         v.write(Input::default());
         v
+    }
+    fn set_korp(&self, enabled: bool) {
+        self.korp.store(u32::from(enabled), Ordering::Relaxed);
+    }
+    fn is_korp(&self) -> bool {
+        self.korp.load(Ordering::Relaxed) != 0
     }
     fn write(&self, x: Input) {
         for (a, v) in self.values.iter().zip([
@@ -129,6 +139,7 @@ impl Decodable for SpitfireSource {
 }
 struct SpitfireDecoder {
     control: Arc<Shared>,
+    korp: Option<korp::Voice>,
     input: Input,
     ticks: u32,
     pos: [f32; 3],
@@ -163,6 +174,7 @@ impl SpitfireDecoder {
     fn new(control: Arc<Shared>) -> Self {
         Self {
             control,
+            korp: None,
             input: Input::default(),
             ticks: 0,
             pos: [0.; 3],
@@ -264,9 +276,20 @@ impl Iterator for SpitfireDecoder {
     type Item = f32;
     fn next(&mut self) -> Option<f32> {
         if self.ticks == 0 {
-            self.refresh();
+            if self.control.is_korp() {
+                let input = self.control.read();
+                self.korp.get_or_insert_with(korp::Voice::new).update(input);
+            } else {
+                if self.korp.take().is_some() {
+                    self.master = 0.;
+                }
+                self.refresh();
+            }
         }
         self.ticks = (self.ticks + 1) % 128;
+        if let Some(voice) = &mut self.korp {
+            return Some(voice.sample());
+        }
         self.freq += (self.freq_target - self.freq) * self.a45;
         let voice_target = if self.input.gas > 0.001 { 1. } else { 0. };
         self.voice += (voice_target - self.voice)
@@ -389,6 +412,7 @@ pub(super) fn install(app: &mut App) {
 fn update(
     mut commands: Commands,
     assets: Res<EngineAssets>,
+    asset_server: Res<AssetServer>,
     time: Res<Time>,
     settings: Res<AudioSettings>,
     mut state: ResMut<EngineState>,
@@ -396,6 +420,7 @@ fn update(
     mut gate: ResMut<crate::riding::EngineStartGate>,
     mut audio: ResMut<Assets<SpitfireSource>>,
     sleds: Query<(Entity, &Snowmobile), Without<ExternalMotion>>,
+    kinds: Query<&SledKind>,
     local: Query<(), With<CameraTarget>>,
     voices: Query<(Entity, Option<&AudioSink>), With<EngineVoice>>,
     finished: Query<(), With<PlaybackFinished>>,
@@ -404,6 +429,7 @@ fn update(
         .iter()
         .find(|(_, s)| s.rider.is_some_and(|r| local.contains(r)));
     let mounted = sled.and_then(|(e, s)| s.rider.map(|r| (e, r)));
+    let is_korp = sled.is_some_and(|(e, _)| kinds.get(e).is_ok_and(|kind| *kind == SledKind::Korp));
     if mounted != state.mounted {
         gate.0 = None;
         live.control.write(Input::default());
@@ -414,6 +440,7 @@ fn update(
             commands.entity(entity).despawn();
         }
         *live = Live::default();
+        live.control.set_korp(is_korp);
         state.phase = EnginePhase::Off;
         state.idle_voice = None;
         state.rpm = 0.;
@@ -433,7 +460,11 @@ fn update(
             }
             let e = play_tracked_once(
                 &mut commands,
-                assets.startup.clone(),
+                if is_korp {
+                    asset_server.load("audio/korp800/start.wav")
+                } else {
+                    assets.startup.clone()
+                },
                 settings.loudness() * settings.startup,
             );
             commands.entity(e).insert(EngineVoice);
@@ -441,6 +472,7 @@ fn update(
         }
         return;
     }
+    live.control.set_korp(is_korp);
     match state.phase {
         EnginePhase::Off => return,
         EnginePhase::Starting(e) => {
@@ -482,7 +514,9 @@ fn update(
 
     let whine_gain = 0.18 + 0.82 * smooth(0.05, 0.85, coupling);
     let live = &mut *live;
-    rpm_step(
+    let step: fn(&mut f32, &mut bool, f32, f32, f32) =
+        if is_korp { korp::rpm_step } else { rpm_step };
+    step(
         &mut live.rpm,
         &mut live.clutch,
         gas,
