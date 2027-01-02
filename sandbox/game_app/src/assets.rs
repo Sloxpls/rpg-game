@@ -1,6 +1,9 @@
 //! Finds missing and broken files before the window opens.
 use crate::wilds;
-use game_app::{SledKind, Sound, avatar::SledVisual};
+use game_app::{
+    SledKind, Sound,
+    avatar::{RIDER_MODEL, SledVisual},
+};
 
 /// Every problem with the files that the game refers to. The game can start anyway, because
 /// missing models, materials and sounds are replaced or left out.
@@ -10,7 +13,7 @@ pub fn problems(root: &str, sled: &SledVisual) -> Vec<String> {
     let models = models
         .into_iter()
         .chain(sled.model())
-        .chain([wilds::REINDEER]);
+        .chain([wilds::REINDEER, RIDER_MODEL]);
     let used = Sound::ALL
         .into_iter()
         .map(|sound| sound.path().to_owned())
@@ -33,6 +36,7 @@ fn every_file_the_game_refers_to_exists() {
         "menu_theme.wav",
         "korp_850.glb",
         "reindeer.glb",
+        "winter_valley_rider.glb",
         "winter_sky.wesl",
     ] {
         let count = missing.iter().filter(|line| line.contains(name)).count();

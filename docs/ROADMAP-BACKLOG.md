@@ -59,15 +59,11 @@ Open ideas and checks from the numbered phases. Loose gameplay ideas are collect
 
 ### Character models and animation
 
-- [ ] **8.02** Load a rigged GLB character
-- [ ] **8.03** Verify skeleton import and joint transforms
 - [ ] **8.04** Standardize humanoid bone names and rest pose
 - [ ] **8.05** Swap character models without changing the controller
 - [ ] **8.06** Support modular clothing
 - [ ] **8.07** Attach equipment to sockets
 - [ ] **8.08** Customize character materials
-- [ ] **8.09** Build an animation graph
-- [ ] **8.10** Blend between clips without popping
 - [ ] **8.13** Add a running clip
 - [ ] **8.15** Animate turns
 - [ ] **8.16** Blend directional locomotion

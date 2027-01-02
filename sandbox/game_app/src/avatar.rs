@@ -1,9 +1,11 @@
-use bevy::prelude::*;
+use bevy::{app::AnimationSystems, prelude::*};
 use game_core::{GroundContact, Locomotion, Player};
 use game_player::{PlaceSnowmobiles, Snowmobile};
 
+mod rider;
 mod shape;
 mod sled;
+pub use rider::RIDER_MODEL;
 pub use sled::SledVisual;
 
 pub struct AvatarPlugin;
@@ -22,9 +24,20 @@ impl Plugin for AvatarPlugin {
                 sled::drive,
                 sled::spray,
                 animate,
+                rider::load,
+                rider::spawn,
+                rider::drive,
             )
                 .chain()
                 .after(PlaceSnowmobiles)
+                .before(AnimationSystems)
+                .before(TransformSystems::Propagate),
+        )
+        .add_systems(
+            PostUpdate,
+            rider::steer_hands
+                .after(AnimationSystems)
+                .after(rider::drive)
                 .before(TransformSystems::Propagate),
         );
     }
@@ -36,6 +49,7 @@ struct Gait {
     last: Vec3,
     stride: f32,
     swing: f32,
+    speed: f32,
     bend: f32,
     /// Direction of travel as the body sees it: right and forward.
     travel: Vec2,
@@ -50,6 +64,7 @@ impl Gait {
         let distance = step.length();
         self.last = pose.translation;
         let speed = distance / dt;
+        self.speed += (speed.min(10.) - self.speed) * -(-dt / 0.075).exp_m1();
         // Longer steps at sprint speed. Keep phase continuous when stopping or turning.
         let run = ((speed - 4.) / 4.).clamp(0., 1.);
         self.stride = (self.stride + distance * (3. - run * 0.9)) % std::f32::consts::TAU;
@@ -94,6 +109,7 @@ fn avatar(
                 last: transform.translation,
                 stride: 0.,
                 swing: 0.,
+                speed: 0.,
                 bend: 0.,
                 travel: Vec2::Y,
             },
@@ -296,6 +312,7 @@ fn stopping_blends_back_to_idle_without_resetting_phase() {
         last: Vec3::ZERO,
         stride: 0.,
         swing: 0.,
+        speed: 0.,
         bend: 0.,
         travel: Vec2::Y,
     };
@@ -322,6 +339,7 @@ fn travel_is_seen_from_the_body() {
             last: Vec3::ZERO,
             stride: 0.,
             swing: 0.,
+            speed: 0.,
             bend: 0.,
             travel: Vec2::Y,
         };

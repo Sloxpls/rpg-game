@@ -11,6 +11,7 @@ Write only what you can prove: a link, a license name, or "own work" from the pe
 | `assets/audio/processed/*` | Older versions of the engine clips, unused. Commit `b9761c9`. | As above | **Not cleared.** Can be deleted. |
 | `assets/audio/music/*` | Menu music. The file says "made with suno", an AI music service, on 2027-01-02. Commit `3ed3079`. | Terms of Suno | **Open.** The person who made it has to check what their plan allows. |
 | `assets/models/spitfire_340.glb` | Snowmobile, exported from Blender. The scene is named "John Deere Spitfire 340, 1978". Commit `09f98ec`. | Unknown | **Open.** Confirm who made it. It copies a real machine, so check the use of its name, colors and shape. |
+| `assets/models/winter_valley_rider.glb` | Original Winter Valley rider exported from [the Blender source](../art/characters/winter_valley_rider.blend). | Own work | **Clear** |
 | `assets/models/saga_440.glb` | Snowmobile, exported from Blender, scene "Winter Valley / Snowmobile studio". Commit `d61bedd`. | Unknown | **Open.** Confirm that it is own work. |
 | `assets/models/fjell_600.glb` | As above | Unknown | **Open** |
 | `assets/models/korp_850.glb` | As above | Unknown | **Open** |

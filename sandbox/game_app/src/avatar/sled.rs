@@ -11,7 +11,7 @@ pub(super) struct Rig {
     previous: Option<Vec3>,
     phase: f32,
     travel: f32,
-    steering: f32,
+    pub(super) steering: f32,
     skis: [f32; 2],
     warning: Option<f32>,
     emitted: u32,

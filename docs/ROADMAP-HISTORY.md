@@ -512,12 +512,18 @@ Part of M7. Keep singleplayer offline and simulation on the local host. The prot
 ### Character models and animation
 
 - [x] **8.01** Animate placeholder limbs and torso from movement speed
+- [x] **8.02** Load the rigged Ember GLB for Winter Valley players
+- [x] **8.03** Verify skinned joints and Spitfire hand steering
+- [x] **8.09** Select named animations from ground contact, speed and mount state
+- [x] **8.10** Crossfade locomotion and seated clips
 - [x] **8.11** Author a standing idle with breathing
 - [x] **8.12** Author an in-place walking loop
 - [x] **8.14** Author an in-place sprinting loop
 - [x] **8.20** Author crouch transitions, idle and walking
 
-The [Blender rider](ASSET_PIPELINE.md#blender-rider) also includes a seated loop fitted to the Spitfire and a second jacket and headwear option for testing the shared rig. The source rig and outfit swaps cover the art side of 8.04 and 8.06. The runtime skeleton contract, outfit selection and animation playback remain open.
+The [Blender rider](ASSET_PIPELINE.md#blender-rider) includes a seated loop fitted to the Spitfire plus a second jacket and headwear option. The live player uses the Ember outfit and falls back to the procedural figure when the GLB is unavailable. Runtime outfit selection remains open.
+
+The desktop probe exercised all eight clips in Winter Valley and the seven on-foot clips in the meadow. Captures at 1280 × 720 on an RTX 3060 showed the skinned rider in all three camera presets, including seated steering and dismount in Winter Valley.
 
 ## Phase 9
 
