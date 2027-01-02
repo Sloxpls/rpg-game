@@ -144,7 +144,11 @@ impl Particle {
                 self.radius += self.growth * dt / (1. + self.age * 0.85);
             }
             Layer::Spray | Layer::Grain => {
-                let drag = if self.layer == Layer::Spray { 1.7 } else { 0.75 };
+                let drag = if self.layer == Layer::Spray {
+                    1.7
+                } else {
+                    0.75
+                };
                 self.velocity *= (-dt * drag).exp();
                 self.velocity.y -= 9.81 * dt;
             }
@@ -166,12 +170,21 @@ impl Particle {
             return self.opacity * smooth((self.life - self.age) / 0.10);
         }
         let age = self.age / self.life;
-        let fade_in = smooth((self.age + 0.018) / if self.layer == Layer::Dust { 0.085 } else { 0.025 });
+        let fade_in = smooth(
+            (self.age + 0.018)
+                / if self.layer == Layer::Dust {
+                    0.085
+                } else {
+                    0.025
+                },
+        );
         let fade_out = 1. - smooth((age - 0.12) / 0.88);
         // As the cloud grows, the same snow mass is spread out.
         let dilution = if self.layer == Layer::Dust {
             (0.30 / self.radius.max(0.30)).powf(0.72)
-        } else { 1. };
+        } else {
+            1.
+        };
         self.opacity * fade_in * fade_out * dilution
     }
 }
@@ -187,16 +200,24 @@ fn update(
     mut cloud: Query<(&Mesh3d, &mut Visibility), With<PowderCloud>>,
     mut meshes: ResMut<Assets<Mesh>>,
 ) {
-    let Some((camera, ambient)) = cameras.iter().next() else { return };
-    let Ok((handle, mut visibility)) = cloud.single_mut() else { return };
+    let Some((camera, ambient)) = cameras.iter().next() else {
+        return;
+    };
+    let Ok((handle, mut visibility)) = cloud.single_mut() else {
+        return;
+    };
     let dt = time.delta_secs().clamp(0., 0.1);
-    if dt <= 0. { return }
+    if dt <= 0. {
+        return;
+    }
     let origin = camera.translation();
     let state = &mut *state;
     for p in &mut state.particles {
         p.advance(dt);
     }
-    state.particles.retain(|p| p.age < p.life && p.position.distance_squared(origin) < 145. * 145.);
+    state
+        .particles
+        .retain(|p| p.age < p.life && p.position.distance_squared(origin) < 145. * 145.);
     state.previous.retain(|id, _| machines.get(*id).is_ok());
 
     // Tail lights are approximated as a short red light cone from the actual
@@ -227,8 +248,14 @@ fn update(
         let deep = (depth / 0.28).clamp(0., 1.);
         let fine_mix = powder_mix(track_speed, ground_speed);
         let coarse = 1. - fine_mix;
-        let axle = if direction >= 0. { TRACK_REAR_AXLE } else { TRACK_FRONT_AXLE };
-        if count == 0 { continue }
+        let axle = if direction >= 0. {
+            TRACK_REAR_AXLE
+        } else {
+            TRACK_FRONT_AXLE
+        };
+        if count == 0 {
+            continue;
+        }
         let previous = if previous.distance(position) > dt * 110. + 0.2 {
             position
         } else {
@@ -239,7 +266,9 @@ fn update(
         let count = count * if deep > 0.25 { 3 } else { 2 };
         let surface_velocity = (position - previous) / dt;
         for i in 0..count {
-            if state.particles.len() >= MAX_PARTICLES { break }
+            if state.particles.len() >= MAX_PARTICLES {
+                break;
+            }
             let seed = &mut state.seed;
             let roll = random(seed);
             let dust_share = (0.50 + 0.20 * deep) * fine_mix;
@@ -258,7 +287,8 @@ fn update(
                     0.16 + 0.13 * lift + 0.08 * deep,
                     0.32 + 0.35 * deep + 0.12 * strength,
                     1.10 + 1.25 * deep + random(seed) * 0.45,
-                    (0.13 + 0.18 * deep) * (0.35 + 0.65 * strength.max(deep))
+                    (0.13 + 0.18 * deep)
+                        * (0.35 + 0.65 * strength.max(deep))
                         * (0.35 + 0.65 * fine_mix),
                 ),
                 Layer::Spray => (0.017 + 0.022 * lift, 0., 0.55 + lift * 0.60, 0.85),
@@ -274,9 +304,11 @@ fn update(
             // Grain exits along the rising belt around its end roller.
             // Keep the source within the track width at every speed.
             let arc = 0.35 + random(seed) * 0.95;
-            let local = Vec3::new(side * TRACK_HALF_WIDTH * 0.94,
+            let local = Vec3::new(
+                side * TRACK_HALF_WIDTH * 0.94,
                 0.19 - TRACK_RADIUS * arc.cos(),
-                axle + direction * TRACK_RADIUS * arc.sin());
+                axle + direction * TRACK_RADIUS * arc.sin(),
+            );
             let floor = body.y + depth;
             let mut at = body + rotation * local;
             at.y = at.y.max(floor + 0.035);
@@ -284,15 +316,19 @@ fn update(
             // Preserve the high speed powder wake. At crawling speeds give
             // the grain a more upright, narrower short rooster tail.
             let slow_up = 0.7 + 1.65 * lift + 0.65 * deep;
-            let jet = rotation * Vec3::new(
-                side * ((0.15 + deep * 0.22) * coarse
-                    + (0.6 + 1.7 * deep + 0.7 * strength) * fine_mix) - turn * 2.8,
-                slow_up * coarse + upward * fine_mix,
-                direction * ((0.65 + lift * 0.70) * coarse
-                    + (1.1 + (4.4 + lift * 2.7) * strength) * fine_mix),
-            );
+            let jet = rotation
+                * Vec3::new(
+                    side * ((0.15 + deep * 0.22) * coarse
+                        + (0.6 + 1.7 * deep + 0.7 * strength) * fine_mix)
+                        - turn * 2.8,
+                    slow_up * coarse + upward * fine_mix,
+                    direction
+                        * ((0.65 + lift * 0.70) * coarse
+                            + (1.1 + (4.4 + lift * 2.7) * strength) * fine_mix),
+                );
             let throw_scale = 0.25 + 0.75 * smooth(track_speed.abs() / 12.5);
-            let velocity = jet * throw_scale + surface_velocity.with_y(0.) * (0.08 + 0.12 * strength);
+            let velocity =
+                jet * throw_scale + surface_velocity.with_y(0.) * (0.08 + 0.12 * strength);
             let mut p = Particle {
                 layer,
                 position: at,
@@ -313,7 +349,9 @@ fn update(
         }
     }
 
-    let Some(mut mesh) = meshes.get_mut(&handle.0) else { return };
+    let Some(mut mesh) = meshes.get_mut(&handle.0) else {
+        return;
+    };
     visibility.set_if_neq(if state.particles.is_empty() {
         Visibility::Hidden
     } else {
@@ -328,14 +366,17 @@ fn update(
         .max_by(|a, b| a.0.illuminance.total_cmp(&b.0.illuminance))
         .map(|(light, pose)| {
             let c = light.color.to_linear();
-            (pose.rotation() * Vec3::Z,
-             (light.illuminance / 13500.).clamp(0., 1.).sqrt(),
-             Vec3::new(c.red, c.green, c.blue))
+            (
+                pose.rotation() * Vec3::Z,
+                (light.illuminance / 13500.).clamp(0., 1.).sqrt(),
+                Vec3::new(c.red, c.green, c.blue),
+            )
         })
         .unwrap_or((Vec3::Y, 0., Vec3::ONE));
     let mut order: Vec<_> = (0..state.particles.len()).collect();
     order.sort_unstable_by(|&a, &b| {
-        forward.dot(state.particles[b].position - origin)
+        forward
+            .dot(state.particles[b].position - origin)
             .total_cmp(&forward.dot(state.particles[a].position - origin))
     });
     let mut positions = vec![[0.; 3]; 4 * MAX_PARTICLES];
@@ -348,38 +389,65 @@ fn update(
             // Narrow streaks follow projected particle velocity, rather than
             // looking like spinning smoke sprites.
             let screen = Vec2::new(p.velocity.dot(right), p.velocity.dot(up));
-            let axis = if screen.length_squared() > 0.01 { screen.normalize() } else { Vec2::Y };
+            let axis = if screen.length_squared() > 0.01 {
+                screen.normalize()
+            } else {
+                Vec2::Y
+            };
             let long = right * axis.x + up * axis.y;
             let short = right * axis.y - up * axis.x;
-            (short * p.radius, long * (p.radius + screen.length().min(12.) * 0.008))
+            (
+                short * p.radius,
+                long * (p.radius + screen.length().min(12.) * 0.008),
+            )
         } else {
             let width = match p.layer {
                 Layer::Dust => 1.23,
                 Layer::Grain => 0.75 + 0.25 * (p.angle * 1.5).cos().abs(),
                 Layer::Spray => 1.,
             };
-            ((right * cos + up * sin) * p.radius * width,
-             (up * cos - right * sin) * p.radius)
+            (
+                (right * cos + up * sin) * p.radius * width,
+                (up * cos - right * sin) * p.radius,
+            )
         };
-        let quad = [p.position - x + y, p.position - x - y, p.position + x - y, p.position + x + y];
-        let tile = match p.layer { Layer::Dust => 0., Layer::Spray => 1., Layer::Grain => 2. };
+        let quad = [
+            p.position - x + y,
+            p.position - x - y,
+            p.position + x - y,
+            p.position + x + y,
+        ];
+        let tile = match p.layer {
+            Layer::Dust => 0.,
+            Layer::Spray => 1.,
+            Layer::Grain => 2.,
+        };
         let (u0, u1) = ((tile + 0.004) / 3., (tile + 0.996) / 3.);
         let tex = [[u0, 0.], [u0, 1.], [u1, 1.], [u1, 0.]];
         let mut head = Vec3::ZERO;
         for (light, pose) in &headlights {
-            if light.intensity <= 0. { continue }
+            if light.intensity <= 0. {
+                continue;
+            }
             let delta = p.position - pose.translation();
             let distance = delta.length();
-            if distance < 0.05 || distance > light.range { continue }
+            if distance < 0.05 || distance > light.range {
+                continue;
+            }
             let angle = (pose.rotation() * Vec3::NEG_Z).dot(delta / distance);
-            let cone = smooth((angle - light.outer_angle.cos())
-                / (light.inner_angle.cos() - light.outer_angle.cos()).max(0.001));
+            let cone = smooth(
+                (angle - light.outer_angle.cos())
+                    / (light.inner_angle.cos() - light.outer_angle.cos()).max(0.001),
+            );
             let amount = cone * (light.intensity / 90_000.).clamp(0., 2.)
                 / (1. + distance * distance * 0.24);
             let c = light.color.to_linear();
             head = head.max(Vec3::new(c.red, c.green, c.blue) * amount);
         }
-        let backlight = sunward.dot((p.position - origin).normalize_or_zero()).max(0.).powi(3);
+        let backlight = sunward
+            .dot((p.position - origin).normalize_or_zero())
+            .max(0.)
+            .powi(3);
         for j in 0..4 {
             positions[4 * slot + j] = quad[j].to_array();
             uvs[4 * slot + j] = tex[j];
@@ -389,7 +457,9 @@ fn update(
             for &(lamp, rear, power) in &tails {
                 let delta = quad[j].lerp(p.position, 0.20) - lamp;
                 let distance = delta.length();
-                if !(0.04..6.0).contains(&distance) { continue }
+                if !(0.04..6.0).contains(&distance) {
+                    continue;
+                }
                 let cone = smooth((rear.dot(delta / distance) + 0.12) / 0.95);
                 red = red.max(power * cone / (1. + distance * distance * 0.60));
             }
@@ -410,9 +480,17 @@ fn update(
 #[test]
 fn dust_lingers_and_expands_but_grains_settle() {
     let make = |layer| Particle {
-        layer, position: Vec3::Y, velocity: Vec3::ZERO, floor: 0.,
-        age: 0., life: 3., radius: 0.2, growth: 0.4,
-        opacity: 0.5, angle: 0., spin: 0.,
+        layer,
+        position: Vec3::Y,
+        velocity: Vec3::ZERO,
+        floor: 0.,
+        age: 0.,
+        life: 3.,
+        radius: 0.2,
+        growth: 0.4,
+        opacity: 0.5,
+        angle: 0.,
+        spin: 0.,
     };
     let mut dust = make(Layer::Dust);
     let mut grain = make(Layer::Grain);
@@ -458,10 +536,14 @@ fn powder_texture() -> Image {
                     noise(p.x * 2.7, p.y * 2.7, 11) - 0.5,
                     noise(p.x * 2.7, p.y * 2.7, 29) - 0.5,
                 ) * 0.27;
-                let density = 0.63 + 0.24 * noise(q.x * 5., q.y * 5., 13)
+                let density = 0.63
+                    + 0.24 * noise(q.x * 5., q.y * 5., 13)
                     + 0.13 * noise(q.x * 15., q.y * 15., 41);
                 let edge = smooth((1. - p.length()) / 0.38);
-                ((1. - q.length_squared()).max(0.).powf(1.15) * edge * density, 1.)
+                (
+                    (1. - q.length_squared()).max(0.).powf(1.15) * edge * density,
+                    1.,
+                )
             } else if x < 2 * SIZE {
                 let r = p.length() + (noise(p.x * 5., p.y * 5., 81) - 0.5) * 0.19;
                 (smooth((0.82 - r) / 0.20), 1.)
@@ -495,8 +577,6 @@ fn powder_texture() -> Image {
     image
 }
 
-
-
 #[test]
 fn low_speed_snow_is_coarse_and_fast_snow_has_a_powder_wake() {
     assert_eq!(powder_mix(0., 0.), 0.);
@@ -507,4 +587,3 @@ fn low_speed_snow_is_coarse_and_fast_snow_has_a_powder_wake() {
     assert!(powder_mix(20., 0.) < 0.5);
     assert_eq!(powder_mix(-20., -15.), 1.);
 }
-
