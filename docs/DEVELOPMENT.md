@@ -350,6 +350,16 @@ The GPU smoke test exercises the F5 commands for a live resize from 1280 × 720 
 
 The window component test checks three display modes and invalid requests. For an interactive monitor check use F5 and enter `mode borderless`, `mode fullscreen` and `mode windowed`. Check the taskbar, input focus and the restored client size.
 
+## Colors
+
+Nothing important may be told by color alone. Say it in words too, or give it its own shape. `cargo test --locked -p game_app --bin game_app map_colors` compares the map colors for eyes that cannot tell red from green. Look at the screens the same way with
+
+```powershell
+cargo test --locked -p game_app --bin game_app screens_without -- --ignored
+```
+
+It saves the ride with a nearly empty tank and the map as `target/sight-*.png`, each also as seen with protanopia and deuteranopia. If `ice_fishing_window` ran before, it also converts its picture of a bite.
+
 ## Screen layouts
 
 This opens 14 screens, from the main menu to the shops, in six window shapes from 960 × 640 to 5120 × 1440 and at 80, 100 and 150 % interface size. It fails when a text leaves the window, overlaps another one or is covered, and when a screen does not open. Add a new screen to its `View` list. It takes about a minute and saves pictures as `target/layout-<screen>-<width>.png`.

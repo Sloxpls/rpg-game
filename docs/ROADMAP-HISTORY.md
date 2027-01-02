@@ -178,6 +178,14 @@ Finished checkpoints and what was verified at the time. Open this only to look u
 
 ## Settings
 
+- [x] **13.17** Check the important screens without red and green. Peaks on the map got a slightly different grey, because they looked like ice.
+
+**13.17 verification.** A test compares all map colors as seen with protanopia and deuteranopia. Pictures of the ride, the map and a bite were looked at after the same conversion. Shop, pack and wardrobe were only read in the code, and nobody with color blindness has tried the game.
+
+- [x] **13.15** Say low fuel in words, name every map color and outline the own arrow on the map. See [colors](DEVELOPMENT.md#colors).
+
+**13.15 verification.** A test checks that each problem of the snowmobile has its own words. A bite, the chosen slot and the marked line in shops and menus already had words, a frame or a sign.
+
 - [x] **12.06** Control the volume of effects with its own slider. The master volume now also covers the music, and older files keep their loudness.
 
 **12.06 verification.** Tests cover the sliders and older files. The menu fits all tested window sizes.

@@ -3,6 +3,7 @@ mod loads;
 pub(crate) mod performance;
 mod reload;
 mod rider;
+pub(crate) mod sight;
 mod switches;
 mod terrain;
 use super::*;

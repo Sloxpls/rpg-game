@@ -11,7 +11,8 @@ use game_world::Phase;
 
 const WIDTH: i32 = 256;
 const METRES: f32 = 3.;
-const HIGH: [u8; 3] = [150, 154, 179];
+const HIGH: [u8; 3] = [152, 156, 168];
+const FELL: [u8; 3] = [214, 225, 222];
 const THICKET: [u8; 3] = [14, 53, 38];
 const SPRUCE: [u8; 3] = [37, 100, 92];
 const PINE: [u8; 3] = [112, 147, 86];
@@ -113,6 +114,7 @@ fn open(commands: &mut Commands, atlas: &mut Atlas, images: &mut Assets<Image>) 
                             ("Pine", PINE),
                             ("Birch", BIRCH),
                             ("Peaks", HIGH),
+                            ("Fell", FELL),
                             ("Ice", WATER),
                             ("Village", HOUSES),
                         ] {
@@ -149,7 +151,7 @@ fn chart(seed: u32, centre: Vec2) -> Vec<u8> {
             let h = height(seed, p);
             let tint = match biome(seed, p, h) {
                 Biome::Highland => HIGH,
-                Biome::Fell => [214, 225, 222],
+                Biome::Fell => FELL,
                 Biome::Thicket => THICKET,
                 Biome::Spruce => SPRUCE,
                 Biome::Pine => PINE,
@@ -201,9 +203,10 @@ fn marker(data: &mut [u8], pos: Vec2, forward: Vec2, local: bool) {
             let index = ((point.y * WIDTH + point.x) * 4) as usize;
             let rgb = if distance > 3.1 {
                 [12, 31, 37]
-            } else if local {
+            } else if local && distance < 1.9 {
                 [255, 76, 45]
             } else {
+                // Around the red too, which alone is lost on a forest for some eyes.
                 [255, 255, 255]
             };
             data[index..index + 3].copy_from_slice(&rgb);
@@ -308,6 +311,17 @@ fn atlas_matches_lake_and_clips_remote_markers() {
     let old = map.clone();
     marker(&mut map, Vec2::splat(-200.), Vec2::NEG_Y, false);
     assert_eq!(map, old);
+    // The own arrow is white around the red.
+    let mut own = old.clone();
+    marker(&mut own, Vec2::splat(128.), Vec2::NEG_Y, true);
+    let count = |color: [u8; 3]| {
+        own.as_chunks::<4>()
+            .0
+            .iter()
+            .filter(|p| p[..3] == color)
+            .count()
+    };
+    assert!(count([255, 76, 45]) >= 8 && count([255; 3]) >= 8);
     // The village far to the north stays on the upper edge.
     sign(&mut map, Vec2::new(150., -900.));
     let marked: Vec<_> = (0..(WIDTH * WIDTH) as usize)
@@ -325,5 +339,31 @@ fn atlas_matches_lake_and_clips_remote_markers() {
             "{text}"
         );
         assert_eq!(text.matches(" km ").count(), 3);
+    }
+}
+
+/// How different two colors look, in CIELAB steps.
+#[cfg(all(test, feature = "debug-tools"))]
+fn contrast(a: [u8; 3], b: [u8; 3]) -> f32 {
+    let lab = |[r, g, b]: [u8; 3]| Laba::from(Color::srgb_u8(r, g, b)).to_vec3() * 100.;
+    lab(a).distance(lab(b))
+}
+
+#[cfg(feature = "debug-tools")]
+#[test]
+fn map_colors_differ_without_red_or_green() {
+    use crate::smoke::sight::{EYES, seen};
+    // What made the peaks and the ice look alike before.
+    let [peaks, ice] = [[150, 154, 179], WATER].map(|color| seen(&EYES[0].1, color));
+    assert!(contrast(peaks, ice) < 15.);
+    let colors = [THICKET, SPRUCE, PINE, BIRCH, HIGH, FELL, WATER, HOUSES];
+    let views = EYES.map(|(_, eye)| colors.map(|color| seen(&eye, color)));
+    for view in views.into_iter().chain([colors]) {
+        for (i, a) in view.iter().enumerate() {
+            for (j, b) in view.iter().enumerate().skip(i + 1) {
+                let step = contrast(*a, *b);
+                assert!(step > 17., "{i} and {j} look alike: {step}");
+            }
+        }
     }
 }

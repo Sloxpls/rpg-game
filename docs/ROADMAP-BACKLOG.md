@@ -145,9 +145,7 @@ Open ideas and checks from the numbered phases. Loose gameplay ideas are collect
 - [ ] **13.09** Connect interaction prompts to the HUD
 - [ ] **13.13** Add accessibility settings
 - [ ] **13.14** Test palettes for deuteranopia
-- [ ] **13.15** Pair important colors with icons or text
 - [ ] **13.16** Allow customizable highlight colors
-- [ ] **13.17** Verify critical information without red-green distinctions
 
 ## Phase 14
 

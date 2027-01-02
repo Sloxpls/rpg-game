@@ -60,6 +60,23 @@ pub(in crate::gear) fn spawn(
     ));
 }
 
+/// What the driver has to know about fuel, belt and engine, given in percent.
+fn warnings(
+    [fuel, belt, body]: [u32; 3],
+    tuning: &Tuning,
+) -> impl Iterator<Item = &'static str> + use<> {
+    let (worn, weak) = (tuning.worn as u32, tuning.weak as u32);
+    [
+        (fuel == 0, "OUT OF FUEL. Get off and use a fuel can"),
+        ((1..=20).contains(&fuel), "LOW FUEL"),
+        (belt == 0, "BELT BROKE. Get off and use a spare belt"),
+        ((1..=worn).contains(&belt), "BELT WORN. Less pull"),
+        (body < weak, "DAMAGED. Less power"),
+    ]
+    .into_iter()
+    .filter_map(|(bad, warning)| bad.then_some(warning))
+}
+
 /// Speed and the state of the machine that the local player rides or stands beside.
 pub(in crate::gear) fn draw(
     (world, tuning, panel, meters): (Res<WorldState>, Res<Tuning>, Res<Panel>, Res<Meters>),
@@ -125,25 +142,32 @@ pub(in crate::gear) fn draw(
         line += "DEV  Sled protected\n";
     }
     line += &format!("Fuel   {fuel:3} %\nBelt   {belt:3} %\nEngine {body:3} %");
-    for (bad, advice) in [
-        (fuel == 0, "OUT OF FUEL. Get off and use a fuel can"),
-        (belt == 0, "BELT BROKE. Get off and use a spare belt"),
-        (
-            belt > 0 && belt < tuning.worn as u32,
-            "BELT WORN. Less pull",
-        ),
-        (body < tuning.weak as u32, "DAMAGED. Less power"),
-    ] {
-        if bad {
-            line += &format!("\n{advice}");
-        }
+    // The color only repeats what the words say.
+    let mut tint = Color::srgb(0.87, 0.96, 1.);
+    for warning in warnings([fuel, belt, body], &tuning) {
+        line += &format!("\n{warning}");
+        tint = Color::srgb(1., 0.68, 0.28);
     }
-    let low = fuel <= 20 || belt <= tuning.worn as u32 || body < tuning.weak as u32;
-    color.set_if_neq(TextColor(if low {
-        Color::srgb(1., 0.68, 0.28)
-    } else {
-        Color::srgb(0.87, 0.96, 1.)
-    }));
+    color.set_if_neq(TextColor(tint));
     text.set_if_neq(Text::new(line));
     visible.set_if_neq(Visibility::Inherited);
+}
+
+#[test]
+fn every_problem_is_said_in_words() {
+    let tuning: Tuning = game_core::read_ron("../../config/upkeep.ron").unwrap();
+    let said = |parts| warnings(parts, &tuning).collect::<Vec<_>>();
+    assert!(said([100; 3]).is_empty());
+    assert!(said([21, 16, 50]).is_empty());
+    for (parts, words) in [
+        ([0, 100, 100], "OUT OF FUEL"),
+        ([20, 100, 100], "LOW FUEL"),
+        ([100, 0, 100], "BELT BROKE"),
+        ([100, 15, 100], "BELT WORN"),
+        ([100, 100, 49], "DAMAGED"),
+    ] {
+        let said = said(parts);
+        assert!(said.len() == 1 && said[0].starts_with(words), "{said:?}");
+    }
+    assert_eq!(said([0; 3]).len(), 3);
 }
