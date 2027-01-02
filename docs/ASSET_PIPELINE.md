@@ -6,6 +6,14 @@ The winter course uses [snow](../assets/materials/snow.ron) and [slate](../asset
 
 Winter Valley uses the [workspace asset directory](../assets/). The [RPG](../games/rpg/assets/) and [snowmobile](../games/snowmobile/assets/) prototypes each use a local material palette with the same renderer. Keep physical surface properties separate from appearance.
 
+## Shared desktop assets
+
+All three desktop apps register [the file reader](../engine/game_rendering/src/assets.rs) before Bevy's asset plugin. Use `PresentationPlugin::with_shared_assets` with the app, the absolute game asset directory and the absolute [shared directory](../assets/shared/). Pass the same game directory to Bevy. The single-root constructor still works for isolated tools.
+
+Use the same relative path in either root. The game file wins. If absent, the reader uses the shared copy. Invalid local content follows normal error handling. A file's metadata comes from its own directory. Folder enumeration selects the first existing directory without merging listings. Use explicit relative paths for individual files. Restart after changing a loaded texture or switching model copies.
+
+[Stone](../assets/shared/materials/stone.ron) and [snowpack](../assets/shared/materials/snowpack.ron) keep their original IDs. For a different stone color in one game, put `materials/stone.ron` under that game's asset root. Textures use the same lookup independently. Keep game rules and physical surfaces outside this library.
+
 ## Material IDs
 
 Use lowercase ASCII letters, digits and underscores for stable IDs. The renderer maps `sample` to `assets/materials/sample.ron`. Store three normalized sRGB channels as a legacy tuple, for example `(0.25, 0.55, 1.0)`, or use the named PBR fields below. Objects with the same ID share a `StandardMaterial` handle.

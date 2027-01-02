@@ -1,3 +1,5 @@
+mod assets;
+use assets::AssetRoots;
 pub mod display;
 mod environment;
 #[cfg(feature = "gpu-timing")]
@@ -16,7 +18,7 @@ pub use grass::GrassPlugin;
 use std::path::PathBuf;
 
 pub struct PresentationPlugin {
-    asset_root: PathBuf,
+    asset_root: AssetRoots,
 }
 
 impl Default for PresentationPlugin {
@@ -26,9 +28,17 @@ impl Default for PresentationPlugin {
 }
 
 impl PresentationPlugin {
+    /// Register the default file reader before adding Bevy's AssetPlugin.
+    /// Pass absolute directories so material definitions and Bevy use identical roots.
+    pub fn with_shared_assets(app: &mut App, local: &str, shared: impl Into<PathBuf>) -> Self {
+        Self {
+            asset_root: AssetRoots::register(app, local, shared.into()),
+        }
+    }
+
     pub fn with_asset_root(root: impl Into<PathBuf>) -> Self {
         Self {
-            asset_root: root.into(),
+            asset_root: AssetRoots::local(root.into()),
         }
     }
 }

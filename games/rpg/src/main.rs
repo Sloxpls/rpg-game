@@ -21,6 +21,11 @@ fn run() -> Result<AppExit, String> {
     let display = DisplayPlugin::load(concat!(env!("CARGO_MANIFEST_DIR"), "/config/window.ron"))?;
     let mut app = App::new();
     app.insert_resource(StartMode::parse(std::env::args_os().skip(1))?);
+    let presentation = game_rendering::PresentationPlugin::with_shared_assets(
+        &mut app,
+        assets,
+        concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/shared"),
+    );
     app.add_plugins(
         DefaultPlugins
             .set(AssetPlugin {
@@ -35,7 +40,7 @@ fn run() -> Result<AppExit, String> {
         CourtyardPlugin,
         LobbyMenuPlugin("RPG Courtyard"),
         orbit,
-        game_rendering::PresentationPlugin::with_asset_root(assets),
+        presentation,
     ))
     .insert_resource(environment())
     .add_systems(Update, select_target.after(SpawnPlayer))

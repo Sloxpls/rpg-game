@@ -95,7 +95,11 @@ fn build_area(
     let mut app = App::new();
     app.insert_resource(game_app::avatar::SledVisual::load("config/sled_visual.ron"));
 
-    let presentation = PresentationPlugin::with_asset_root(&file_path);
+    let presentation = PresentationPlugin::with_shared_assets(
+        &mut app,
+        &file_path,
+        std::path::Path::new(&file_path).join("shared"),
+    );
     let plugins = DefaultPlugins.set(display.image_plugin()).set(AssetPlugin {
         file_path,
         ..default()

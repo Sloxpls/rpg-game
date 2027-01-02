@@ -8,7 +8,7 @@ Use `cargo test --locked` with the package arguments below. For a vehicle change
 | Engine sound and volume | `app/snowmobile_audio.rs`, `app/audio_controls.rs`, `engine/game_audio/src/`, `config/audio.default.ron`, [audio guide](../docs/SPITFIRE_AUDIO.md) | `-p game_app --lib audio` |
 | Keys and camera | `config/controls.ron`, `app/controls.rs`, `config/camera.ron`, `engine/game_camera/src/lib.rs` | `-p game_app --lib controls`, `-p game_camera` |
 | Window and graphics settings | `engine/game_rendering/src/display.rs`, `config/window.ron` | `-p game_rendering` |
-| Materials, textures and models | [Asset pipeline](../docs/ASSET_PIPELINE.md), `engine/game_rendering/src/material.rs` | `-p game_rendering` |
+| Materials, textures and models | [Asset pipeline](../docs/ASSET_PIPELINE.md), `engine/game_rendering/src/assets.rs` for lookup, `material.rs` for materials | `-p game_rendering` |
 | Storage | `engine/game_storage/src/lib.rs` for file operations, decision 016 for Winter Valley saves | `-p game_storage` |
 | Walking and collision | `engine/game_physics/src/controller.rs` and `queries.rs` | `-p game_physics` |
 | Vehicle dynamics | `engine/game_physics/src/vehicle.rs` | `-p game_physics vehicle` |

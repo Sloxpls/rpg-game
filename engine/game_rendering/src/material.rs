@@ -1,4 +1,5 @@
 //! File-backed block materials. World content refers to stable IDs only.
+use super::AssetRoots;
 use bevy::{asset::LoadState, image::ImageLoaderSettings, prelude::*};
 use game_core::{BoxSize, SurfaceMaterial, read_ron, valid_id};
 use serde::Deserialize;
@@ -58,11 +59,11 @@ impl Default for Definition {
 }
 
 impl Definition {
-    fn load(root: &Path, id: &str) -> Result<Self, String> {
+    fn load(root: &AssetRoots, id: &str) -> Result<Self, String> {
         if !valid_id(id) {
             return Err(format!("Invalid material ID: {id}"));
         }
-        let path = root.join("materials").join(format!("{id}.ron"));
+        let path = root.resolve(&Path::new("materials").join(format!("{id}.ron")));
         let path = path.to_str().ok_or("Material path must be UTF-8")?;
         // Keep the original tuple format. RON's struct and tuple encodings
         // are distinct; try the old format only if the new one cannot parse.
@@ -214,13 +215,13 @@ impl Entry {
         self.error = Some(error);
     }
 
-    fn request(&mut self, root: &Path, id: &str, server: &AssetServer) {
+    fn request(&mut self, root: &AssetRoots, id: &str, server: &AssetServer) {
         match Definition::load(root, id) {
             Ok(definition) => {
                 let retry = self
                     .failed_texture
                     .as_ref()
-                    .is_some_and(|(path, old)| stamp(path) != *old);
+                    .is_some_and(|(path, old)| stamp(&root.resolve(path)) != *old);
                 if self.requested.as_ref() != Some(&definition) || retry {
                     self.pending = Some(definition.material(server));
                     self.requested = Some(definition);
@@ -238,7 +239,7 @@ impl Entry {
 
     fn settle(
         &mut self,
-        root: &Path,
+        root: &AssetRoots,
         id: &str,
         server: &AssetServer,
         materials: &mut Assets<StandardMaterial>,
@@ -263,8 +264,9 @@ impl Entry {
                 LoadState::Failed(error) => {
                     let path = server.get_path(handle.id());
                     if let Some(path) = &path {
-                        let file = root.join(path.path());
-                        self.failed_texture = Some((file.clone(), stamp(&file)));
+                        let relative = path.path().to_owned();
+                        self.failed_texture =
+                            Some((relative.clone(), stamp(&root.resolve(&relative))));
                     }
                     self.warn(id, format!("texture {path:?}: {error}"));
                     return;
@@ -286,12 +288,12 @@ impl Entry {
 
 #[derive(Resource)]
 pub(super) struct Palette {
-    root: PathBuf,
+    root: AssetRoots,
     entries: HashMap<String, Entry>,
 }
 
 impl Palette {
-    pub(super) fn new(root: PathBuf) -> Self {
+    pub(super) fn new(root: AssetRoots) -> Self {
         Self {
             root,
             entries: HashMap::new(),
@@ -365,9 +367,48 @@ mod tests {
     use super::*;
 
     #[test]
+    fn local_override_fails_loudly_and_removal_restores_shared_material() {
+        let local = std::env::temp_dir().join(format!("local-palette-{}", std::process::id()));
+        let folder = local.join("materials");
+        std::fs::create_dir_all(&folder).unwrap();
+        let path = folder.join("stone.ron");
+        let mut app = App::new();
+        let roots = AssetRoots::register(
+            &mut app,
+            local.to_str().unwrap(),
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/shared"),
+        );
+        let stone = Definition::load(&roots, "stone").unwrap();
+        assert_eq!(stone.base_color, [0.53, 0.48, 0.39]);
+        assert_eq!(
+            Definition::load(&roots, "snowpack").unwrap().base_color,
+            [0.84, 0.89, 0.96]
+        );
+        std::fs::write(&path, "(0.1, 0.2, 0.3)").unwrap();
+        assert_eq!(
+            Definition::load(&roots, "stone").unwrap().base_color,
+            [0.1, 0.2, 0.3]
+        );
+        for invalid in ["(", "(base_color: (2.0, 0.0, 0.0))"] {
+            std::fs::write(&path, invalid).unwrap();
+            assert!(
+                Definition::load(&roots, "stone")
+                    .unwrap_err()
+                    .contains("stone.ron")
+            );
+        }
+        std::fs::remove_file(path).unwrap();
+        assert_eq!(Definition::load(&roots, "stone").unwrap(), stone);
+        assert!(Definition::load(&roots, "../stone").is_err());
+        assert!(Definition::load(&roots, "absent").is_err());
+        std::fs::remove_dir(folder).unwrap();
+        std::fs::remove_dir(local).unwrap();
+    }
+
+    #[test]
     fn shipped_legacy_materials_are_valid() {
         for id in ["floor", "sample", "grass"] {
-            let def = Definition::load(Path::new("../../assets"), id).unwrap();
+            let def = Definition::load(&AssetRoots::local("../../assets".into()), id).unwrap();
             assert_eq!(def.roughness, 0.5);
             assert_eq!(def.metallic, 0.);
             assert!(def.base_color_texture.is_none());
@@ -385,6 +426,7 @@ mod tests {
         let root = std::env::temp_dir().join(format!("rpg-material-{}", std::process::id()));
         std::fs::create_dir_all(root.join("materials")).unwrap();
         let path = root.join("materials/fixture.ron");
+        let roots = AssetRoots::local(root.clone());
         for invalid in [
             "(base_color: (0.0, 0.0, 2.0))",
             "(metallic: NaN)",
@@ -413,19 +455,19 @@ mod tests {
             "(0.0, -0.1, 0.0)",
         ] {
             std::fs::write(&path, invalid).unwrap();
-            let err = Definition::load(&root, "fixture").unwrap_err();
+            let err = Definition::load(&roots, "fixture").unwrap_err();
             assert!(err.contains("fixture.ron"), "{invalid}: {err}");
         }
         std::fs::write(&path, "(0.2, 0.3, 0.4)").unwrap();
         assert_eq!(
-            Definition::load(&root, "fixture").unwrap(),
+            Definition::load(&roots, "fixture").unwrap(),
             Definition {
                 base_color: [0.2, 0.3, 0.4],
                 ..default()
             }
         );
         std::fs::write(&path, "(base_color_texture: Some(\"tiles\"), normal_map_texture: Some(\"normal\"), metallic_roughness_texture: Some(\"orm\"), occlusion_texture: Some(\"orm\"), roughness: 1.0, metallic: 1.0, flip_normal_map_y: true)").unwrap();
-        let def = Definition::load(&root, "fixture").unwrap();
+        let def = Definition::load(&roots, "fixture").unwrap();
         assert_eq!(def.base_color, [1.; 3]);
         assert_eq!(def.base_color_texture.as_deref(), Some("tiles"));
         assert_eq!(def.normal_map_texture.as_deref(), Some("normal"));
@@ -440,7 +482,7 @@ mod tests {
             "(depth_map_texture: Some(\"tiles_depth\"), parallax_depth_scale: 0.08)",
         )
         .unwrap();
-        let depth = Definition::load(&root, "fixture").unwrap();
+        let depth = Definition::load(&roots, "fixture").unwrap();
         assert_eq!(depth.depth_map_texture.as_deref(), Some("tiles_depth"));
         assert_eq!(depth.parallax_depth_scale, 0.08);
         std::fs::write(
@@ -448,16 +490,16 @@ mod tests {
             "(emissive: (4.0, 0.5, 0.1), emissive_texture: Some(\"glow\"), opacity: 0.8, alpha_mode: mask(0.5))",
         )
         .unwrap();
-        let surface = Definition::load(&root, "fixture").unwrap();
+        let surface = Definition::load(&roots, "fixture").unwrap();
         assert_eq!(surface.emissive, [4., 0.5, 0.1]);
         assert_eq!(surface.emissive_texture.as_deref(), Some("glow"));
         assert_eq!(surface.opacity, 0.8);
         assert_eq!(surface.alpha_mode, OpacityMode::Mask(0.5));
         std::fs::write(&path, "(opacity: 0.25, alpha_mode: blend)").unwrap();
-        let blend = Definition::load(&root, "fixture").unwrap();
+        let blend = Definition::load(&roots, "fixture").unwrap();
         assert_eq!(blend.opacity, 0.25);
         assert_eq!(blend.alpha_mode, OpacityMode::Blend);
-        assert!(Definition::load(&root, "../fixture").is_err());
+        assert!(Definition::load(&roots, "../fixture").is_err());
         std::fs::remove_file(path).unwrap();
         std::fs::remove_dir(root.join("materials")).unwrap();
         std::fs::remove_dir(root).unwrap();
