@@ -373,6 +373,10 @@ All nine winter positions and parked states, 30 camera measurements and six fram
 
 ## Phase MP
 
+- [x] **MP.12** Bring a guest back after a lost connection, with the same figure, machine and requests. See [decision 032](decisions/032-reconnect.md).
+
+**MP.12 verification.** On one Windows computer, tests cut the connection of a real host and guest three ways: noticed by the host, unnoticed, and while a request was open. A stranger could not take the place, and a host that quit ended the session. The test of the connection layer ran 20 times in a row. The 10 seconds of silence were not waited for in a test, and no real network between two computers was unplugged.
+
 Part of M7. Keep singleplayer offline and simulation on the local host. The prototype uses Iroh with optional relaying. Verify the [cross-network and clipboard checks](DEVELOPMENT.md#network-verification) before MP.09–10. Confirm relay terms before release.
 
 - [x] **MP.01** Reuse 13.01 for the desktop main menu. Verify pointer and keyboard navigation, visible focus and exit.

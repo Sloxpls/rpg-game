@@ -295,6 +295,15 @@ pub(super) fn publish(
 
 // Guest
 
+/// After a lost connection the host may never have heard of the wish to step off. Drive on, unless
+/// it has: then the next picture of the world takes the machine away.
+pub(super) fn resume(world: &mut World) {
+    let mut ride = world.resource_mut::<GuestRide>();
+    if ride.0.is_some_and(|held| held.released) {
+        ride.0 = None;
+    }
+}
+
 /// Follow the host's view of every machine, except the pose of the one this guest simulates.
 pub(super) fn follow(world: &mut World, local_id: u64, states: &[VehicleState]) {
     let me = actor(world, local_id);

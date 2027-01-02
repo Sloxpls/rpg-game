@@ -72,6 +72,8 @@ impl Plugin for MultiplayerPlugin {
 struct GuestSample {
     look: f32,
     jumps: u32,
+    /// How often the connection came back.
+    connection: u32,
 }
 
 #[derive(Component, Default)]
@@ -131,6 +133,7 @@ fn sync_session(world: &mut World) {
     } else {
         Vec::new()
     };
+    let connection = session.reconnections(local_id);
     let snapshot = if authoritative {
         None
     } else {
@@ -234,6 +237,10 @@ fn sync_session(world: &mut World) {
             }
         }
     } else if let Some(snapshot) = snapshot {
+        let mut sample = world.resource_mut::<GuestSample>();
+        if std::mem::replace(&mut sample.connection, connection) != connection {
+            vehicles::resume(world);
+        }
         vehicles::follow(world, local_id, &snapshot.vehicles);
         let held = world.resource::<vehicles::GuestRide>().is_held();
         for pose in snapshot.poses {

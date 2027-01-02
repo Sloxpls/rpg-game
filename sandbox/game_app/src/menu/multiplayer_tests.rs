@@ -1359,3 +1359,107 @@ fn guest_test_ride_is_visible_to_both_drivers_and_never_grants_ownership() {
         assert_eq!(machines(&mut h).len(), 2);
     }
 }
+
+fn session(app: &App) -> &game_network::NetworkSession {
+    let menu = app.world().resource::<Selection>();
+    menu.session.as_ref().unwrap()
+}
+
+/// Cut the guest's connection, do something meanwhile and wait until it is back.
+fn cut(host: &mut App, guest: &mut App, noticed: bool, meanwhile: impl FnOnce(&mut App, &mut App)) {
+    let id = session(guest).lobby().local_id;
+    let before = session(host).reconnections(id);
+    session(guest).cut_connection(noticed, Duration::from_millis(600));
+    until(host, guest, |_, g| {
+        session(g).state() == NetworkState::Reconnecting
+    });
+    meanwhile(host, guest);
+    until(host, guest, |h, g| {
+        // Nobody disappears or appears twice at any moment.
+        assert_eq!((poses(h).len(), poses(g).len()), (2, 2));
+        assert_eq!((machines(h).len(), machines(g).len()), (2, 2));
+        session(h).reconnections(id) == before + 1
+            && matches!(session(g).state(), NetworkState::GuestConnected(_))
+    });
+}
+
+#[test]
+fn a_lost_connection_keeps_actor_machine_and_requests() {
+    use game_app::avatar::{Jacket, Outfit};
+    let (mut host, mut guest) = connect();
+    let id = session(&guest).lobby().local_id;
+    let riding = |app: &mut App| machines(app).iter().any(|m| m.1 == Some(id));
+    until(&mut host, &mut guest, |h, g| {
+        machines(h).len() == 2 && riding(h) && riding(g) && !poses(g)[1].3
+    });
+    let actor = |app: &mut App| {
+        let world = app.world_mut();
+        let mut actors = world.query::<(Entity, &SessionPlayer)>();
+        let found = actors.iter(world).find(|(_, player)| player.0 == id);
+        found.unwrap().0
+    };
+    let same = (actor(&mut host), actor(&mut guest));
+    let member = |app: &App, id| app.world().resource::<WorldState>().members[&id].ack;
+
+    // The guest drives on without the host and is seen there afterwards.
+    let start = poses(&mut host)[1].1;
+    cut(&mut host, &mut guest, false, |h, g| {
+        g.world_mut().resource_mut::<Actions>().drive = 1.;
+        for _ in 0..30 {
+            tick(h, g);
+        }
+        *g.world_mut().resource_mut::<Actions>() = default();
+        g.world_mut().resource_mut::<RideActions>().brake = true;
+    });
+    until(&mut host, &mut guest, |h, g| {
+        agree(h, g) && poses(h)[1].1.distance(start) > 0.5
+    });
+    assert_eq!((actor(&mut host), actor(&mut guest)), same);
+
+    // A wish to step off waits until the connection is back.
+    cut(&mut host, &mut guest, true, |h, g| {
+        press_ride(g);
+        for _ in 0..5 {
+            tick(h, g);
+        }
+    });
+    until(&mut host, &mut guest, |h, g| {
+        agree(h, g) && !riding(h) && !riding(g)
+    });
+
+    // A request that never arrived is sent again, and the host takes it once.
+    let before = member(&host, id);
+    let command = (u64::from(before + 1) << 32) | 4;
+    {
+        let mut request = guest
+            .world_mut()
+            .resource_mut::<crate::gear::action::Request>();
+        request.command = command;
+        request.sent = true;
+    }
+    cut(&mut host, &mut guest, true, |_, _| {});
+    until(&mut host, &mut guest, |h, g| {
+        member(h, id) == before + 1 && member(g, id) == before + 1
+    });
+    assert_eq!((actor(&mut host), actor(&mut guest)), same);
+
+    // A jacket chosen without a connection is seen by the host afterwards.
+    let outfit = Outfit {
+        jacket: Jacket::Fjord,
+        ..default()
+    };
+    cut(&mut host, &mut guest, true, |_, g| {
+        *g.world_mut().resource_mut::<Outfit>() = outfit;
+    });
+    until(&mut host, &mut guest, |h, g| {
+        [h, g].map(|app| app.world().resource::<WorldState>().members[&id].outfit) == [outfit; 2]
+    });
+
+    // The host quits while the guest is connected. That ends the game for both.
+    leave(&mut host);
+    until(&mut host, &mut guest, |_, g| {
+        *g.world().resource::<State<Phase>>().get() == Phase::Menu
+    });
+    let menu = guest.world().resource::<Selection>();
+    assert_eq!(menu.notice, "Connection to host closed.");
+}

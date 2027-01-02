@@ -5,7 +5,7 @@ use super::{
 };
 use bevy::{prelude::*, text::FontSize};
 use game_app::controls::{Bindings, Control, key_name};
-use game_network::HOST_ID;
+use game_network::{HOST_ID, NetworkState};
 use game_player::Snowmobiles;
 use game_world::Phase;
 use std::fmt::Write;
@@ -37,6 +37,7 @@ pub(super) fn draw(
     world: Res<WorldState>,
     defs: Res<Catalog>,
     (panel, ledger, bindings): (Res<Panel>, Res<Ledger>, Res<Bindings>),
+    menu: Res<crate::menu::Selection>,
     players: LocalWalker,
     (machines, garage): (Snowmobiles, upkeep::Garage),
     mut hud: Query<(&mut Text, &mut BackgroundColor), With<Hint>>,
@@ -135,6 +136,10 @@ pub(super) fn draw(
     }
     if !panel.open && !panel.notice.is_empty() && panel.notice != "Item moved" {
         let _ = write!(line, "\n{}", panel.notice);
+    }
+    let session = menu.session.as_ref();
+    if session.is_some_and(|session| session.state() == NetworkState::Reconnecting) {
+        line.push_str("\nConnection lost. Trying to reconnect...");
     }
     if ledger.save_error {
         line.push_str("\nSave unavailable. Original file preserved.");

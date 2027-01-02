@@ -136,3 +136,42 @@ fn only_the_current_driver_with_a_current_claim_moves_a_machine() {
     assert!(accept(&mut world, driver, driven(claim, -1.1, 9.2)).is_none());
     assert_eq!(machine(&mut world, driver), (at, id, claim + 1));
 }
+
+#[test]
+fn a_lost_wish_to_step_off_lets_the_guest_drive_on() {
+    let mut world = World::new();
+    let me = world.spawn((SessionPlayer(7), ExternalMotion)).id();
+    let mine = (Snowmobile::ridden_by(me), SessionVehicle::new(3, 5));
+    let machine = world
+        .spawn((mine, Transform::default(), ExternalMotion))
+        .id();
+    world.insert_resource(GuestRide(Some(Held {
+        id: 3,
+        claim: 5,
+        machine,
+        released: true,
+    })));
+    // The host still has this guest on the machine.
+    let pose = VehiclePose {
+        rotation: [0., 0., 0., 1.],
+        ..default()
+    };
+    let state = VehicleState {
+        vehicle: DrivenVehicle {
+            id: 3,
+            claim: 5,
+            pose,
+        },
+        driver: Some(7),
+    };
+    follow(&mut world, 7, &[state]);
+    assert!(world.get::<ExternalMotion>(machine).is_some());
+    resume(&mut world);
+    follow(&mut world, 7, &[state]);
+    assert!(world.get::<ExternalMotion>(machine).is_none());
+    assert!(world.get::<ExternalMotion>(me).is_none());
+    assert!(!world.resource::<GuestRide>().0.unwrap().released);
+    // Without that wish a guest just drives on.
+    resume(&mut world);
+    assert!(world.resource::<GuestRide>().is_held());
+}

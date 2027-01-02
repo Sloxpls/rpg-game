@@ -1,15 +1,15 @@
-use crate::gameplay::{GameState, TICK, encode_input, encode_snapshot};
+use crate::gameplay::{ABSENCE, Cut, GameState, TICK, encode_input, encode_snapshot};
 use crate::reliable;
 use crate::{
     HOST_ID, Invitation, InviteError, InviteIssuer, Lobby, PROOF_LEN, PlayerId, PlayerInput,
-    PlayerPose, VehicleState, WorldSnapshot,
+    PlayerPose, RESUME, VehicleState, WorldSnapshot,
 };
 use iroh::{
     Endpoint, EndpointAddr, RelayMode,
-    endpoint::{Connection, QuicTransportConfig, presets},
+    endpoint::{Connection, ConnectionError, QuicTransportConfig, presets},
 };
 use std::{
-    collections::VecDeque,
+    collections::{BTreeMap, VecDeque},
     sync::{Arc, Mutex},
     thread,
     time::{Duration, Instant},
@@ -39,6 +39,16 @@ impl SessionProtocol {
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
 const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(5);
 const RELAY_TIMEOUT: Duration = Duration::from_secs(8);
+/// Silence after which a connection counts as lost.
+const IDLE_TIMEOUT: Duration = Duration::from_secs(10);
+const REASON_TIMEOUT: Duration = Duration::from_millis(250);
+const RETRY_PAUSE: Duration = Duration::from_secs(1);
+
+/// Reasons for closing a connection. Only the last one lets the guest come back.
+const ENDED: u8 = 0;
+const REJECTED: u8 = 1;
+const REPLACED: u8 = 2;
+const CUT: u8 = 3;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Connectivity {
@@ -99,9 +109,13 @@ impl From<InviteError> for NetworkError {
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum NetworkState {
     Starting,
-    Hosting { relay_ready: bool },
+    Hosting {
+        relay_ready: bool,
+    },
     HostConnected(PathKind),
     GuestConnected(PathKind),
+    /// A guest lost the connection and tries to get its place back.
+    Reconnecting,
     Disconnected,
     Failed(NetworkError),
     Stopped,
@@ -226,6 +240,7 @@ impl NetworkSession {
                     | NetworkState::Hosting { .. }
                     | NetworkState::HostConnected(_)
                     | NetworkState::GuestConnected(_)
+                    | NetworkState::Reconnecting
             )
         {
             NetworkState::Failed(NetworkError::Worker)
@@ -290,6 +305,18 @@ impl NetworkSession {
     /// Diagnostics only. Hold everything this side receives for a while, as a distant peer would.
     pub fn set_receive_delay(&self, delay: Duration) {
         self.game.lock().unwrap().receive_delay = delay;
+    }
+
+    /// How often a player lost the connection and came back. What was under way then is gone, so
+    /// send again whatever has no answer yet. A guest knows only its own number.
+    pub fn reconnections(&self, player: PlayerId) -> u32 {
+        self.game.lock().unwrap().reconnections(player)
+    }
+
+    /// Diagnostics only. Cut this guest's connection and stay offline for a while. The host either
+    /// notices at once or keeps believing in the old connection.
+    pub fn cut_connection(&self, noticed: bool, offline: Duration) {
+        self.game.lock().unwrap().cut = Some(Cut { noticed, offline });
     }
 
     /// Publish the state every guest should hold, such as inventories and the shared world.
@@ -435,6 +462,7 @@ async fn run(
         .transport_config(
             QuicTransportConfig::builder()
                 .keep_alive_interval(Duration::from_secs(3))
+                .max_idle_timeout(IDLE_TIMEOUT.try_into().ok())
                 .build(),
         );
     let builder = if connectivity == Connectivity::RelayOnly {
@@ -553,6 +581,8 @@ async fn host(
         snapshot.state = NetworkState::Hosting { relay_ready };
     });
     let mut peers = tokio::task::JoinSet::new();
+    let mut connections = BTreeMap::<PlayerId, Connection>::new();
+    let mut absences = interval(RETRY_PAUSE);
     loop {
         tokio::select! {
             _ = tokio::time::sleep_until(renew_at) => {
@@ -561,11 +591,15 @@ async fn host(
                 updates.send_modify(|snapshot| snapshot.invite = Some(next));
                 renew_at = tokio::time::Instant::now() + crate::INVITE_LIFETIME;
             }
+            _ = absences.tick() => game.lock().unwrap().expire(Instant::now()),
             incoming = endpoint.accept() => {
                 let Some(incoming) = incoming else { break; };
                 let Ok(Ok(connection)) = timeout(HANDSHAKE_TIMEOUT, incoming).await else { continue; };
                 match timeout(HANDSHAKE_TIMEOUT, authenticate(&connection, &issuer, game)).await {
-                    Ok(Ok(Some(id))) => {
+                    Ok(Ok(Some((id, number)))) => {
+                        if let Some(old) = connections.insert(id, connection.clone()) {
+                            old.close(REPLACED.into(), b"replaced");
+                        }
                         set_state(updates, NetworkState::HostConnected(path_kind(&connection)));
                         let shared = game.clone();
                         let updates = updates.clone();
@@ -578,17 +612,20 @@ async fn host(
                                 _ = reliable::publish(&connection, state, messages) => {}
                                 _ = reliable::receive_commands(&connection, id, &commands, &shared) => {}
                             }
-                            connection.close(0u8.into(), b"session ended");
-                            id
+                            let lost = was_lost(&connection).await;
+                            connection.close(ENDED.into(), b"session ended");
+                            (id, number, lost)
                         });
                     }
-                    _ => connection.close(1u8.into(), b"invitation rejected"),
+                    _ => connection.close(REJECTED.into(), b"invitation rejected"),
                 }
             }
             result = peers.join_next(), if !peers.is_empty() => {
-                if let Some(Ok(id)) = result {
+                if let Some(Ok((id, number, lost))) = result
+                    && game.lock().unwrap().disconnect(id, number, lost)
+                {
+                    connections.remove(&id);
                     reliable.outboxes.lock().unwrap().remove(&id);
-                    game.lock().unwrap().depart(id);
                 }
                 if peers.is_empty() { set_state(updates, NetworkState::Hosting { relay_ready }); }
             }
@@ -602,7 +639,7 @@ async fn authenticate(
     connection: &Connection,
     issuer: &InviteIssuer,
     game: &Arc<Mutex<GameState>>,
-) -> Result<Option<PlayerId>, NetworkError> {
+) -> Result<Option<(PlayerId, u32)>, NetworkError> {
     let (mut send, mut receive) = connection
         .accept_bi()
         .await
@@ -611,13 +648,18 @@ async fn authenticate(
         .read_to_end(PROOF_LEN)
         .await
         .map_err(|_| NetworkError::Handshake)?;
-    let result = issuer.authorize(&proof);
-    let admission = result.map_err(NetworkError::Invite).and_then(|_| {
-        game.lock()
-            .unwrap()
-            .admit_authenticated(connection.remote_id().to_string())
-    });
+    // Proven by the handshake of the encrypted connection.
+    let identity = connection.remote_id().to_string();
+    let resumes = proof.len() == PROOF_LEN && proof[0] == RESUME;
+    let admission = if resumes {
+        let place = game.lock().unwrap().resume(&identity);
+        place.ok_or(InviteError::Unauthorized.into())
+    } else {
+        let result = issuer.authorize(&proof).map_err(NetworkError::Invite);
+        result.and_then(|_| game.lock().unwrap().admit_authenticated(identity))
+    };
     let id = admission.ok();
+    let number = id.map_or(0, |id| game.lock().unwrap().reconnections(id));
     let response = match admission {
         Ok(_) => 0,
         Err(NetworkError::Full) => 4,
@@ -627,7 +669,12 @@ async fn authenticate(
         Err(_) => 3,
     };
     // A cancelled or failed handshake must not leak capacity.
-    let mut reservation = Reservation { game, id };
+    let mut reservation = Reservation {
+        game,
+        id,
+        number,
+        resumes,
+    };
     let mut bytes = vec![response];
     if let Some(id) = id {
         bytes.extend(id.to_le_bytes());
@@ -640,18 +687,32 @@ async fn authenticate(
         let _ = timeout(Duration::from_secs(1), connection.closed()).await;
     }
     reservation.id = None;
-    Ok(id)
+    Ok(id.map(|id| (id, number)))
 }
 
 struct Reservation<'a> {
     game: &'a Arc<Mutex<GameState>>,
     id: Option<PlayerId>,
+    number: u32,
+    /// Someone who failed to come back may try again.
+    resumes: bool,
 }
 impl Drop for Reservation<'_> {
     fn drop(&mut self) {
         if let Some(id) = self.id {
-            self.game.lock().unwrap().depart(id);
+            let mut game = self.game.lock().unwrap();
+            game.disconnect(id, self.number, self.resumes);
         }
+    }
+}
+
+/// Whether a connection broke. Otherwise one side ended it on purpose.
+async fn was_lost(connection: &Connection) -> bool {
+    // A stream can end a moment before the connection knows why.
+    match timeout(REASON_TIMEOUT, connection.closed()).await {
+        Err(_) | Ok(ConnectionError::LocallyClosed) => false,
+        Ok(ConnectionError::ApplicationClosed(close)) => close.error_code == CUT.into(),
+        Ok(_) => true,
     }
 }
 
@@ -667,7 +728,7 @@ async fn join(
     if address.ip_addrs().next().is_none() && address.relay_urls().next().is_none() {
         return Err(NetworkError::NoAddress);
     }
-    let connection = timeout(CONNECT_TIMEOUT, endpoint.connect(address, protocol))
+    let connection = timeout(CONNECT_TIMEOUT, endpoint.connect(address.clone(), protocol))
         .await
         .map_err(|_| NetworkError::Timeout)?
         .map_err(|_| NetworkError::Connect)?;
@@ -680,18 +741,71 @@ async fn join(
     let id = match result {
         Ok(id) => id,
         Err(error) => {
-            connection.close(1u8.into(), b"join failed");
+            connection.close(REJECTED.into(), b"join failed");
             return Err(error);
         }
     };
     game.lock().unwrap().local_id = id;
-    tokio::select! {
-        _ = guest_peer(&connection, game, updates) => {}
-        _ = reliable::receive(&connection, &reliable.shared, &reliable.messages, game) => {}
-        _ = reliable::send_commands(&connection, &mut reliable.outgoing) => {}
+    let mut connection = connection;
+    let mut sequence = 0;
+    loop {
+        let next = {
+            let mut streams = std::pin::pin!(async {
+                tokio::select! {
+                    _ = reliable::receive(&connection, &reliable.shared, &reliable.messages, game) => {}
+                    _ = reliable::send_commands(&connection, &mut reliable.outgoing) => {}
+                }
+            });
+            let cut = tokio::select! {
+                cut = guest_peer(&connection, game, updates, &mut sequence) => cut,
+                _ = &mut streams => None,
+            };
+            if cut.is_none() && !was_lost(&connection).await {
+                connection.close(ENDED.into(), b"session ended");
+                return Ok(NetworkState::Disconnected);
+            }
+            set_state(updates, NetworkState::Reconnecting);
+            if let Some(cut) = cut {
+                if cut.noticed {
+                    connection.close(CUT.into(), b"cut");
+                }
+                tokio::time::sleep(cut.offline).await;
+            }
+            // The old streams stay open until now. Ending them would tell the host that we left.
+            timeout(ABSENCE, resume(endpoint, &address, protocol, id)).await
+        };
+        let Ok(Some(next)) = next else {
+            return Ok(NetworkState::Disconnected);
+        };
+        connection = next;
+        game.lock().unwrap().reconnections += 1;
     }
-    connection.close(0u8.into(), b"session ended");
-    Ok(NetworkState::Disconnected)
+}
+
+/// Try to get the place back until it works. Returns None when the host does not know us anymore.
+async fn resume(
+    endpoint: &Endpoint,
+    address: &EndpointAddr,
+    protocol: &'static [u8],
+    id: PlayerId,
+) -> Option<Connection> {
+    let mut proof = [0; PROOF_LEN];
+    proof[0] = RESUME;
+    loop {
+        let connect = endpoint.connect(address.clone(), protocol);
+        if let Ok(Ok(connection)) = timeout(CONNECT_TIMEOUT, connect).await {
+            let answer = request_authorization(&connection, &proof);
+            match timeout(HANDSHAKE_TIMEOUT, answer).await {
+                Ok(Ok(place)) if place == id => return Some(connection),
+                Ok(Ok(_) | Err(NetworkError::Invite(_))) => {
+                    connection.close(REJECTED.into(), b"join failed");
+                    return None;
+                }
+                _ => {}
+            }
+        }
+        tokio::time::sleep(RETRY_PAUSE).await;
+    }
 }
 
 async fn request_authorization(
@@ -776,7 +890,6 @@ async fn host_peer(
 ) {
     let mut poll = interval(TICK);
     poll.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
-    let mut sequence = 0;
     let mut held = VecDeque::new();
     loop {
         tokio::select! {
@@ -786,8 +899,11 @@ async fn host_peer(
                 game.lock().unwrap().accept_input(id, &data);
             }
             _ = poll.tick() => {
-                sequence += 1;
-                let snapshot = game.lock().unwrap().outgoing_snapshot(sequence);
+                let snapshot = {
+                    let mut game = game.lock().unwrap();
+                    let sequence = game.next_sequence(id);
+                    game.outgoing_snapshot(sequence)
+                };
                 let _ = connection.send_datagram(encode_snapshot(&snapshot).into());
                 set_state(updates, NetworkState::HostConnected(path_kind(connection)));
             }
@@ -795,30 +911,33 @@ async fn host_peer(
     }
 }
 
+/// Ends with the connection, or early when a test cuts it.
 async fn guest_peer(
     connection: &Connection,
     game: &Mutex<GameState>,
     updates: &watch::Sender<Snapshot>,
-) {
+    sequence: &mut u64,
+) -> Option<Cut> {
     let mut poll = interval(TICK);
     poll.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
-    let mut sequence = 0;
     let mut held = VecDeque::new();
     set_state(updates, NetworkState::GuestConnected(path_kind(connection)));
     loop {
         tokio::select! {
-            _ = connection.closed() => break,
+            _ = connection.closed() => return None,
             data = receive(connection, &mut held, game) => {
-                let Some(data) = data else { break; };
-                game.lock().unwrap().accept_snapshot(&data);
+                game.lock().unwrap().accept_snapshot(&data?);
             }
             _ = poll.tick() => {
-                sequence += 1;
+                *sequence += 1;
                 let input = {
-                    let game = game.lock().unwrap();
+                    let mut game = game.lock().unwrap();
+                    if let Some(cut) = game.cut.take() {
+                        return Some(cut);
+                    }
                     game.local_sampled.filter(|at| at.elapsed() < Duration::from_millis(500)).map(|_| game.local_input)
                 };
-                if let Some(input) = input { let _ = connection.send_datagram(encode_input(sequence, input).into()); }
+                if let Some(input) = input { let _ = connection.send_datagram(encode_input(*sequence, input).into()); }
                 set_state(updates, NetworkState::GuestConnected(path_kind(connection)));
             }
         }
@@ -919,6 +1038,39 @@ mod tests {
         assert!(host.take_commands().is_empty());
         assert!(matches!(guest.state(), NetworkState::GuestConnected(_)));
         endpoint.close().await;
+        guest.stop_and_join().unwrap();
+        host.stop_and_join().unwrap();
+    }
+
+    #[tokio::test]
+    async fn a_stranger_cannot_take_a_lost_place() {
+        let host = NetworkSession::host(PROTOCOL, Connectivity::DirectOnly).unwrap();
+        wait_for(&host, |state| matches!(state, NetworkState::Hosting { .. })).await;
+        let code = host.invite_code().unwrap();
+        let guest = NetworkSession::join(PROTOCOL, &code, Connectivity::DirectOnly).unwrap();
+        wait_for(&guest, |s| matches!(s, NetworkState::GuestConnected(_))).await;
+        guest.cut_connection(true, Duration::from_secs(2));
+        wait_for(&guest, |s| s == NetworkState::Reconnecting).await;
+        let endpoint = Endpoint::builder(presets::Minimal)
+            .relay_mode(RelayMode::Disabled)
+            .bind()
+            .await
+            .unwrap();
+        let address = decode_address(Invitation::parse(&code).unwrap().address()).unwrap();
+        let connection = endpoint
+            .connect(address, PROTOCOL.0.as_bytes())
+            .await
+            .unwrap();
+        let mut proof = [0; PROOF_LEN];
+        proof[0] = RESUME;
+        assert_eq!(
+            request_authorization(&connection, &proof).await,
+            Err(InviteError::Unauthorized.into())
+        );
+        endpoint.close().await;
+        // The stranger has not spoiled it for the guest.
+        wait_for(&guest, |s| matches!(s, NetworkState::GuestConnected(_))).await;
+        assert_eq!(host.lobby().players.len(), 2);
         guest.stop_and_join().unwrap();
         host.stop_and_join().unwrap();
     }

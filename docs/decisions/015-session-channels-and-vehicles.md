@@ -11,7 +11,7 @@ Inventories, purchases and catches must arrive. They previously traveled inside 
 | Direction | Call | Behavior |
 | --- | --- | --- |
 | Host to guests | `set_shared_state`, `shared_state` | Up to 64 KiB, sent when it changes. A late guest receives the current state at once. A slow guest can skip to the newest state. |
-| Host to one guest | `send_message`, `take_messages` | Up to 16 KiB each. Messages arrive once and in order while connected. Added for [pressed snow](018-shared-snow.md). |
+| Host to one guest | `send_message`, `take_messages` | Up to 16 KiB each. Messages arrive once and in order while connected, see [lost connections](032-reconnect.md). Added for [pressed snow](018-shared-snow.md). |
 | Guest to host | `send_command`, `take_commands` | Up to 1 KiB each. Commands arrive once and in order while connected. The host tags them with the authenticated sender. |
 
 Queues are bounded. A full queue pauses the sender instead of dropping commands. A peer that announces an oversized message is disconnected without affecting the others. The transport never interprets the bytes. Each game owns its format and validates every command.

@@ -7,6 +7,8 @@ pub const CAPACITY: usize = 8;
 pub const HOST_ID: u64 = 1;
 pub const TICK: Duration = Duration::from_millis(50);
 const INPUT_TIMEOUT: Duration = Duration::from_millis(500);
+/// How long the host keeps the place of a guest whose connection was lost.
+pub(super) const ABSENCE: Duration = Duration::from_secs(60);
 
 /// IDs are assigned by the host, never selected by a client.
 pub type PlayerId = u64;
@@ -116,6 +118,20 @@ struct Peer {
     input: PlayerInput,
     sequence: u64,
     received: Option<Instant>,
+    /// Snapshots sent, over all connections.
+    sent: u64,
+    /// How often this guest came back. Tells its connections apart.
+    reconnections: u32,
+    /// Since when it has no connection.
+    absent: Option<Instant>,
+}
+
+/// Cuts a guest's connection, for tests.
+#[derive(Clone, Copy)]
+pub(super) struct Cut {
+    /// Whether the host hears of it or still believes in the connection.
+    pub noticed: bool,
+    pub offline: Duration,
 }
 
 /// All access is under a short-lived mutex; never held over an await.
@@ -128,6 +144,9 @@ pub(super) struct GameState {
     pub local_sampled: Option<Instant>,
     /// Diagnostics only. Applied to everything this side receives.
     pub receive_delay: Duration,
+    pub cut: Option<Cut>,
+    /// How often this guest came back.
+    pub reconnections: u32,
     peers: BTreeMap<PlayerId, Peer>,
     next_id: PlayerId,
 }
@@ -173,16 +192,74 @@ impl GameState {
         &mut self,
         identity: String,
     ) -> Result<PlayerId, crate::NetworkError> {
-        if self
-            .peers
-            .values()
-            .any(|peer| peer.identity.as_ref() == Some(&identity))
-        {
-            return Err(crate::NetworkError::AlreadyConnected);
+        if let Some(id) = self.known(&identity) {
+            if self.peers[&id].absent.is_none() {
+                return Err(crate::NetworkError::AlreadyConnected);
+            }
+            // The player started over with an invitation instead of waiting.
+            self.depart(id);
         }
         let id = self.admit().ok_or(crate::NetworkError::Full)?;
         self.peers.get_mut(&id).unwrap().identity = Some(identity);
         Ok(id)
+    }
+
+    fn known(&self, identity: &str) -> Option<PlayerId> {
+        let mut peers = self.peers.iter();
+        peers
+            .find(|(_, peer)| peer.identity.as_deref() == Some(identity))
+            .map(|(&id, _)| id)
+    }
+
+    /// Give a guest its place back, also when its old connection has not ended yet.
+    /// Returns None for someone who has no place here.
+    pub fn resume(&mut self, identity: &str) -> Option<PlayerId> {
+        let id = self.known(identity)?;
+        let peer = self.peers.get_mut(&id)?;
+        peer.absent = None;
+        peer.reconnections += 1;
+        Some(id)
+    }
+
+    /// How often a player came back, on the host for everyone and on a guest for itself.
+    pub fn reconnections(&self, id: PlayerId) -> u32 {
+        if id == self.local_id {
+            self.reconnections
+        } else {
+            self.peers.get(&id).map_or(0, |peer| peer.reconnections)
+        }
+    }
+
+    /// A connection ended. Returns whether it was the player's newest one.
+    pub fn disconnect(&mut self, id: PlayerId, connection: u32, lost: bool) -> bool {
+        let Some(peer) = self.peers.get_mut(&id) else {
+            return false;
+        };
+        if peer.reconnections != connection {
+            return false;
+        }
+        if lost {
+            peer.absent = Some(Instant::now());
+        } else {
+            self.depart(id);
+        }
+        true
+    }
+
+    /// Give up on guests that stayed away too long.
+    pub fn expire(&mut self, now: Instant) {
+        self.peers.retain(|_, peer| {
+            peer.absent
+                .is_none_or(|since| now.saturating_duration_since(since) < ABSENCE)
+        });
+    }
+
+    /// The next number of a snapshot for this guest. It never starts over.
+    pub fn next_sequence(&mut self, id: PlayerId) -> u64 {
+        self.peers.get_mut(&id).map_or(0, |peer| {
+            peer.sent += 1;
+            peer.sent
+        })
     }
 
     pub fn identities(&self) -> Vec<(PlayerId, String)> {
@@ -505,6 +582,29 @@ mod tests {
                 grounded: true,
             },
         }
+    }
+
+    #[test]
+    fn a_lost_place_is_kept_for_a_while_and_only_for_its_owner() {
+        let mut host = GameState::host();
+        let id = host.admit_authenticated("one".into()).unwrap();
+        let again = host.admit_authenticated("one".into());
+        assert_eq!(again, Err(crate::NetworkError::AlreadyConnected));
+        assert!(host.disconnect(id, 0, true));
+        assert_eq!(host.lobby().players, [HOST_ID, id]);
+        assert_eq!(host.resume("two"), None);
+        assert_eq!(host.resume("one"), Some(id));
+        // The old connection ends late and must not take the place with it.
+        assert!(!host.disconnect(id, 0, false));
+        assert_eq!(host.lobby().players, [HOST_ID, id]);
+        host.expire(Instant::now() + ABSENCE * 2);
+        assert_eq!(host.lobby().players, [HOST_ID, id]);
+        assert!(host.disconnect(id, 1, true));
+        host.expire(Instant::now() + ABSENCE / 2);
+        assert_eq!(host.lobby().players, [HOST_ID, id]);
+        host.expire(Instant::now() + ABSENCE);
+        assert_eq!(host.lobby().players, [HOST_ID]);
+        assert_eq!(host.resume("one"), None);
     }
 
     #[test]

@@ -60,7 +60,6 @@ Part of M7. Keep singleplayer offline and simulation on the local host. The prot
 - [ ] **MP.04** Copy and paste a self-contained invitation with a temporary token. Test direct and relayed connections across networks without router changes. Reject malformed, expired or revoked invitations. Never export private keys or log tokens.
 - [ ] **MP.09** Replicate physics objects and collisions. Compare both clients after impacts.
 - [ ] **MP.11** Add input prediction and reconciliation. Measure correction and traffic under latency, jitter and packet loss.
-- [ ] **MP.12** Handle disconnect, timeout and authenticated reconnect without duplicate actors. Returning guests already get their own pack and machine back. Automatic reconnect after a lost connection remains. End the session when the host quits.
 - [ ] **MP.14** Run extended direct and relay sessions with 2, 4 and 8 players. Record frame time, bandwidth, relay policy and supported capacity.
 
 ## Game directions

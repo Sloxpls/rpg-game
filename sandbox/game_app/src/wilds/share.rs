@@ -45,6 +45,8 @@ const CLOCK_INTERVAL: Duration = Duration::from_secs(1);
 /// What one guest has not received yet.
 struct Feed {
     id: u64,
+    /// Messages can be lost with a connection, so everyone who comes back gets a new feed.
+    connection: u32,
     strokes: Vec<Stroke>,
     /// The next one is last.
     quads: Vec<IVec2>,
@@ -101,12 +103,13 @@ fn unpack_quads(field: &mut Field, packed: &[u8]) -> std::io::Result<()> {
 }
 
 impl Feed {
-    fn new(id: u64, at: Vec2, field: &Field) -> Self {
+    fn new((id, connection): (u64, u32), at: Vec2, field: &Field) -> Self {
         let mut quads = field.pressed();
         let centre = (at / super::land::STEP as f32).as_ivec2();
         quads.sort_by_key(|quad| std::cmp::Reverse((quad - centre).length_squared()));
         Self {
             id,
+            connection,
             strokes: vec![],
             quads,
             clock_update: None,
@@ -205,11 +208,13 @@ impl Exchange {
         send: bool,
         (clock, weather, now): (&SkyClock, &Weather, Duration),
     ) {
-        self.feeds
-            .retain(|feed| players.iter().any(|(id, _)| *id == feed.id));
+        self.feeds.retain(|feed| {
+            players.iter().any(|(id, _)| *id == feed.id)
+                && session.reconnections(feed.id) == feed.connection
+        });
         for &(id, at) in players {
             if self.feeds.iter().all(|feed| feed.id != id) {
-                let mut feed = Feed::new(id, at, &trails.read());
+                let mut feed = Feed::new((id, session.reconnections(id)), at, &trails.read());
                 // These are not in the quads yet.
                 feed.strokes
                     .extend(self.arrivals.iter().flat_map(|(_, strokes)| strokes));

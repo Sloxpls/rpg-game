@@ -262,6 +262,7 @@ fn status(room: &Room) -> String {
                 CAPACITY
             )
         }
+        Some(NetworkState::Reconnecting) => "Connection lost. Trying to reconnect...".into(),
         Some(NetworkState::Disconnected | NetworkState::Stopped) => "Session closed.".into(),
         None if room.screen == StartMode::Join => {
             "Copy the invitation, then click Paste or press Ctrl+V.".into()

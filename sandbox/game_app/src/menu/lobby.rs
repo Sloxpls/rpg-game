@@ -133,7 +133,9 @@ impl Selection {
         if self.session.as_ref().is_some_and(|session| {
             matches!(
                 session.state(),
-                NetworkState::Starting | NetworkState::GuestConnected(_)
+                NetworkState::Starting
+                    | NetworkState::GuestConnected(_)
+                    | NetworkState::Reconnecting
             )
         }) {
             self.notice = "Use Back / Disconnect to end this connection.".into();
@@ -179,6 +181,7 @@ impl Selection {
             (Screen::Host, Some(NetworkState::HostConnected(path))) => if self.session.as_ref().unwrap().lobby().players.len() == 2 { format!("Guest connected ({}). Copy Invite or Start Game.", describe_path(path)) } else { "Guests connected. Copy Invite or Start Game.".into() },
             (Screen::Join, Some(NetworkState::Starting)) => "Connecting to host...".into(),
             (Screen::Join, Some(NetworkState::GuestConnected(path))) => format!("Connected ({}). Waiting for the host to start.", describe_path(path)),
+            (_, Some(NetworkState::Reconnecting)) => "Connection lost. Trying to reconnect...".into(),
             (_, Some(NetworkState::Disconnected | NetworkState::Stopped)) => "Session closed.".into(),
             (_, Some(NetworkState::Failed(error))) => error.to_string(),
             (Screen::Join, _) => "Copy the host's invitation, then choose Paste & Connect or press Ctrl+V.".into(),

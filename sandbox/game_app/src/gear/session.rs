@@ -34,6 +34,8 @@ pub(super) struct Ledger {
     /// Guests have not heard of the latest wear.
     stale: bool,
     cached: std::sync::Arc<[u8]>,
+    /// How often this guest's connection came back.
+    connection: u32,
 }
 
 pub(super) fn begin(
@@ -117,6 +119,11 @@ pub(super) fn sync(
     let authoritative = net.as_ref().is_none_or(|n| n.authoritative);
     if !authoritative {
         let Some(session) = session else { return };
+        let connection = session.reconnections(local);
+        if std::mem::replace(&mut ledger.connection, connection) != connection {
+            // It may be lost. The host takes each request only once.
+            request.sent = false;
+        }
         let raw = session.shared_state();
         if raw != ledger.cached
             && let Some(next) = decode(&raw, &defs)
@@ -297,13 +304,12 @@ pub(super) fn sync(
     }
 }
 
+type Dressed<'a> = (Entity, &'a SessionPlayer, Option<&'a mut RemoteOutfit>);
+
 pub(super) fn dress_replicas(
     mut commands: Commands,
     world: Res<WorldState>,
-    mut players: Query<
-        (Entity, &SessionPlayer, Option<&mut RemoteOutfit>),
-        (With<Player>, Without<CameraTarget>),
-    >,
+    mut players: Query<Dressed, (With<Player>, Without<CameraTarget>)>,
 ) {
     for (actor, id, current) in &mut players {
         let outfit = world

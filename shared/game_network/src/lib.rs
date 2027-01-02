@@ -18,6 +18,9 @@ use subtle::ConstantTimeEq;
 
 const PREFIX: &str = "rpg1:";
 const VERSION: u8 = 1;
+/// Takes the place of the version in a proof from a guest that lost its connection. The host knows
+/// it by the key of its encrypted connection, so the rest is empty.
+const RESUME: u8 = 2;
 const TOKEN_LEN: usize = 32;
 const HEADER_LEN: usize = 8 + TOKEN_LEN;
 const MAX_ADDRESS_LEN: usize = 2048;
