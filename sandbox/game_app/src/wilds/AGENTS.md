@@ -5,9 +5,9 @@ Run a filter with `cargo test --locked -p game_app --bin game_app <filter>`.
 
 | Task | Start here | Filter or package |
 | --- | --- | --- |
-| Terrain, trees and streaming | `app/wilds.rs`, `app/wilds/land.rs`, `app/wilds/chunk.rs`, `app/wilds/surface.rs` | `wilds::` |
+| Terrain, trees and streaming | `app/wilds.rs`, `app/wilds/land.rs`, `app/wilds/chunk.rs` for construction, `chunk/vegetation.rs` for props, `chunk/mesh.rs` for snow and face batches, `surface.rs` for textures | `wilds::` |
 | Snow tracks | `app/wilds/trail.rs`, `app/wilds/share.rs`, decision 018 | `wilds::trail` |
-| Sky, time of day and map | `app/wilds/sky.rs`, `app/wilds/map.rs`, decision 021 | `wilds::sky`, `wilds::map` |
+| Sky, time of day and map | `app/wilds/sky.rs` for rendering, `sky/clock.rs` for time and messages, `sky/tests.rs` for probes, `app/wilds/map.rs`, decision 021 | `wilds::sky`, `wilds::map` |
 | Weather and snowfall | `app/wilds/weather.rs`, `app/wilds/snowfall.rs`, `app/wilds/share.rs` | `weather`, `wilds::snowfall` |
 | Lakes and fishing spots | `app/wilds/lakes.rs` | `lakes` |
 | Villages | `app/wilds/village.rs` for placement and names, `village/house.rs` for buildings, `village/keeper.rs` for NPCs, decisions 020 and 024 | `village` |
