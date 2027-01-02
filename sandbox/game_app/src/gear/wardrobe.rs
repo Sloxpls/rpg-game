@@ -104,8 +104,8 @@ pub(super) fn spawn(mut commands: Commands) {
                 ],
             ));
             for (slot, options) in [
-                ("Jacket", Garment::JACKETS),
                 ("Headwear", Garment::HEADWEAR),
+                ("Jacket", Garment::JACKETS),
                 ("Pants", Garment::PANTS),
                 ("Gloves", Garment::GLOVES),
                 ("Boots", Garment::BOOTS),
