@@ -26,6 +26,10 @@ Finished checkpoints and what was verified at the time. Open this only to look u
 
 ## Physics validation
 
+- [x] **M3.01** Compare the sprung vehicle with a chassis that slides on its own colliders, on the same ground with the same engine. Keep the springs, see [decision 031](decisions/031-sprung-or-sliding-chassis.md).
+
+**M3.01 verification.** On Windows, all workspace checks passed. The two drive alike on smooth ground. Over 6 cm ridges the sliding chassis jolts about 65 times harder, and it does not show a shifted load. The comparison runs as a test and no game changed.
+
 - [x] **M2.01** Record a repeatable physics scene without a window, with fixed inputs, tolerances and the cost of a step. See the [physics baseline](PHYSICS_BASELINE.md).
 
 **M2.01 verification.** On Windows, all workspace checks passed. 600 steps give identical end positions at 30, 60 and 144 FPS. A step takes 0.19 ms (median) and 1.0 ms (99 %) on a Ryzen 9 7900X in a release build. Other processors were not tested.

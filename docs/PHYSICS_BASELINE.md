@@ -37,6 +37,8 @@ A step at 60 Hz may take 16.7 ms. The high values come from the boxes while they
 
 The drop, slide, bounce, thin wall, slope, step and platform cases are in [drop.rs](../engine/game_physics/tests/drop.rs) and [contacts.rs](../engine/game_physics/src/contacts.rs).
 
+Two ways to carry a machine are compared in [decision 031](decisions/031-sprung-or-sliding-chassis.md).
+
 ## Limits
 
 **Joints are switched off.** Avian solves them only with its `xpbd_joints` feature. Without it a joint is accepted and does nothing. No game uses joints, so only the tests enable it. Add the feature to the workspace dependency together with the first joint.
