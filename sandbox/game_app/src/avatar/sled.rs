@@ -2,8 +2,8 @@
 use super::*;
 use game_core::ExternalMotion;
 mod model;
-pub use model::SledVisual;
-pub(super) use model::{Imported, drive, select_model};
+pub use model::{Imported, SledVisual};
+pub(super) use model::{drive, select_model};
 use std::f32::consts::PI;
 
 #[derive(Component, Default)]

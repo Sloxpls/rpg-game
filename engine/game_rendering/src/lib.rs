@@ -8,6 +8,7 @@ mod grass;
 mod material;
 #[cfg(feature = "gpu-timing")]
 pub mod memory;
+mod models;
 mod quality;
 mod shader_preview;
 mod sky;
@@ -15,6 +16,7 @@ mod terrain;
 pub use assets::missing_assets;
 pub use environment::Environment;
 pub use material::check_materials;
+pub use models::{StandIn, model_path, model_scene};
 pub use quality::{Preset, Quality};
 pub use shader_preview::{SHADER_PREVIEW_PATH, ShaderPreviewPlugin};
 pub use sky::sky_dome;
@@ -70,9 +72,20 @@ impl Plugin for PresentationPlugin {
             )
             .add_systems(Update, material::draw_blocks.before(material::settle))
             .add_systems(Update, terrain::draw.before(material::settle))
-            .add_systems(Update, material::settle);
+            .add_systems(Update, material::settle)
+            .add_systems(
+                Update,
+                models::stand_in.run_if(resource_exists::<Assets<WorldAsset>>),
+            );
         #[cfg(debug_assertions)]
-        app.add_systems(Update, material::refresh.before(material::settle));
+        app.add_systems(
+            Update,
+            (
+                material::refresh.before(material::settle),
+                models::reload,
+                models::refresh_textures,
+            ),
+        );
     }
 }
 
@@ -131,15 +144,4 @@ fn setup(
         },
         environment.sun,
     ));
-}
-
-/// The file of a model under an asset directory.
-pub fn model_path(id: &str) -> String {
-    format!("models/{id}.glb")
-}
-
-/// Resolve the first scene of an authored model under the shared asset root.
-pub fn model_scene(server: &AssetServer, id: &str) -> WorldAssetRoot {
-    assert!(game_core::valid_id(id));
-    WorldAssetRoot(server.load(GltfAssetLabel::Scene(0).from_asset(model_path(id))))
 }

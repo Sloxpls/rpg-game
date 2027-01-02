@@ -34,6 +34,14 @@ Finished checkpoints and what was verified at the time. Open this only to look u
 
 ## Performance
 
+- [x] **15.08** Check that unused assets are freed.
+
+**15.08 verification.** On Windows with a Ryzen 9 7900X and RTX 3060, twelve switches between the four snowmobiles left no more meshes and materials than before. Loading the whole world repeatedly is covered by 15.13.
+
+- [x] **15.07** Measure stalls while assets load.
+
+**15.07 verification.** On Windows with a Ryzen 9 7900X and RTX 3060, the longest frame was 6.7 ms while a snowmobile model loaded and 2.6 ms without loading. Files had been read before, so a slow disk was not measured.
+
 - [x] **15.14** Record FPS and frame-time percentiles at 3440 × 1440. See [performance](PERFORMANCE.md#baseline).
 
 **15.14 verification.** On Windows with a Ryzen 9 7900X and RTX 3060, a new measurement matched the recorded values: 3.2 ms (median), 4.1 ms (95 %) and 4.5 ms (99 %) while driving. For half an hour every version, old ones too, had taken twice as long, and the cause is not known.
@@ -131,6 +139,26 @@ Finished checkpoints and what was verified at the time. Open this only to look u
 **M7.01 verification.** On Windows, all workspace checks passed. Worlds of versions 2 to 8 keep their item numbers, owners and money, and saving again changes nothing. A save cut off at any tested length gives way to the backup, and without a backup it is refused and left as it is. Snow tracks already had such tests. Only tests were added.
 
 ## Assets
+
+- [x] **7.15** Replace a model without touching its collision or game data.
+
+**7.15 verification.** The same test checked that the simulation of the machine was not changed when its model was, and that the new skis follow the steering.
+
+- [x] **7.08** Load changed models and textures while the game runs. See [changing files](ASSET_PIPELINE.md#changing-files-while-the-game-runs).
+
+**7.08 verification.** On Windows with a Ryzen 9 7900X and RTX 3060, a test swapped the files of a snowmobile and of the snow and wrote the rider again while all were shown, and the pictures were looked at. The rider keeps its animation. A broken file left the old model in place. Exporting from Blender into the running game was not tried.
+
+- [x] **7.05** Show a bright box in place of a model that cannot be read.
+
+**7.05 verification.** A test without a window covers a missing model that appears later. Broken materials and textures already had a bright replacement.
+
+- [x] **7.04** Use loaded assets again.
+
+**7.04 verification.** Bevy already shares a model between everything that shows it. Loading one again takes 8 ms, so a cache of our own would gain nothing and was not built.
+
+- [x] **7.03** Load models and textures in the background. See [loading and freeing](ASSET_PIPELINE.md#loading-and-freeing).
+
+**7.03 verification.** Bevy already did this. On Windows with a Ryzen 9 7900X and RTX 3060, a switch to another snowmobile took 8 ms and no frame took longer than 7 ms.
 
 - [x] **7.12** List where every asset comes from and under which license. See [asset sources](ASSET_SOURCES.md).
 

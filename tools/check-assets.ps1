@@ -29,6 +29,8 @@ try {
         if ($pattern) { $matched[$pattern] = $true; continue }
         $inside = $asset -replace '^(games/[^/]+/)?assets/(shared/)?', ''
         $names = @('"' + $inside + '"')
+        # Built into the program with include_bytes.
+        $names += '/' + $asset + '"'
         # These are named by their ID alone.
         if ($inside -match '^(models|materials|textures)/') { $names += '"' + [IO.Path]::GetFileNameWithoutExtension($asset) + '"' }
         # A game's own file only counts when that game uses it. Shared ones serve everybody.

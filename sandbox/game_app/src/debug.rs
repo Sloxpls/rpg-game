@@ -1,5 +1,5 @@
 //! Optional diagnostics composed from the desktop and physics adapters.
-mod console;
+pub(crate) mod console;
 use bevy::{diagnostic::SystemInformationDiagnosticsPlugin, prelude::*, text::FontSize};
 use game_app::debug_input::{DebugControls, DebugInputPlugin};
 use game_core::{BoxSize, MainCamera, Player, Walkable};

@@ -7,7 +7,8 @@ Write only what you can prove: a link, a license name, or "own work" from the pe
 | Files | What and from where | License | Status |
 | --- | --- | --- | --- |
 | `assets/audio/snowmobile/*` | Five engine clips, cut by [extract-spitfire-audio.ps1](../tools/extract-spitfire-audio.ps1) from two YouTube videos: [starting and idling](https://youtu.be/ImBTFZLv7_w), [middle and full speed](https://www.youtube.com/watch?v=-I7yVpqef58). Commit `b9761c9`. | None found | **Not cleared.** Ask the makers of the videos, or record or buy other sounds. |
-| `assets/audio/spitfire_tuned/*` | The clips above after [processing](SPITFIRE_AUDIO.md). The game plays these. | As above | **Not cleared** |
+| `assets/audio/spitfire_tuned/*` | The clips above after [processing](SPITFIRE_AUDIO.md). The start still plays, and the loops when the newer engine sound is off. | As above | **Not cleared** |
+| `assets/audio/spitfire_hybrid/*` | Idle, middle and full speed for the newer engine sound, built into the program. The commit does not say what they were made from. Commit `3e646a4`. | Unknown | **Open.** Ask the person who added them, above all whether they come from the clips above. |
 | `assets/audio/processed/*` | Older versions of the engine clips, unused. Commit `b9761c9`. | As above | **Not cleared.** Can be deleted. |
 | `assets/audio/music/*` | Menu music. The file says "made with suno", an AI music service, on 2027-01-02. Commit `3ed3079`. | Terms of Suno | **Open.** The person who made it has to check what their plan allows. |
 | `assets/models/spitfire_340.glb` | Snowmobile, exported from Blender. The scene is named "John Deere Spitfire 340, 1978". Commit `09f98ec`. | Unknown | **Open.** Confirm who made it. It copies a real machine, so check the use of its name, colors and shape. |

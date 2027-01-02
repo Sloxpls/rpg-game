@@ -45,15 +45,10 @@ Open ideas and checks from the numbered phases. Loose gameplay ideas are collect
 ### Asset management
 
 - [ ] **7.02** Create an asset registry with stable IDs across asset types
-- [ ] **7.03** Load models and textures asynchronously
-- [ ] **7.04** Cache and reuse loaded assets
-- [ ] **7.05** Provide fallback models and textures
-- [ ] **7.08** Extend hot reload to models and textures
 - [ ] **7.09** Import GLB and glTF models with consistent scale and axes
 - [ ] **7.10** Convert PNG textures to optimized KTX2 assets
 - [ ] **7.11** Generate simple colliders where appropriate and allow authored overrides
 - [ ] **7.13** Verify a large binary LFS round trip using the existing GLB and KTX2 patterns
-- [ ] **7.15** Replace a model without changing its collider or gameplay data
 
 ## Phase 8
 
@@ -176,8 +171,6 @@ Open ideas and checks from the numbered phases. Loose gameplay ideas are collect
 - [ ] **15.03** Evaluate occlusion culling
 - [ ] **15.05** Measure texture compression
 - [ ] **15.06** Tune mesh and terrain detail distances
-- [ ] **15.07** Measure asynchronous loading stalls
-- [ ] **15.08** Release unused assets and verify memory recovery
 - [ ] **15.10** Profile spatial partitioning
 
 ## Phase 16

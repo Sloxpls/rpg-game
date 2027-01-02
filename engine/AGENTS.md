@@ -8,7 +8,7 @@ Use `cargo test --locked` with the package arguments below. For a vehicle change
 | Engine sound and volume | `app/snowmobile_audio.rs`, `app/audio_controls.rs`, `engine/game_audio/src/`, `config/audio.default.ron`, [audio guide](../docs/SPITFIRE_AUDIO.md) | `-p game_app --lib audio` |
 | Keys and camera | `config/controls.ron`, `app/controls.rs`, `config/camera.ron`, `engine/game_camera/src/lib.rs` | `-p game_app --lib controls`, `-p game_camera` |
 | Window and graphics settings | `engine/game_rendering/src/display.rs`, `config/window.ron` | `-p game_rendering` |
-| Materials, textures and models | [Asset pipeline](../docs/ASSET_PIPELINE.md), `engine/game_rendering/src/assets.rs` for lookup, `material.rs` for materials | `-p game_rendering` |
+| Materials, textures and models | [Asset pipeline](../docs/ASSET_PIPELINE.md), `engine/game_rendering/src/assets.rs` for lookup, `material.rs` for materials, `models.rs` for models, stand-ins and reloading | `-p game_rendering` |
 | Missing or unused asset files | `app/assets.rs`, `app/sound.rs`, `engine/game_rendering/src/assets.rs`, `tools/check-assets.ps1`, [guide](../docs/ASSET_PIPELINE.md#missing-and-unused-files) | `-p game_app --bin game_app assets` |
 | Object profiles | `engine/game_core/src/object.rs`, `engine/game_physics/tests/objects.rs` | `-p game_core object`, `-p game_physics --test objects` |
 | Chunk coordinates and sky dome | `engine/game_core/src/grid.rs`, `engine/game_rendering/src/sky.rs` | `-p game_core`, `-p game_rendering` |

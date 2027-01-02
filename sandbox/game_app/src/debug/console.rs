@@ -99,7 +99,7 @@ fn select<T: Component>(world: &mut World) -> Result<Entity, &'static str> {
         .map_err(|_| "Expected one matching entity")
 }
 
-fn execute(world: &mut World, line: &str) -> Result<String, &'static str> {
+pub(crate) fn execute(world: &mut World, line: &str) -> Result<String, &'static str> {
     let words: Vec<_> = line.split_whitespace().collect();
     match words.as_slice() {
         ["help"] | [] => Ok(HELP.into()),

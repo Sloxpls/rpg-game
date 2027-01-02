@@ -10,7 +10,7 @@ Winter Valley uses the [workspace asset directory](../assets/). The [RPG](../gam
 
 All three desktop apps register [the file reader](../engine/game_rendering/src/assets.rs) before Bevy's asset plugin. Use `PresentationPlugin::with_shared_assets` with the app, the absolute game asset directory and the absolute [shared directory](../assets/shared/). Pass the same game directory to Bevy. The single-root constructor still works for isolated tools. See [decision 027](decisions/027-shared-desktop-assets.md).
 
-Use the same relative path in either root. The game file wins. If absent, the reader uses the shared copy. Invalid local content follows normal error handling. A file's metadata comes from its own directory. Folder enumeration selects the first existing directory without merging listings. Use explicit relative paths for individual files. Restart after changing a loaded texture or switching model copies.
+Use the same relative path in either root. The game file wins. If absent, the reader uses the shared copy. Invalid local content follows normal error handling. A file's metadata comes from its own directory. Folder enumeration selects the first existing directory without merging listings. Use explicit relative paths for individual files. Restart after switching between the local and the shared copy of a file. A change to a file in use is [loaded while the game runs](#changing-files-while-the-game-runs).
 
 [Stone](../assets/shared/materials/stone.ron) and [snowpack](../assets/shared/materials/snowpack.ron) keep their original IDs. The library also holds the snow and slate textures and the reindeer model. Put an asset there when nothing in it belongs to one game. For a different stone color in one game, put `materials/stone.ron` under that game's asset root. Textures use the same lookup independently. Keep game rules and physical surfaces outside this library.
 
@@ -55,7 +55,7 @@ To try a textured surface, save `assets/materials/brick.ron` with the following 
 
 Use 8-bit RGB/RGBA PNGs. Texture IDs contain no extension, slash, or traversal. Color and data directories are deliberately separate because an image handle is cached by path, not sampling color space. For roughness alone use the green channel and `metallic: 0.0`; for metallic alone put white in green to preserve the scalar roughness. Set a factor to 1 to use the full corresponding map range. A glTF-style ORM texture can use red for AO, green for roughness and blue for metallic, referenced by both fields with the same handle. Material AO affects indirect lighting and is independent of screen-space AO. The normal map uses mesh UV0, normals and generated tangents; maps do not modify geometry. Textures use the default sampler unless overridden by Bevy asset metadata. PNG loading does not generate a mip chain; compressed/mipmapped asset authoring is separate future work.
 
-Builds with Rust `debug_assertions` poll material definitions once per second using real time. This is separate from the desktop `debug-tools` feature. Invalid initial definitions or image loading failures produce a warning and magenta fallback. Later errors retain the last usable material; a definition is applied only once all its referenced images have loaded. Edit the definition or repair a missing/corrupt referenced image to recover. Texture pixel edits to an already loaded image require restarting; general texture hot reload is a later checkpoint. Restart release builds after editing.
+Builds with Rust `debug_assertions` poll material definitions once per second using real time. This is separate from the desktop `debug-tools` feature. Invalid initial definitions or image loading failures produce a warning and magenta fallback. Later errors retain the last usable material; a definition is applied only once all its referenced images have loaded. Edit the definition or repair a missing/corrupt referenced image to recover. A changed picture is loaded again too, see [changing files](#changing-files-while-the-game-runs). Restart release builds after editing.
 
 ## Emission and opacity
 
@@ -87,7 +87,7 @@ The effective alpha is the scalar opacity times the texture's linear alpha chann
 
 Add `depth_map_texture: Some("brick_depth")` and optionally `parallax_depth_scale: 0.03` to a textured material definition. The existing linear texture directory is reused. Bevy samples the red channel; invert a conventional white-high height map before use, so black is the top and white is the deepest recess. Use a matching base color and preferably a tangent-space normal map with the same UV layout. Shallow, smoothly beveled details on planar surfaces work best. The scale is relative to UV extent, not metres. The experiment uses Bevy's parallax occlusion method with its default 16 maximum layers (angle-dependent); relief mapping was evaluated separately, not exposed as another production shader variant.
 
-Parallax changes the texture lookup, not vertex positions, silhouettes, collision, shadows or the actual depth buffer. Very oblique views, face edges and intersecting surfaces can show stretching or discontinuities, and depth-dependent effects such as SSAO can disagree with the apparent surface. Prefer normal-only or geometric detail when these limitations matter. Do not use a material depth map for navigable terrain: the paired terrain mesh and collision work belongs to 6.02–6.04. See [decision 010](decisions/010-surface-depth.md).
+Parallax changes the texture lookup, not vertex positions, silhouettes, collision, shadows or the actual depth buffer. Very oblique views, face edges and intersecting surfaces can show stretching or discontinuities, and depth-dependent effects such as SSAO can disagree with the apparent surface. Prefer normal-only or geometric detail when these limitations matter. Do not use a material depth map for navigable terrain: use [height map terrain](TERRAIN.md), whose picture and collision match. See [decision 010](decisions/010-surface-depth.md).
 
 ## Blender rider
 
@@ -103,7 +103,7 @@ The character uses metres, +Y forward and +Z up. Its locomotion clips run in pla
 blender -b art/characters/winter_valley_rider.blend --python-exit-code 1 --python tools/export-rider.py
 ```
 
-The export writes `assets/models/winter_valley_rider.glb` with the eight named clips. The runtime uses the player pose to drive the visible rig. Village figures stay procedural, and players use the procedural model if the rig cannot load. Restart the game to test a new export.
+The export writes `assets/models/winter_valley_rider.glb` with the eight named clips. The runtime uses the player pose to drive the visible rig. Village figures stay procedural, and players use the procedural model if the rig cannot load. A development build [loads a new export](#changing-files-while-the-game-runs) while it runs.
 
 Run `cargo test --locked -p game_app --bin game_app rider_model_probe -- --ignored` on a desktop GPU to exercise the character through the menu and game controls. Repeat with `RPG_RIDER_MEADOW=1` for the meadow lighting. The probe saves the three camera presets and movement poses in `target/rider-*.png`.
 
@@ -132,6 +132,22 @@ Use direct children with origins on their steering or axle pivots. A prefix sepa
 The supplied Spitfire uses a 1.24 visual scale and a 0.19 m forward offset to fit the existing rider and machine. These settings affect appearance only. Other models need compatible proportions and pivot conventions. The imported belt is static. Remote machines use the steering and pose available in the existing protocol. The procedural rig stays visible until a drawable scene with the required pivots is ready. Missing or invalid assets retain it.
 
 Run `cargo test --locked -p game_app --bin game_app sled_model_probe -- --ignored` with the stock configuration. In a separate process set `RPG_MISSING_SLED=1` for the missing-file probe and clear it afterward. Compare `target/sled-model.png` and `target/sled-fallback.png`.
+
+## Loading and freeing
+
+`game_rendering::model_scene` loads a model in the background. Bevy keeps one copy for everything that shows it and frees it when the last one is gone. That is enough here, so there is no cache of our own. In Winter Valley another snowmobile appears after 8 ms, the first time and later, and no frame took longer than 7 ms. Going through all four models three times left no meshes or materials behind. Measured in a release build on a Ryzen 9 7900X and RTX 3060, with files that Windows had read before:
+
+```powershell
+cargo test --release --locked -p game_app --bin game_app switching_models -- --ignored --nocapture
+```
+
+Until a model is there, nothing is shown. A snowmobile shows its procedural sled meanwhile. A model that cannot be read is replaced by a bright box of one metre, the `StandIn`. A broken material turns bright too.
+
+## Changing files while the game runs
+
+Builds with `debug_assertions`, which includes the developer portal, look once per second whether a model, texture or material in use has changed, and load it again. Export from Blender over the old file and the machine or the rider changes while you play. Its physics, fuel and damage stay as they are, because they never come from the model. If the new file is broken, the game logs an error and keeps showing the old one. Sounds, shaders and terrain need a restart.
+
+`cargo test --locked -p game_app --bin game_app changed_files -- --ignored` changes a copy of the files and saves pictures as `target/reload-*.png`.
 
 ## Missing and unused files
 

@@ -202,10 +202,14 @@ pub(super) fn spawn(
     }
 }
 
+/// A new rider, or a shown one whose file was changed and read again.
+type Loaded = Or<(With<Pending>, With<Rider>)>;
+
+#[allow(clippy::too_many_arguments)]
 fn ready(
     event: On<WorldInstanceReady>,
     mut commands: Commands,
-    pendings: Query<&ChildOf, With<Pending>>,
+    scenes: Query<&ChildOf, Loaded>,
     children: Query<&Children>,
     model: Res<RiderModel>,
     animators: Query<(), With<AnimationPlayer>>,
@@ -214,8 +218,15 @@ fn ready(
     fallback: Query<(), With<Joint>>,
 ) {
     let scene = event.entity;
-    let Ok(parent) = pendings.get(scene) else {
+    let Ok(parent) = scenes.get(scene) else {
         return;
+    };
+    let show_fallback = |commands: &mut Commands, visible| {
+        for joint in children.get(parent.parent()).into_iter().flatten() {
+            if fallback.contains(*joint) {
+                commands.entity(*joint).insert(visible);
+            }
+        }
     };
     let descendants = || children.iter_descendants(scene);
     let mut players = descendants().filter(|entity| animators.contains(*entity));
@@ -248,17 +259,14 @@ fn ready(
     ) else {
         warn!("Incomplete {RIDER_MODEL} skeletal hierarchy; keeping the procedural player");
         commands.entity(scene).despawn();
+        show_fallback(&mut commands, Visibility::Inherited);
         return;
     };
     commands.entity(animator).insert((
         AnimationGraphHandle(model.graph.clone()),
         AnimationTransitions::new(),
     ));
-    for joint in children.get(parent.parent()).into_iter().flatten() {
-        if fallback.contains(*joint) {
-            commands.entity(*joint).insert(Visibility::Hidden);
-        }
-    }
+    show_fallback(&mut commands, Visibility::Hidden);
     commands.entity(scene).remove::<Pending>().insert((
         Rider {
             animator,

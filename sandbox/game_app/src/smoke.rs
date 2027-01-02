@@ -1,7 +1,9 @@
 mod layouts;
 mod loads;
 pub(crate) mod performance;
+mod reload;
 mod rider;
+mod switches;
 mod terrain;
 use super::*;
 use bevy::{

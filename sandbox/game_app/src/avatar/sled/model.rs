@@ -47,11 +47,9 @@ impl SledVisual {
 #[derive(Component)]
 pub(in crate::avatar) struct Procedural;
 
+/// The machine shows its model instead of the procedural sled.
 #[derive(Component)]
-struct Pending;
-
-#[derive(Component)]
-pub(crate) struct Imported;
+pub struct Imported;
 
 #[derive(Component)]
 pub(in crate::avatar) struct Scene;
@@ -118,7 +116,6 @@ fn request(commands: &mut Commands, owner: Entity, server: &AssetServer, visual:
             .spawn((
                 ChildOf(owner),
                 Scene,
-                Pending,
                 game_rendering::model_scene(server, id),
                 Transform::from_xyz(0., 0., -visual.forward).with_scale(Vec3::splat(visual.scale)),
                 Visibility::Hidden,
@@ -155,18 +152,19 @@ pub(in crate::avatar) struct Binding {
     angle: f32,
 }
 
-// Swap only after the entire instance exists. Other machines can load independently.
+// Swap only after the entire instance exists, also when its file was read again. Other machines
+// can load independently.
 fn ready(
     event: On<WorldInstanceReady>,
     mut commands: Commands,
-    pending: Query<(&ChildOf, &Transform), With<Pending>>,
+    scenes: Query<(&ChildOf, &Transform), With<Scene>>,
     children: Query<&Children>,
     nodes: Query<(&Name, &Transform)>,
     meshes: Query<(), With<Mesh3d>>,
     fallback: Query<(), With<Procedural>>,
 ) {
     let scene = event.entity;
-    let Ok((parent, transform)) = pending.get(scene) else {
+    let Ok((parent, transform)) = scenes.get(scene) else {
         return;
     };
     let owner = parent.parent();
@@ -202,6 +200,12 @@ fn ready(
     {
         warn!("Incomplete snowmobile rig, keeping procedural sled");
         commands.entity(scene).despawn();
+        commands.entity(owner).remove::<Imported>();
+        for child in children.get(owner).into_iter().flat_map(|list| list.iter()) {
+            if fallback.contains(child) {
+                commands.entity(child).insert(Visibility::Inherited);
+            }
+        }
         return;
     }
     for (entity, binding) in bindings {
@@ -212,10 +216,7 @@ fn ready(
             commands.entity(child).insert(Visibility::Hidden);
         }
     }
-    commands
-        .entity(scene)
-        .remove::<Pending>()
-        .insert(Visibility::Inherited);
+    commands.entity(scene).insert(Visibility::Inherited);
     commands.entity(owner).insert(Imported);
 }
 

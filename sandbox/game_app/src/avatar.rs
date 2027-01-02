@@ -6,7 +6,7 @@ mod rider;
 mod shape;
 mod sled;
 pub use rider::RIDER_MODEL;
-pub use sled::SledVisual;
+pub use sled::{Imported, SledVisual};
 
 pub struct AvatarPlugin;
 

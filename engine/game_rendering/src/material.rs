@@ -179,7 +179,7 @@ fn texture_path(role: &str, id: &str) -> String {
     format!("textures/{role}/{id}.png")
 }
 
-fn fallback() -> StandardMaterial {
+pub(super) fn fallback() -> StandardMaterial {
     StandardMaterial {
         base_color: Color::srgb(1., 0., 1.),
         ..default()
@@ -188,9 +188,9 @@ fn fallback() -> StandardMaterial {
 
 // Poll failed texture metadata only, allowing a repaired missing/corrupt PNG
 // to be requested again without retrying and logging a permanent failure each frame.
-type Stamp = Option<(Option<SystemTime>, u64)>;
+pub(super) type Stamp = Option<(Option<SystemTime>, u64)>;
 
-fn stamp(path: &Path) -> Stamp {
+pub(super) fn stamp(path: &Path) -> Stamp {
     std::fs::metadata(path)
         .ok()
         .map(|meta| (meta.modified().ok(), meta.len()))
@@ -295,7 +295,7 @@ impl Entry {
 
 #[derive(Resource)]
 pub(super) struct Palette {
-    root: AssetRoots,
+    pub(super) root: AssetRoots,
     entries: HashMap<String, Entry>,
 }
 

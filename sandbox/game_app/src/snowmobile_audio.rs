@@ -135,7 +135,12 @@ impl Plugin for SnowmobileAudioPlugin {
     }
 }
 
-fn preload(live: Option<Res<hybrid::Live>>, mut commands: Commands, assets: Res<AssetServer>, mut mixer: ResMut<AudioMixer>) {
+fn preload(
+    live: Option<Res<hybrid::Live>>,
+    mut commands: Commands,
+    assets: Res<AssetServer>,
+    mut mixer: ResMut<AudioMixer>,
+) {
     commands.insert_resource(EngineAssets {
         startup: Sound::EngineStart.load(&assets),
         loops: if live.is_some() {
@@ -196,10 +201,7 @@ fn drive_mix(sled: &Snowmobile) -> [(f32, f32); 2] {
     };
 
     // The CVT engages progressively; it can still be heard under engine braking.
-    let cvt = engagement
-        * (0.32 + 0.68 * throttle)
-        * (0.55 + 0.45 * fast)
-        * (1.0 + 0.2 * strain);
+    let cvt = engagement * (0.32 + 0.68 * throttle) * (0.55 + 0.45 * fast) * (1.0 + 0.2 * strain);
     let cvt_pitch = 1.10 + 1.30 * (belt_speed / 25.0).clamp(0.0, 1.0).sqrt();
 
     // Rubber lugs rotate independently of body speed. Snow contact adds texture,
@@ -383,7 +385,11 @@ fn update_engine(
     }
 
     let (gain, pitch) = clutch_idle_mix(sled, rpm);
-    mixer.set(CHANNELS[6], settings.master * settings.clutch_idle * gain, pitch);
+    mixer.set(
+        CHANNELS[6],
+        settings.master * settings.clutch_idle * gain,
+        pitch,
+    );
 }
 
 #[cfg(test)]
@@ -448,5 +454,4 @@ mod drive_layer_tests {
         sled.slip = 5.0;
         assert_eq!(clutch_idle_mix(&sled, 0.0).0, 0.0);
     }
-
 }
