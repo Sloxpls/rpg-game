@@ -93,7 +93,7 @@ pub(super) fn draw(
         Some(Target::Workshop) => {
             let _ = write!(
                 line,
-                "\n{key}   Workshop  /  Repair engine and belt  100 kr  ({} kr)",
+                "\n{key}   Repair  100 kr    /    Y   Snowmobile shop  ({} kr)",
                 me.money
             );
         }
@@ -138,14 +138,14 @@ pub(super) fn draw(
     if ledger.save_error {
         line.push_str("\nSave unavailable. Original file preserved.");
     }
-    background.set_if_neq(BackgroundColor(if panel.open {
+    background.set_if_neq(BackgroundColor(if panel.open || panel.showroom.is_some() {
         Color::NONE
     } else if matches!(me.line, fishing::Line::Bite(..)) {
         Color::srgb(0.65, 0.16, 0.015)
     } else {
         Color::srgba(0.02, 0.07, 0.10, 0.91)
     }));
-    if panel.open {
+    if panel.open || panel.showroom.is_some() {
         line.clear()
     }
     text.set_if_neq(Text::new(line));

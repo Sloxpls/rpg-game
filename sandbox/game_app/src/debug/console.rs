@@ -3,7 +3,7 @@ use game_core::{BodyKind, SurfaceMaterial};
 use game_world::Phase;
 
 pub(super) struct ConsolePlugin;
-const HELP: &str = "inspect player|floor|camera|last   teleport X Z   spawn cube|pillar   sled on|off   speed 0.1..4   pause   resume\ntime set 0..23   weather set clear|light snow|blizzard|foggy\nresolution W H   mode windowed|borderless|fullscreen   vsync on|off   fps N";
+const HELP: &str = "inspect player|floor|camera|last   teleport X Z   spawn cube|pillar   sled on|off   speed 0.1..4   pause   resume\nspawn sled spitfire|saga|fjell|korp|owned\ntime set 0..23   weather set clear|light snow|blizzard|foggy\nresolution W H   mode windowed|borderless|fullscreen   vsync on|off   fps N";
 
 #[derive(Component)]
 struct Prompt;
@@ -31,15 +31,16 @@ impl Plugin for ConsolePlugin {
 fn setup(mut commands: Commands) {
     commands.spawn((
         Prompt,
+        GlobalZIndex(170),
         Text::new(""),
         TextFont {
             font_size: FontSize::Px(16.),
             ..default()
         },
-        BackgroundColor(Color::srgba(0.01, 0.02, 0.05, 0.95)),
+        BackgroundColor(Color::srgb(0.01, 0.02, 0.05)),
         Node {
             position_type: PositionType::Absolute,
-            bottom: px(16.),
+            bottom: px(104.),
             left: px(16.),
             right: px(16.),
             padding: UiRect::all(px(12.)),
@@ -140,6 +141,7 @@ fn execute(world: &mut World, line: &str) -> Result<String, &'static str> {
             game_player::teleport(world, Vec2::new(parse(x)?, parse(z)?))?;
             Ok(format!("Player at X {x} Z {z}"))
         }
+        ["spawn", "sled", name] => crate::gear::dealer::trial(world, name),
         ["spawn", name] => {
             let (size, body) = match *name {
                 "cube" => (Vec3::ONE, BodyKind::Dynamic),
@@ -337,4 +339,117 @@ mod tests {
         app.world_mut().despawn(cube);
         assert!(execute(app.world_mut(), "inspect last").is_err());
     }
+}
+
+#[cfg(test)]
+#[test]
+#[ignore = "requires a desktop GPU"]
+fn showroom_probe() {
+    use crate::gear::world::WorldState;
+    use bevy::render::view::screenshot::{Screenshot, save_to_disk};
+    use game_app::SledKind;
+    use game_player::Snowmobile;
+    std::env::set_current_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/../..")).unwrap();
+    std::fs::create_dir_all("target").unwrap();
+    let mut app = crate::build_app(false).unwrap();
+    crate::menu::add_pointer_test(&mut app);
+    app.add_systems(
+        PreUpdate,
+        (|mut frame: Local<u32>,
+          mut keys: ResMut<ButtonInput<KeyCode>>,
+          mut players: Query<&mut Transform, (With<game_core::Player>, Without<Snowmobile>)>,
+          mut sleds: Query<&mut Transform, With<Snowmobile>>,
+          world: Option<ResMut<WorldState>>| {
+            *frame += 1;
+            match *frame {
+                215 | 221 => keys.press(KeyCode::F5),
+                216 | 222 => keys.release(KeyCode::F5),
+                225 => keys.press(KeyCode::KeyE),
+                226 => keys.release(KeyCode::KeyE),
+                235 => {
+                    let mut world = world.unwrap();
+                    world.members.get_mut(&game_network::HOST_ID).unwrap().money = 5000;
+                    let yard = crate::wilds::village::home(world.seed).workshop();
+                    let p = yard
+                        .extend(crate::wilds::height(world.seed, yard) + 0.1)
+                        .xzy();
+                    players.single_mut().unwrap().translation = p;
+                    sleds.single_mut().unwrap().translation = p + Vec3::X * 3.;
+                }
+                240 => keys.press(KeyCode::KeyY),
+                241 => keys.release(KeyCode::KeyY),
+                245 => keys.press(KeyCode::ArrowDown),
+                246 => keys.release(KeyCode::ArrowDown),
+                255 => keys.press(KeyCode::Enter),
+                256 => keys.release(KeyCode::Enter),
+                _ => {}
+            }
+        })
+        .after(bevy::input::InputSystems)
+        .before(game_core::ReadActions),
+    );
+    app.add_systems(
+        Last,
+        |mut frame: Local<u32>,
+         machines: Query<(&Transform, Option<&SledKind>), With<Snowmobile>>,
+         mut camera: Single<&mut GlobalTransform, With<game_core::MainCamera>>,
+         parts: Query<(&Name, &InheritedVisibility)>,
+         world: Option<Res<WorldState>>,
+         mut commands: Commands,
+         mut exit: MessageWriter<AppExit>| {
+            *frame += 1;
+            if *frame < 50 {
+                return;
+            }
+            let (pose, selected) = machines.single().unwrap();
+            let center = pose.translation + Vec3::Y * 0.76;
+            **camera = Transform::from_translation(center + Vec3::new(-2.95, 0.84, -2.62))
+                .looking_at(center, Vec3::Y)
+                .into();
+            if let Some(name) = match *frame {
+                50 => Some("saga"),
+                90 => Some("fjell"),
+                130 => Some("korp"),
+                170 => Some("owned"),
+                _ => None,
+            } {
+                commands.queue(move |world: &mut World| {
+                    execute(world, &format!("spawn sled {name}")).unwrap();
+                });
+            }
+            let shot = match *frame {
+                85 | 125 | 165 | 205 => {
+                    let kind = [
+                        SledKind::Saga,
+                        SledKind::Fjell,
+                        SledKind::Korp,
+                        SledKind::Spitfire,
+                    ][((*frame - 85) / 40) as usize];
+                    assert_eq!(selected, Some(&kind));
+                    assert_eq!(
+                        parts
+                            .iter()
+                            .filter(|(name, v)| v.get() && name.as_str().ends_with("Ski.L"))
+                            .count(),
+                        1
+                    );
+                    kind.asset()
+                }
+                219 => "console",
+                250 => "shop",
+                275 => {
+                    let world = world.unwrap();
+                    assert_eq!(world.members[&game_network::HOST_ID].money, 0);
+                    assert_eq!(world.garages[&1].fleet.active, SledKind::Saga);
+                    exit.write(AppExit::Success);
+                    return;
+                }
+                _ => return,
+            };
+            commands
+                .spawn(Screenshot::primary_window())
+                .observe(save_to_disk(format!("target/sled-{shot}.png")));
+        },
+    );
+    assert_eq!(app.run(), AppExit::Success);
 }

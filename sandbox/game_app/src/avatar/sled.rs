@@ -3,7 +3,7 @@ use super::*;
 use game_core::ExternalMotion;
 mod model;
 pub use model::SledVisual;
-pub(super) use model::{Imported, drive};
+pub(super) use model::{Imported, drive, select_model};
 use std::f32::consts::PI;
 
 #[derive(Component, Default)]
@@ -95,8 +95,6 @@ fn belt(index: usize, phase: f32) -> Transform {
 
 pub(super) fn build_sled(
     mut commands: Commands,
-    server: Option<Res<AssetServer>>,
-    visual: Option<Res<SledVisual>>,
     machines: Query<Entity, Added<Snowmobile>>,
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
@@ -131,9 +129,6 @@ pub(super) fn build_sled(
                 Transform::from_xyz(0., 0.75, -1.32).with_rotation(Quat::from_rotation_x(pitch)),
                 Visibility::Hidden,
             ));
-        }
-        if let (Some(server), Some(visual)) = (&server, &visual) {
-            model::request(&mut commands, body, server, visual);
         }
         let charcoal = materials.add(Color::srgb(0.055, 0.085, 0.13));
         let mut glossy = |color, metallic, perceptual_roughness| {

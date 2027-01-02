@@ -50,12 +50,15 @@ pub struct WorldState {
     /// Machines by their number in the session.
     #[serde(default)]
     pub sleds: BTreeMap<u8, Sled>,
+    #[serde(default)]
+    pub garages: BTreeMap<u8, super::dealer::Slot>,
 }
 impl WorldState {
     pub fn fresh(defs: &Catalog) -> Self {
         let (chest, next) = camp::supplies(defs);
         Self {
             sleds: BTreeMap::new(),
+            garages: BTreeMap::new(),
             holes: vec![],
             ground_fish: BTreeMap::new(),
             seed: crate::wilds::DEFAULT_SEED,
@@ -71,6 +74,10 @@ impl WorldState {
             && self.logs <= camp::LOGS
             && self.sleds.len() <= game_network::CAPACITY
             && self.sleds.values().all(Sled::valid)
+            && self
+                .garages
+                .iter()
+                .all(|(id, slot)| self.sleds.contains_key(id) && slot.fleet.valid())
             && unique(
                 std::iter::once(&self.chest).chain(self.members.values().map(|m| &m.pack)),
                 self.next,

@@ -5,6 +5,7 @@
 pub(crate) mod action;
 mod camp;
 mod catch;
+pub(crate) mod dealer;
 pub(crate) mod fishing;
 mod grid;
 mod hint;
@@ -55,6 +56,7 @@ impl Plugin for GearPlugin {
                     session::begin,
                     camp::view::spawn,
                     hint::spawn,
+                    dealer::view::spawn,
                     upkeep::view::spawn,
                     fishing::view::spawn,
                     trophy::spawn,
@@ -72,6 +74,8 @@ impl Plugin for GearPlugin {
                 PostUpdate,
                 (
                     session::sync,
+                    dealer::equip,
+                    dealer::view::draw,
                     camp::view::draw,
                     hint::draw,
                     upkeep::view::draw,
@@ -97,6 +101,7 @@ pub(crate) struct Panel {
     ui: inventory::Controls,
     grid: grid::Grid,
     pub(crate) open: bool,
+    pub(crate) showroom: Option<usize>,
     notice: String,
 }
 

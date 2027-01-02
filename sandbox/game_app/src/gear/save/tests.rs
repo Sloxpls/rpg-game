@@ -115,3 +115,108 @@ fn reconnect_with_new_slot_restores_exact_item_and_seed() {
     drop(store);
     fs::remove_dir_all(dir).unwrap();
 }
+
+#[test]
+fn older_sled_becomes_the_starter_and_only_purchases_survive_reopening() {
+    use crate::gear::upkeep::Tuning;
+    use bevy::prelude::Vec3Swizzles;
+    use game_app::SledKind;
+    let dir = folder("garage");
+    let path = dir.join("solo.ron");
+    fs::write(&path,r#"(version:6,seed:123,next:1,logs:4,chest:({}),packs:{},sleds:{"owner":(fuel:17500,belt:8000,body:9300)},purses:{"owner":35000})"#).unwrap();
+    let defs = defs();
+    let fresh = Tuning::default().new_sled();
+    let open = || {
+        let (mut store, mut world) = Store::open(&path, None, &defs).unwrap();
+        store.reconcile(&mut world, vec![]);
+        store.park(&mut world, BTreeMap::from([(1, HOST_ID)]), fresh);
+        (store, world)
+    };
+    let (mut store, mut world) = open();
+    assert_eq!(world.garages[&1].kind(), SledKind::Spitfire);
+    let at = crate::wilds::village::home(world.seed)
+        .workshop()
+        .extend(0.)
+        .xzy();
+    let buy = Action::SelectSled(SledKind::Fjell).request(1);
+    assert!(world.select_sled(HOST_ID, buy, at, Some(1), fresh));
+    #[cfg(feature = "debug-tools")]
+    assert!(world.select_sled(
+        HOST_ID,
+        Action::Trial(Some(SledKind::Korp)).request(2),
+        at,
+        Some(1),
+        fresh
+    ));
+    store.dirty = true;
+    store.flush(&world, &defs).unwrap();
+    drop(store);
+    let (store, world) = open();
+    let slot = &world.garages[&1];
+    assert_eq!(slot.trial, None);
+    assert_eq!(slot.kind(), SledKind::Fjell);
+    assert_eq!(slot.fleet.parked.len(), 1);
+    assert_eq!(slot.fleet.parked[&SledKind::Spitfire].fuel, 17500);
+    assert_eq!(world.members[&HOST_ID].money, 20000);
+    drop(store);
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn a_returning_guest_keeps_their_garage_and_never_gets_someone_elses() {
+    use crate::gear::upkeep::Tuning;
+    use bevy::prelude::Vec3Swizzles;
+    use game_app::SledKind;
+    let dir = folder("garage-rejoin");
+    let path = dir.join("host.ron");
+    let defs = defs();
+    let fresh = Tuning::default().new_sled();
+    let (alice, bob) = ("a".repeat(64), "b".repeat(64));
+    let (mut store, mut world) = Store::open(&path, None, &defs).unwrap();
+    store.reconcile(&mut world, vec![(2, alice.clone())]);
+    store.park(&mut world, BTreeMap::from([(1, HOST_ID), (2, 2)]), fresh);
+    world.members.get_mut(&2).unwrap().money = 5000;
+    let at = crate::wilds::village::home(world.seed)
+        .workshop()
+        .extend(0.)
+        .xzy();
+    let buy = Action::SelectSled(SledKind::Saga).request(1);
+    // Nobody can buy for, or switch, another player's machine.
+    world.members.get_mut(&HOST_ID).unwrap().money = 5000;
+    assert!(!world.select_sled(HOST_ID, buy, at, Some(2), fresh));
+    assert_eq!(world.members[&HOST_ID].money, 5000);
+    assert!(world.select_sled(2, buy, at, Some(2), fresh));
+    world.sleds.get_mut(&2).unwrap().fuel -= 700;
+
+    // Bob takes over the free machine while Alice is away.
+    store.reconcile(&mut world, vec![(3, bob.clone())]);
+    store.park(&mut world, BTreeMap::from([(1, HOST_ID), (2, 3)]), fresh);
+    assert_eq!(world.garages[&2].kind(), SledKind::Spitfire);
+    assert!(world.garages[&2].fleet.parked.is_empty());
+
+    let check = |world: &WorldState, machine: u8, number: u64| {
+        let slot = &world.garages[&machine];
+        assert_eq!((slot.owner, slot.kind()), (number, SledKind::Saga));
+        assert!(slot.fleet.parked.contains_key(&SledKind::Spitfire));
+        assert_eq!(world.sleds[&machine].fuel, fresh.fuel - 700);
+        assert_eq!(world.members[&number].money, 0);
+    };
+    // Alice comes back under a new number on another machine, and again after a restart.
+    store.reconcile(&mut world, vec![(3, bob.clone()), (4, alice.clone())]);
+    let owners = BTreeMap::from([(1, HOST_ID), (2, 3), (3, 4)]);
+    store.park(&mut world, owners, fresh);
+    check(&world, 3, 4);
+    let wire = session::encode(&world);
+    assert_eq!(session::decode(&wire, &defs).unwrap(), world);
+    store.dirty = true;
+    store.flush(&world, &defs).unwrap();
+    drop(store);
+    let (mut store, mut world) = Store::open(&path, None, &defs).unwrap();
+    store.reconcile(&mut world, vec![(2, bob), (7, alice)]);
+    let owners = BTreeMap::from([(1, HOST_ID), (2, 2), (5, 7)]);
+    store.park(&mut world, owners, fresh);
+    check(&world, 5, 7);
+    assert_eq!(world.garages[&2].kind(), SledKind::Spitfire);
+    drop(store);
+    fs::remove_dir_all(dir).unwrap();
+}

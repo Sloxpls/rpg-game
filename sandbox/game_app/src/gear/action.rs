@@ -16,6 +16,9 @@ pub enum Action {
     /// Refuel and repair at the camp.
     Service,
     Workshop,
+    SelectSled(game_app::SledKind),
+    #[cfg(feature = "debug-tools")]
+    Trial(Option<game_app::SledKind>),
     /// Use a carried item on the nearest machine.
     Use(Serial),
     Buy(Item),
@@ -44,12 +47,19 @@ pub const KEEP: u8 = 161;
 pub const DROP_FISH: u8 = 162;
 pub const PICKUP: u8 = 163;
 pub const WORKSHOP: u8 = 164;
+pub const SELECT_SLED: u8 = 165;
+pub const TRIAL: u8 = 166;
 impl Action {
     pub fn request(self, seq: u32) -> u64 {
         let op = match self {
             Self::Fish(input) => input as u64,
             Self::Gather => 1,
             Self::Workshop => WORKSHOP.into(),
+            Self::SelectSled(kind) => u64::from(SELECT_SLED) | ((kind as u64) << 8),
+            #[cfg(feature = "debug-tools")]
+            Self::Trial(kind) => {
+                u64::from(TRIAL) | (u64::from(kind.map_or(u8::MAX, |kind| kind as u8)) << 8)
+            }
             Self::Service => u64::from(SERVICE),
             Self::Use(id) => u64::from(USE) | (u64::from(id) << 8),
             Self::Buy(kind) => u64::from(BUY) | (u64::from(kind) << 8),
@@ -79,11 +89,14 @@ pub enum Part {
     Fishing,
     Catch,
     Upkeep,
+    Dealer,
     Shop,
 }
 pub fn part(command: u64) -> Part {
     if (REEL..=PICKUP).contains(&(command as u8)) {
         Part::Catch
+    } else if matches!(command as u8, SELECT_SLED | TRIAL) {
+        Part::Dealer
     } else if matches!(command as u8, SERVICE | USE | WORKSHOP) {
         Part::Upkeep
     } else if (BUY..=SELL_ALL).contains(&(command as u8)) {
@@ -119,6 +132,9 @@ mod tests {
             (Action::Move(last, 71, true), Part::Camp),
             (Action::Service, Part::Upkeep),
             (Action::Workshop, Part::Upkeep),
+            (Action::SelectSled(game_app::SledKind::Korp), Part::Dealer),
+            #[cfg(feature = "debug-tools")]
+            (Action::Trial(None), Part::Dealer),
             (Action::Use(last), Part::Upkeep),
             (Action::Buy(Item::MAX), Part::Shop),
             (Action::Sell(last), Part::Shop),

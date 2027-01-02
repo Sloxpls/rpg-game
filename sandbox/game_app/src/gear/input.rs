@@ -38,6 +38,36 @@ pub(super) fn input(
         panel.ui.drag = None;
         panel.notice.clear();
     }
+    let at_dealer = matches!(at, Some(Target::Workshop)) && !panel.open;
+    if !at_dealer {
+        panel.showroom = None;
+    } else if keys.just_pressed(KeyCode::KeyY) {
+        panel.showroom = panel.showroom.is_none().then_some(0);
+        panel.notice.clear();
+        ride.toggle_ride = false;
+        return;
+    }
+    if let Some(selected) = panel.showroom {
+        use game_app::SledKind;
+        ride.toggle_ride = false;
+        if keys.just_pressed(KeyCode::Escape) {
+            panel.showroom = None;
+        } else if keys.just_pressed(KeyCode::ArrowUp) || keys.just_pressed(KeyCode::ArrowDown) {
+            let count = SledKind::ALL.len();
+            let step = if keys.just_pressed(KeyCode::ArrowUp) {
+                count - 1
+            } else {
+                1
+            };
+            panel.showroom = Some((selected + step) % count);
+            panel.notice.clear();
+        } else if keys.just_pressed(KeyCode::Enter) && request.command == 0 {
+            let kind = SledKind::ALL[selected];
+            request.command = Action::SelectSled(kind).request(me.ack.saturating_add(1));
+            panel.notice = "Waiting for workshop...".into();
+        }
+        return;
+    }
     let mut action = None;
     // The existing mount action retains E when the parked sled is within reach.
     let can_mount = machines.can_mount(player, pose.translation);

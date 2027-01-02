@@ -92,6 +92,7 @@ The panel in the lower right corner shows speed, fuel, drive belt and engine whi
 - A full tank lasts about 12 minutes at full throttle on packed snow and longer at a gentle pace. An empty tank stops the engine.
 - The belt lasts about an hour at full throttle. A spinning track wears it much faster. A broken belt also stops the sled.
 - Each village has an open workshop opposite the shop. Look for a yellow sign with a black wrench. Park inside, dismount, then use **F** (or **E** away from the saddle) to repair the nearest sled's engine and belt for 100 kr. No fuel is included. An intact sled costs nothing.
+- Park your own empty sled within 9 m and stand by the wrench sign at the workshop. Press **Y** for the snowmobile shop, **Up/Down** to choose, **Enter** to buy or switch and **Y** or **Esc** to close. The Spitfire 340 is yours from the start. The agile Saga 440 costs 5,000 kr, the deep-snow Fjell 600 costs 15,000 kr and the fast Korp 850 costs 35,000 kr. Switching back is free. Each machine keeps its own fuel, belt and damage.
 - Hard crashes damage the sled. A 10 m/s impact now costs 3.75% of engine health instead of 37.5%. Below 50 % it loses power, but it always limps home.
 - At the red drums and workbench by the start, park within nine metres, step off and press **E** (**F** if a sled is within reach) to refuel and repair for free. This also fills the fuel cans in your backpack.
 - Bring spares on long trips. The supply cache has two 5 litre fuel cans, two belts and two tool kits. Step off, select one and **left-click** beside the sled. A tool kit restores half of the engine. Belts and tool kits are used up. Village shops sell more. Older worlds get these spares once, as far as the cache has room.
@@ -147,7 +148,7 @@ Enter a course to use the debug controls. The default desktop build starts with 
 | F2 | Avian collider outlines and a two-metre reference grid |
 | F3 | Mesh wireframes on supported desktop GPUs |
 | F4 | Detach the camera or return to player follow |
-| F5 | Command console. The hotbar is hidden while the console is open. Use `sled on` for unlimited fuel, no wear or crash damage and full engine power. Use `sled off` to resume from the actual condition. Protection applies to locally simulated sleds until leaving the session. Enter submits, Backspace edits and Escape cancels. |
+| F5 | Command console, raised above the bottom edge. The hotbar is hidden while the console is open. Try `spawn sled saga`, `spawn sled fjell`, `spawn sled korp` or `spawn sled spitfire`. Use `spawn sled owned` to return. A free test ride replaces your own machine temporarily and does not unlock it. Use `sled on` for unlimited fuel, no wear or crash damage and full engine power. Use `sled off` to resume from the actual condition. Protection applies to locally simulated sleds until leaving the session. Enter submits, Backspace edits and Escape cancels. |
 
 In free flight, use WASD, E to rise, Q to descend, Shift to boost and move the mouse to look. Build without these tools with `cargo build -p game_app --release --no-default-features`.
 

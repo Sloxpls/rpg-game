@@ -168,6 +168,12 @@ impl WorldState {
         if !m.accept(request) {
             return false;
         }
+        if machine
+            .and_then(|id| self.garages.get(&id))
+            .is_some_and(|slot| slot.trial.is_some())
+        {
+            return false;
+        }
         let sled = machine.and_then(|id| self.sleds.get_mut(&id));
         m.success = if request as u8 == WORKSHOP {
             if workshop(self.seed, at)

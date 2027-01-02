@@ -3,7 +3,7 @@
 use super::{
     Panel,
     action::{Part, Request, part},
-    camp, fishing,
+    camp, dealer, fishing,
     items::Catalog,
     save::{SaveFolder, Store, WorldFile},
     shop, upkeep,
@@ -103,13 +103,14 @@ pub(super) fn sync(
     (net, mut received): (Option<Res<NetworkPlay>>, ResMut<EquipmentCommands>),
     (menu, time): (Res<crate::menu::Selection>, Res<Time>),
     players: Query<(Entity, &Transform, Option<&SessionPlayer>), With<game_core::Player>>,
-    (machines, mut garage): (Snowmobiles, upkeep::Garage),
+    (machines, mut garage, mut delivery): (Snowmobiles, upkeep::Garage, dealer::Delivery),
 ) {
     let local = net.as_ref().map_or(HOST_ID, |n| n.local_id);
     let session = menu.session.as_ref();
     if net.as_ref().is_some_and(|n| !n.authoritative) {
         let Some(session) = session else { return };
-        garage.report(session, time.delta_secs());
+        let switching = !request.sent && matches!(part(request.command), Part::Dealer);
+        garage.report(session, time.delta_secs(), switching);
         let raw = session.shared_state();
         if raw != ledger.cached
             && let Some(next) = decode(&raw, &defs)
@@ -151,7 +152,10 @@ pub(super) fn sync(
         };
         ledger.unsent += time.delta_secs();
         ledger.unsaved += time.delta_secs();
-        if garage.collect(&mut world, close_to, time.delta_secs()) {
+        let switching = commands
+            .iter()
+            .any(|(_, op)| matches!(part(*op), Part::Dealer));
+        if garage.collect(&mut world, close_to, time.delta_secs(), switching) {
             ledger.store.worn = true;
             ledger.stale = true;
         }
@@ -182,6 +186,23 @@ pub(super) fn sync(
             let at = position(id);
             changed = true;
             let dirty = match part(command) {
+                Part::Dealer => {
+                    let trial = command as u8 == super::action::TRIAL;
+                    let actor = players
+                        .iter()
+                        .find(|(_, _, p)| p.map_or(HOST_ID, |p| p.0) == id);
+                    let machine =
+                        actor.and_then(|(entity, _, _)| garage.own(entity, id, at, trial));
+                    let success =
+                        world.select_sled(id, command, at, machine, garage.tuning.new_sled());
+                    if success
+                        && trial
+                        && let (Some(machine), Some((_, pose, _))) = (machine, actor)
+                    {
+                        delivery.beside(machine, pose, world.seed);
+                    }
+                    success && !trial
+                }
                 Part::Upkeep => {
                     let machine = garage.nearest(at, command as u8 == super::action::WORKSHOP);
                     world.repair(&garage.tuning, id, at, command, machine)
@@ -213,6 +234,7 @@ pub(super) fn sync(
     {
         let op = request.command as u32;
         panel.notice = match part(request.command) {
+            Part::Dealer => dealer::reply(m, op),
             Part::Upkeep => upkeep::reply(m, op as u8).into(),
             Part::Catch => super::catch::reply(m, op as u8).into(),
             Part::Shop => shop::reply(&defs, m, op),

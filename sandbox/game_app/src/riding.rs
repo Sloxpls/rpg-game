@@ -1,20 +1,33 @@
 //! Connects ridden machines to the engine's vehicle simulation.
+use crate::SledKind;
 use bevy::prelude::*;
 use game_core::ExternalMotion;
 use game_physics::{DriveVehicles, Vehicle, VehicleControl, VehiclePlugin, VehicleState};
 use game_player::Snowmobile;
 
 /// Simulates every `Snowmobile` that no other computer supplies.
-pub struct RidingPlugin(Vehicle);
+pub struct RidingPlugin([Vehicle; 4]);
 
 impl RidingPlugin {
     pub fn load(path: &str) -> Result<Self, String> {
-        Vehicle::load(path).map(Self)
+        let root = std::path::Path::new(path)
+            .parent()
+            .unwrap_or_else(|| std::path::Path::new("."));
+        let load = |kind: SledKind| {
+            let path = root.join(format!("{}.ron", kind.asset()));
+            Vehicle::load(path.to_str().ok_or("Invalid snowmobile path")?)
+        };
+        Ok(Self([
+            Vehicle::load(path)?,
+            load(SledKind::Saga)?,
+            load(SledKind::Fjell)?,
+            load(SledKind::Korp)?,
+        ]))
     }
 }
 
 #[derive(Resource)]
-struct Model(Vehicle);
+struct Model([Vehicle; 4]);
 
 impl Plugin for RidingPlugin {
     fn build(&self, app: &mut App) {
@@ -30,11 +43,14 @@ impl Plugin for RidingPlugin {
     }
 }
 
-type New = (With<Snowmobile>, Without<Vehicle>);
+type New = (With<Snowmobile>, Or<(Without<Vehicle>, Changed<SledKind>)>);
 
-fn equip(mut commands: Commands, model: Res<Model>, new: Query<Entity, New>) {
-    for machine in &new {
-        commands.entity(machine).insert(model.0.clone());
+fn equip(mut commands: Commands, model: Res<Model>, new: Query<(Entity, Option<&SledKind>), New>) {
+    for (machine, kind) in &new {
+        let kind = kind.copied().unwrap_or_default();
+        commands
+            .entity(machine)
+            .insert((model.0[kind as usize].clone(), VehicleState::default()));
     }
 }
 
@@ -58,5 +74,99 @@ fn report(mut machines: Query<(&VehicleState, &mut Snowmobile), Without<External
         sled.sink = state.sink.iter().copied().fold(0., f32::max);
         // The model lists the left and right ski first.
         sled.skis = [0, 1].map(|ski| state.runners.get(ski).copied().unwrap_or(0.));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use bevy::time::TimeUpdateStrategy;
+    use game_core::{BodyKind, BoxSize};
+    use game_physics::{Ground, GroundCover, SimulationPlugin};
+    use std::time::Duration;
+
+    /// Speed after two seconds and after a long run at full throttle. Every machine starts as
+    /// the starter at speed, so this also covers changing the model of a live machine.
+    fn run(kind: SledKind, loose: f32) -> [f32; 2] {
+        let mut app = App::new();
+        app.add_plugins((
+            MinimalPlugins,
+            TransformPlugin,
+            SimulationPlugin,
+            RidingPlugin::load("../../config/snowmobile.ron").unwrap(),
+        ))
+        .insert_resource(Time::<Fixed>::from_hz(60.))
+        .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_secs_f64(
+            1. / 60.,
+        )))
+        .insert_resource(GroundCover::new(move |_| Ground {
+            loose,
+            slick: 0.,
+            rut: 0.,
+        }));
+        app.finish();
+        app.cleanup();
+        app.world_mut().spawn((
+            BodyKind::Static,
+            BoxSize(Vec3::new(3000., 2., 3000.)),
+            Transform::from_xyz(0., -1., 0.),
+        ));
+        let rider = app.world_mut().spawn_empty().id();
+        let sled = app
+            .world_mut()
+            .spawn((
+                Snowmobile::ridden_by(rider),
+                Transform::from_xyz(0., 0.1, 1200.),
+            ))
+            .id();
+        let drive = |app: &mut App, throttle, seconds: usize| {
+            app.world_mut()
+                .get_mut::<Snowmobile>(sled)
+                .unwrap()
+                .throttle = throttle;
+            for _ in 0..seconds * 60 {
+                app.update();
+            }
+            app.world().get::<Snowmobile>(sled).unwrap().speed
+        };
+        drive(&mut app, 0., 2);
+        assert!(drive(&mut app, 1., 3) > 4.);
+        app.world_mut().entity_mut(sled).insert(kind);
+        // The new machine stands still instead of inheriting the old speed.
+        let rest = if kind == SledKind::Spitfire {
+            0.
+        } else {
+            drive(&mut app, 0., 1)
+        };
+        assert!(rest.abs() < 0.5, "{kind:?} kept {rest} m/s");
+        [drive(&mut app, 1., 2), drive(&mut app, 1., 28)]
+    }
+
+    #[test]
+    fn every_model_reaches_its_promised_speed_and_the_fjell_leads_in_deep_snow() {
+        // The runs are independent, so they share the wait.
+        let runs: Vec<_> = std::thread::scope(|scope| {
+            let all: Vec<_> = SledKind::ALL
+                .into_iter()
+                .map(|kind| scope.spawn(move || (kind, run(kind, 0.), run(kind, 0.9))))
+                .collect();
+            all.into_iter().map(|run| run.join().unwrap()).collect()
+        });
+        for ((kind, firm, deep), promised) in runs.iter().zip([90., 110., 130., 170.]) {
+            println!("{kind:?}: firm {firm:.1?} deep {deep:.1?} m/s");
+            let top = firm[1] * 3.6;
+            assert!(
+                (promised * 0.93..promised * 1.03).contains(&top),
+                "{kind:?} reaches {top:.0} km/h instead of {promised}"
+            );
+        }
+        // Pulling away in deep snow is what the Fjell is for.
+        let fjell = runs[SledKind::Fjell as usize].2[0];
+        for (kind, _, deep) in &runs {
+            assert!(
+                *kind == SledKind::Fjell || deep[0] < fjell,
+                "{kind:?} pulls away faster in deep snow"
+            );
+        }
     }
 }

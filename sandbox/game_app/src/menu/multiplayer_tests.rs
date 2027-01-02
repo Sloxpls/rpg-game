@@ -1145,3 +1145,30 @@ fn rejoining_a_running_game_never_adds_a_machine() {
     drop((h, g));
     std::fs::remove_dir_all(dir).unwrap();
 }
+
+#[cfg(feature = "debug-tools")]
+#[test]
+fn guest_test_ride_is_visible_to_both_drivers_and_never_grants_ownership() {
+    use game_app::SledKind;
+    let (mut h, mut g) = connect();
+    until(&mut h, &mut g, |_, g| {
+        !poses(g)[1].3 && g.world().resource::<WorldState>().garages.len() == 2
+    });
+    let id = guest_machine(&mut g);
+    for (name, kind) in [("korp", SledKind::Korp), ("owned", SledKind::Spitfire)] {
+        crate::gear::dealer::trial(g.world_mut(), name).unwrap();
+        let ready = |app: &mut App| {
+            let world = app.world_mut();
+            let slot = &world.resource::<WorldState>().garages[&id];
+            assert_eq!(slot.fleet.active, SledKind::Spitfire);
+            assert!(slot.fleet.parked.is_empty());
+            slot.kind() == kind
+                && world
+                    .query::<(&crate::multiplayer::SessionVehicle, &SledKind)>()
+                    .iter(world)
+                    .any(|(v, k)| v.id == id && *k == kind)
+        };
+        until(&mut h, &mut g, |h, g| ready(h) && ready(g));
+        assert_eq!(machines(&mut h).len(), 2);
+    }
+}

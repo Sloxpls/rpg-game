@@ -1,5 +1,11 @@
 //! Persistent identities stay on the host. Session numbers only appear on the wire.
-use super::{camp, items::*, upkeep::Sled, world::*};
+use super::{
+    camp,
+    dealer::{Fleet, Slot},
+    items::*,
+    upkeep::Sled,
+    world::*,
+};
 use bevy::prelude::Resource;
 use game_network::HOST_ID;
 use game_storage::{OnDamage, Reject, SaveFile, SaveLock};
@@ -9,7 +15,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-const VERSION: u8 = 6;
+const VERSION: u8 = 7;
 const OWNER: &str = "owner";
 
 #[derive(Serialize, Deserialize)]
@@ -24,6 +30,8 @@ struct World {
     /// Each player's own machine.
     #[serde(default)]
     sleds: BTreeMap<String, Sled>,
+    #[serde(default)]
+    fleets: BTreeMap<String, Fleet>,
     /// Each player's kronor.
     #[serde(default)]
     purses: BTreeMap<String, u32>,
@@ -73,6 +81,7 @@ impl World {
             packs: BTreeMap::from([(OWNER.into(), pack)]),
             sleds: BTreeMap::new(),
             purses: BTreeMap::new(),
+            fleets: BTreeMap::new(),
         })
     }
     fn valid(&self, defs: &Catalog) -> bool {
@@ -86,6 +95,10 @@ impl World {
                 .packs
                 .iter()
                 .all(|(id, b)| known(id) && b.valid(defs, PACK))
+            && self
+                .fleets
+                .iter()
+                .all(|(key, f)| self.sleds.contains_key(key) && f.valid())
             && self.sleds.iter().all(|(id, s)| known(id) && s.valid())
             && self
                 .purses
@@ -119,6 +132,7 @@ pub(super) struct Store {
     keys: BTreeMap<u64, String>,
     owners: BTreeMap<u8, u64>,
     sleds: BTreeMap<String, Sled>,
+    fleets: BTreeMap<String, Fleet>,
     /// Money of players who are away.
     purses: BTreeMap<String, u32>,
     pub recovered: bool,
@@ -150,7 +164,7 @@ impl Store {
                 camp::supply(&mut world.chest, &mut world.next, defs);
                 world.version = 4;
             }
-            if matches!(world.version, 4 | 5) {
+            if matches!(world.version, 4..=6) {
                 // Nobody had money before version 5, and packs held less before version 6.
                 world.version = VERSION;
             }
@@ -198,11 +212,13 @@ impl Store {
         }
         store.offline = world.packs;
         store.sleds = world.sleds;
+        store.fleets = world.fleets;
         store.purses = world.purses;
         Ok((
             store,
             WorldState {
                 sleds: BTreeMap::new(),
+                garages: BTreeMap::new(),
                 holes: vec![],
                 ground_fish: BTreeMap::new(),
                 logs: world.logs,
@@ -246,12 +262,27 @@ impl Store {
         if self.owners == owners {
             return false;
         }
-        self.sleds = self.garage(state);
+        (self.sleds, self.fleets) = self.garage(state);
+        state.garages.retain(|id, _| owners.contains_key(id));
         state.sleds.retain(|id, _| owners.contains_key(id));
         for (&id, owner) in &owners {
             if self.owners.get(&id) != Some(owner) {
                 let saved = self.keys.get(owner).and_then(|key| self.sleds.get(key));
                 state.sleds.insert(id, saved.copied().unwrap_or(new));
+                let fleet = self
+                    .keys
+                    .get(owner)
+                    .and_then(|key| self.fleets.get(key))
+                    .cloned()
+                    .unwrap_or_default();
+                state.garages.insert(
+                    id,
+                    Slot {
+                        owner: *owner,
+                        fleet,
+                        trial: None,
+                    },
+                );
             }
         }
         self.owners = owners;
@@ -259,16 +290,20 @@ impl Store {
     }
 
     /// Everyone's own machine as it is now. After a rejoin the newest one counts.
-    fn garage(&self, state: &WorldState) -> BTreeMap<String, Sled> {
+    fn garage(&self, state: &WorldState) -> (BTreeMap<String, Sled>, BTreeMap<String, Fleet>) {
+        let mut fleets = self.fleets.clone();
         let mut sleds = self.sleds.clone();
         let mut owned: Vec<_> = self.owners.iter().collect();
         owned.sort_by_key(|(_, owner)| **owner);
         for (id, owner) in owned {
             if let (Some(key), Some(sled)) = (self.keys.get(owner), state.sleds.get(id)) {
                 sleds.insert(key.clone(), *sled);
+                if let Some(slot) = state.garages.get(id) {
+                    fleets.insert(key.clone(), slot.fleet.clone());
+                }
             }
         }
-        sleds
+        (sleds, fleets)
     }
 
     pub fn flush(&mut self, state: &WorldState, defs: &Catalog) -> Result<(), String> {
@@ -288,6 +323,7 @@ impl Store {
             }
             purses.insert(key.clone(), m.money);
         }
+        let (sleds, fleets) = self.garage(state);
         let world = World {
             version: VERSION,
             seed: state.seed,
@@ -295,7 +331,8 @@ impl Store {
             logs: state.logs,
             chest: state.chest.clone(),
             packs,
-            sleds: self.garage(state),
+            sleds,
+            fleets,
             purses,
         };
         if !world.valid(defs) {

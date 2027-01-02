@@ -15,6 +15,7 @@ impl Plugin for AvatarPlugin {
             (
                 avatar,
                 sled::build_sled,
+                sled::select_model,
                 sled::advance_rig,
                 sled::update_headlights,
                 sled::animate_parts,
@@ -197,11 +198,17 @@ fn avatar(
 }
 
 type Walker<'a> = (&'a Transform, &'a mut Gait, Option<&'a GroundContact>);
+type Ridden<'a> = (
+    &'a Snowmobile,
+    &'a Transform,
+    Has<sled::Imported>,
+    Option<&'a crate::SledKind>,
+);
 
 fn animate(
     time: Res<Time>,
     mut walkers: Query<Walker, Without<Joint>>,
-    machines: Query<(&Snowmobile, &Transform, Has<sled::Imported>), Without<Joint>>,
+    machines: Query<Ridden, Without<Joint>>,
     mut joints: Query<(&Joint, &ChildOf, &mut Transform)>,
 ) {
     for (transform, mut gait, contact) in &mut walkers {
@@ -222,12 +229,12 @@ fn animate(
             };
             pose.scale = Vec3::ONE;
             (pose.translation.x, pose.translation.z) = (x, 0.);
-            if let Some((sled, machine, imported)) = machines
+            if let Some((sled, machine, imported, kind)) = machines
                 .iter()
-                .find(|(sled, _, _)| sled.rider == Some(parent.parent()))
+                .find(|(sled, ..)| sled.rider == Some(parent.parent()))
             {
                 // The Spitfire has a longer saddle, lower boards and a closer grip.
-                let (pivot, angle, spread) = match joint {
+                let (mut pivot, angle, spread) = match joint {
                     Joint::Torso if imported => (Vec3::new(0., 0.77, 0.37), 0.14, 0.),
                     Joint::Limb(sign, height) if *height < 1. && imported => {
                         // Shorten the straight leg to approximate a bent knee above the board.
@@ -241,6 +248,9 @@ fn animate(
                     Joint::Limb(_, height) if *height < 1. => (Vec3::new(x, 0.77, 0.), 0.87, 0.),
                     Joint::Limb(..) => (Vec3::new(x, 1.3, 0.), 1.06, 0.),
                 };
+                if imported && kind.is_some_and(|k| *k != crate::SledKind::Spitfire) {
+                    pivot.z -= 0.185;
+                }
                 // The rider follows the machine's tilt and leans into the turn.
                 let tilt = body.rotation.inverse()
                     * machine.rotation

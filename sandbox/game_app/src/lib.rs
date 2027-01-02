@@ -5,6 +5,8 @@ pub mod controls;
 #[cfg(feature = "debug-tools")]
 pub mod debug_input;
 mod riding;
+mod sled_kind;
 pub use riding::RidingPlugin;
+pub use sled_kind::SledKind;
 mod snowmobile_audio;
 pub use snowmobile_audio::{AudioSettings, SnowmobileAudioPlugin};

@@ -39,6 +39,7 @@ See [runtime order](ARCHITECTURE.md#runtime-order) for scheduling and the [packa
 | [items.rs](../sandbox/game_app/src/gear/items.rs), [slots.rs](../sandbox/game_app/src/gear/slots.rs) | The item catalog, bags, weight and slots |
 | [action.rs](../sandbox/game_app/src/gear/action.rs) | What a player can ask for, its number in messages and the feature that decides it |
 | [places.rs](../sandbox/game_app/src/gear/places.rs) | Where E or F does something |
+| [dealer.rs](../sandbox/game_app/src/gear/dealer.rs) and [sled_kind.rs](../sandbox/game_app/src/sled_kind.rs) | Purchases, saved garage and temporary rides. [Decision 028](decisions/028-snowmobile-garage.md) covers how the machine changes. |
 | [camp.rs](../sandbox/game_app/src/gear/camp.rs), [fishing.rs](../sandbox/game_app/src/gear/fishing.rs), [shop.rs](../sandbox/game_app/src/gear/shop.rs), [upkeep.rs](../sandbox/game_app/src/gear/upkeep.rs) | The rules of one feature and the reply to the player. They do not call each other, except that the shop shares one message with the camp. |
 | [input.rs](../sandbox/game_app/src/gear/input.rs), [inventory.rs](../sandbox/game_app/src/gear/inventory.rs) | Keys and mouse to one pending action |
 | [session.rs](../sandbox/game_app/src/gear/session.rs) | The host runs the actions, saves and sends the state. A guest sends its action. |

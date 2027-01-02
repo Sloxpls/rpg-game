@@ -1,4 +1,5 @@
 use super::*;
+use crate::SledKind;
 use bevy::world_serialization::WorldInstanceReady;
 use serde::Deserialize;
 
@@ -39,7 +40,7 @@ impl SledVisual {
 }
 
 #[derive(Component)]
-pub(super) struct Procedural;
+pub(in crate::avatar) struct Procedural;
 
 #[derive(Component)]
 struct Pending;
@@ -47,16 +48,71 @@ struct Pending;
 #[derive(Component)]
 pub(crate) struct Imported;
 
-pub(super) fn request(
-    commands: &mut Commands,
-    owner: Entity,
-    server: &AssetServer,
-    visual: &SledVisual,
+#[derive(Component)]
+pub(in crate::avatar) struct Scene;
+
+#[derive(Component)]
+pub(in crate::avatar) struct Displayed(SledKind);
+
+type Shown<'a> = (
+    Entity,
+    Option<&'a SledKind>,
+    Option<&'a Displayed>,
+    &'a Children,
+);
+
+/// Replace only the authored scene. Lights, snow pool and fallback belong to the machine.
+pub(in crate::avatar) fn select_model(
+    mut commands: Commands,
+    server: Option<Res<AssetServer>>,
+    visual: Option<Res<SledVisual>>,
+    machines: Query<Shown, With<Rig>>,
+    scenes: Query<(), With<Scene>>,
+    fallback: Query<(), With<Procedural>>,
 ) {
+    let (Some(server), Some(visual)) = (server, visual) else {
+        return;
+    };
+    for (owner, selected, shown, children) in &machines {
+        let kind = selected.copied().unwrap_or_default();
+        if shown.is_some_and(|shown| shown.0 == kind) {
+            continue;
+        }
+        for child in children.iter() {
+            if scenes.contains(child) {
+                commands.entity(child).despawn();
+            }
+            if fallback.contains(child) {
+                commands.entity(child).insert(Visibility::Inherited);
+            }
+        }
+        commands
+            .entity(owner)
+            .remove::<Imported>()
+            .insert(Displayed(kind));
+        if kind == SledKind::Spitfire {
+            request(&mut commands, owner, &server, &visual);
+        } else {
+            request(
+                &mut commands,
+                owner,
+                &server,
+                &SledVisual {
+                    model: Some(kind.asset().to_owned()),
+                    scale: 1.,
+                    forward: 0.,
+                },
+            );
+        }
+    }
+}
+
+fn request(commands: &mut Commands, owner: Entity, server: &AssetServer, visual: &SledVisual) {
     if let Some(id) = &visual.model {
         commands
             .spawn((
                 ChildOf(owner),
+                Scene,
                 Pending,
                 game_rendering::model_scene(server, id),
                 Transform::from_xyz(0., 0., -visual.forward).with_scale(Vec3::splat(visual.scale)),
@@ -75,11 +131,11 @@ enum Motion {
 
 impl Motion {
     fn parse(name: &str) -> Option<Self> {
-        let part = name.rsplit(" | ").next()?;
+        let part = name.rsplit(" | ").next()?.rsplit(" / ").next()?;
         match part {
             "Ski.L" => Some(Self::Ski(0)),
             "Ski.R" => Some(Self::Ski(1)),
-            "Handlebar" => Some(Self::Bars),
+            "Handlebar" | "Handlebar & brake levers" => Some(Self::Bars),
             _ => Some(Self::Axle(part.strip_prefix("Idlers ")?.parse().ok()?)),
         }
     }
@@ -148,7 +204,7 @@ fn ready(
     }
     for child in children.get(owner).into_iter().flat_map(|list| list.iter()) {
         if fallback.contains(child) {
-            commands.entity(child).despawn();
+            commands.entity(child).insert(Visibility::Hidden);
         }
     }
     commands

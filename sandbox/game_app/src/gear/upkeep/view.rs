@@ -84,7 +84,7 @@ pub(in crate::gear) fn draw(
             .map(|(machine, _)| machine)
     });
     let state = shown
-        .filter(|_| !panel.open)
+        .filter(|_| !panel.open && panel.showroom.is_none())
         .and_then(|(sled, _, vehicle)| {
             let id = number(vehicle);
             let left = meters
@@ -92,14 +92,15 @@ pub(in crate::gear) fn draw(
                 .or_else(|| Some(world.sleds.get(&id)?.parts()))?;
             Some((
                 sled.speed,
-                if meters.protected {
+                id,
+                if meters.protected || world.garages.get(&id).is_some_and(|s| s.trial.is_some()) {
                     tuning.new_sled().parts()
                 } else {
                     left
                 },
             ))
         });
-    let Some((speed, [fuel, belt, body])) = state else {
+    let Some((speed, id, [fuel, belt, body])) = state else {
         visible.set_if_neq(Visibility::Hidden);
         return;
     };
@@ -112,6 +113,13 @@ pub(in crate::gear) fn draw(
     let mut line = String::new();
     if ridden.is_some() {
         line = format!("{:.0} km/h\n", speed.abs() * 3.6);
+    }
+    if let Some(slot) = world.garages.get(&id) {
+        line += slot.kind().name();
+        if slot.trial.is_some() {
+            line += "   TEST RIDE";
+        }
+        line.push('\n');
     }
     if meters.protected {
         line += "DEV  Sled protected\n";

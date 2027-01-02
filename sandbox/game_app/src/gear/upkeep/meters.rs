@@ -15,6 +15,7 @@ const YARD: f32 = 9.;
 
 /// Live values of a machine that this computer simulates.
 struct Meter {
+    kind: game_app::SledKind,
     /// The host's values when they were last read.
     seen: Sled,
     left: [f32; 3],
@@ -56,11 +57,26 @@ pub(in crate::gear) fn measure(
         let Some(&seen) = world.sleds.get(&id) else {
             continue;
         };
+        let slot = world.garages.get(&id);
+        let kind = slot.map(|s| s.fleet.active).unwrap_or_default();
+        if slot.is_some_and(|s| s.trial.is_some()) {
+            sled.weakness = 0.;
+            continue;
+        }
         let meter = meters.machines.entry(id).or_insert_with(|| Meter {
+            kind,
             seen,
             left: seen.parts(),
             unsent: [0.; 3],
         });
+        if meter.kind != kind {
+            *meter = Meter {
+                kind,
+                seen,
+                left: seen.parts(),
+                unsent: [0.; 3],
+            };
+        }
         for ((left, now), before) in meter
             .left
             .iter_mut()
@@ -128,6 +144,20 @@ impl Garage<'_, '_> {
             .collect()
     }
 
+    /// Sales require the owner's empty machine in the service yard. A test ride may
+    /// replace the player's current ride, but can never displace another rider.
+    pub fn own(&self, actor: Entity, owner: u64, at: Vec3, trial: bool) -> Option<u8> {
+        self.machines.iter().find_map(|(sled, pose, vehicle, _)| {
+            let mine = vehicle.map_or(HOST_ID, |v| v.owner()) == owner;
+            let available = if trial {
+                sled.rider.is_none_or(|r| r == actor)
+            } else {
+                sled.rider.is_none() && pose.translation.distance(at) <= YARD
+            };
+            (mine && available).then(|| number(vehicle))
+        })
+    }
+
     /// The nearest machine that a player on foot can work on.
     pub fn nearest(&self, at: Vec3, workshop: bool) -> Option<u8> {
         let reach = if workshop || camp(at) == Some(Target::Service) {
@@ -144,9 +174,9 @@ impl Garage<'_, '_> {
     }
 
     /// The use measured here since the last report, once a second.
-    fn used(&mut self, dt: f32) -> Vec<(u8, Sled)> {
+    fn used(&mut self, dt: f32, switching: bool) -> Vec<(u8, game_app::SledKind, Sled)> {
         self.meters.clock += dt;
-        if self.meters.clock < REPORT {
+        if !switching && self.meters.clock < REPORT {
             return vec![];
         }
         self.meters.clock = 0.;
@@ -159,7 +189,7 @@ impl Garage<'_, '_> {
             });
             let sled = Sled { fuel, belt, body };
             if sled != default() {
-                used.push((id, sled));
+                used.push((id, meter.kind, sled));
             }
         }
         // A machine that someone else simulates now starts again from the host's values.
@@ -173,9 +203,9 @@ impl Garage<'_, '_> {
     }
 
     /// Tell the host what this guest's machine has used.
-    pub fn report(&mut self, session: &game_network::NetworkSession, dt: f32) {
-        for (id, used) in self.used(dt) {
-            let mut message = vec![SLED, id];
+    pub fn report(&mut self, session: &game_network::NetworkSession, dt: f32, switching: bool) {
+        for (id, kind, used) in self.used(dt, switching) {
+            let mut message = vec![SLED, id, kind as u8];
             for value in [used.fuel, used.belt, used.body] {
                 message.extend((value.min(WHOLE) as u16).to_le_bytes());
             }
@@ -195,10 +225,11 @@ impl Garage<'_, '_> {
         world: &mut WorldState,
         near: impl Fn(u64, Vec3) -> bool,
         dt: f32,
+        switching: bool,
     ) -> bool {
-        let mut used = self.used(dt);
+        let mut used = self.used(dt, switching);
         for (player, message) in std::mem::take(&mut self.reports.0) {
-            let &[id, a, b, c, d, e, f] = &message[..] else {
+            let &[id, kind, a, b, c, d, e, f] = &message[..] else {
                 continue;
             };
             // The report can arrive just after its sender stepped off.
@@ -209,12 +240,22 @@ impl Garage<'_, '_> {
             if at.is_some_and(|(_, pose, ..)| near(player, pose.translation)) {
                 let [fuel, belt, body] =
                     [[a, b], [c, d], [e, f]].map(|v| u32::from(u16::from_le_bytes(v)));
-                used.push((id, Sled { fuel, belt, body }));
+                if let Some(kind) = game_app::SledKind::ALL.get(kind as usize) {
+                    used.push((id, *kind, Sled { fuel, belt, body }));
+                }
             }
         }
         let mut changed = false;
-        for (id, used) in used {
-            if let Some(sled) = world.sleds.get_mut(&id) {
+        for (id, kind, used) in used {
+            let Some(slot) = world.garages.get_mut(&id) else {
+                continue;
+            };
+            let condition = if slot.fleet.active == kind {
+                world.sleds.get_mut(&id)
+            } else {
+                slot.fleet.parked.get_mut(&kind)
+            };
+            if let Some(sled) = condition {
                 let before = *sled;
                 sled.wear(used);
                 changed |= *sled != before;

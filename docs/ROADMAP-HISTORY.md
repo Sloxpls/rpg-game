@@ -25,6 +25,11 @@ The goal was a complete loop for two players over the internet. Each drives to t
 
 - [x] **V0.1.7a** Jig for a 1-40 second wait, reel in a hooked fish, handle it with the stick and choose whether to keep or drop it. Allow inventory drops, pickup and deletion.
 
+- [x] **V0.1.12** Sell the Saga 440, Fjell 600 and Korp 850 at village workshops and keep every owned sled in a personal garage with one active at a time. Each model has its own look and driving. See [decision 028](decisions/028-snowmobile-garage.md). Requested by the owner.
+- [x] **V0.1.13** Lend any model for a free test ride with `spawn sled` in the F5 console, and move the console above the item bar. Requested by the owner.
+
+**V0.1.12–13 verification.** On Windows, 238 workspace tests and the architecture, headless and feature checks passed. On firm snow the four models reach 87, 106, 124 and 162 km/h, and the Fjell pulls away fastest in deep snow. New tests cover buying, switching, separate wear, older saves, a guest who returns under a new number and a test ride that both players see. The new `showroom_probe` buys a sled with the keyboard, and seven other window probes passed. Pictures were inspected. Workspace lint and format still fail on the earlier `wilds/pursuit.rs` only. Play by hand and across two separate networks was not tested.
+
 - [x] **V0.1.9b** Walk sideways with A/D on foot and turn only with the mouse. Snowmobile steering is unchanged. Replaces the keyboard turning of 4.16. Requested by the owner.
 
 **V0.1.9b verification.** On Windows, 220 workspace tests, lint and the architecture, headless and feature checks passed. At 30, 60 and 144 FPS the keys never turn the walker, two keys are not faster than one and sideways follows the aim. Pictures of the side-step were inspected. The winter drive, ice fishing, guest and debug window probes passed. Play by hand and across two separate networks was not tested.

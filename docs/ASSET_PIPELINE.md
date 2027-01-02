@@ -89,7 +89,7 @@ Parallax changes the texture lookup, not vertex positions, silhouettes, collisio
 
 ## Blender snowmobiles
 
-Winter Valley reads [sled_visual.ron](../config/sled_visual.ron) at startup. The default `Some("spitfire_340")` selects scene 0 in `assets/models/spitfire_340.glb`. Use `None` for the procedural model. All machines on this client use the same local selection. Git LFS supplies the runtime model. Players do not need Blender.
+Winter Valley reads [sled_visual.ron](../config/sled_visual.ron) at startup. The default `Some("spitfire_340")` selects scene 0 in `assets/models/spitfire_340.glb`. Use `None` for a procedural starter. Each vehicle displays its owner’s current model. Git LFS supplies all models. The `saga_440`, `fjell_600` and `korp_850` identifiers select matching GLBs in `assets/models` and driving profiles in `config`. Players do not need Blender.
 
 Save the Blender scene, then run this from the repository root in PowerShell, supplying your local source path.
 
@@ -101,12 +101,12 @@ The script finds Blender on PATH or in the standard Windows installation folder.
 
 For another compatible model, pass `-Model trail_340 -Root 'Trail 340'` and select `Some("trail_340")` in the RON file. Model IDs accept lowercase ASCII letters, digits and underscores. Use metres, +Y forward and +Z up in Blender. Place the root empty at ground level with identity rotation and scale. The exporter zeros its position and converts to -Z forward and +Y up. Keep studio cameras and lights outside this hierarchy.
 
-Use direct children with origins on their steering or axle pivots. A prefix separated by ` | ` is optional.
+Use direct children with origins on their steering or axle pivots. A prefix separated by ` | ` or ` / ` is optional.
 
 | Node | Game motion |
 | --- | --- |
 | `Ski.L`, `Ski.R` | Steering and local suspension travel |
-| `Handlebar` | Steering |
+| `Handlebar` or `Handlebar & brake levers` | Steering |
 | `Idlers 01` through `Idlers 06` | Axle rotation from travel and slip. The first pair is required. |
 
 The supplied Spitfire uses a 1.24 visual scale and a 0.19 m forward offset to fit the existing rider and machine. These settings affect appearance only. Other models need compatible proportions and pivot conventions. The imported belt is static. Remote machines use the steering and pose available in the existing protocol. The procedural rig stays visible until a drawable scene with the required pivots is ready. Missing or invalid assets retain it.

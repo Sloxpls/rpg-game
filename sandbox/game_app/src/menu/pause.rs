@@ -85,7 +85,7 @@ pub(super) fn control(
         if debug.as_ref().is_some_and(|d| d.console) {
             return;
         }
-        if !escape || inventory.is_some_and(|p| p.open) {
+        if !escape || inventory.is_some_and(|p| p.open || p.showroom.is_some()) {
             return;
         }
         pause.0 = Some(default());

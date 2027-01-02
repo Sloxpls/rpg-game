@@ -27,10 +27,14 @@ pub(super) fn remember_shown(mut vehicles: Query<(&Transform, &mut VehicleState)
     }
 }
 
-pub(super) fn attach(mut commands: Commands, new: Query<(Entity, &Vehicle), Without<RigidBody>>) {
+type NeedsBody = Or<(Without<RigidBody>, Changed<Vehicle>)>;
+
+pub(super) fn attach(mut commands: Commands, new: Query<(Entity, &Vehicle), NeedsBody>) {
     for (entity, vehicle) in &new {
         commands.entity(entity).insert((
             RigidBody::Kinematic,
+            LinearVelocity::ZERO,
+            AngularVelocity::ZERO,
             vehicle.collider(),
             CollisionLayers::new(Layer::Vehicle, [Layer::World, Layer::Prop, Layer::Vehicle]),
             Friction::new(0.15),
