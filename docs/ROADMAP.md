@@ -2,25 +2,23 @@
 
 What to do next. Finished work is in the [history](ROADMAP-HISTORY.md) and open ideas are in the [backlog](ROADMAP-BACKLOG.md). Open those only to look up an ID.
 
-## Four development branches
+## Four task queues on master
 
-Choose one numbered branch per developer. These queues assign existing checkpoint IDs, not new gameplay features. The descriptions and completion criteria below remain authoritative.
+Everyone pulls from and pushes to `master`. “Branch 1” means queue 1. The same applies to 2–4. The old `roadmap/*` branches are retired from this workflow.
 
-| Branch | Ordered queue | Backlog candidates (not approved) |
+| Queue | Checkpoints in priority order | Backlog candidates (need approval) |
 | --- | --- | --- |
-| [branch-1](https://github.com/Sloxpls/rpg-game/tree/roadmap/branch-1) | V0.1.10 → V0.1.11 → V0.1.14 → V0.1.4h | Phases 6, 9, 10 |
-| [branch-2](https://github.com/Sloxpls/rpg-game/tree/roadmap/branch-2) | 10.25 → MP.04 → MP.09 → MP.11 → MP.14 | Phase 14 |
-| [branch-3](https://github.com/Sloxpls/rpg-game/tree/roadmap/branch-3) | M6.01 → M8.01 → M8.02 | Phases 7, 8, 11, 12, 13 |
-| [branch-4](https://github.com/Sloxpls/rpg-game/tree/roadmap/branch-4) | M9.01 → M7.02 (after MP.04) | Phases 5, 15, 16 |
+| 1 | V0.1.10 → V0.1.11 → V0.1.14 → V0.1.4h | Phases 6, 9, 10 |
+| 2 | 10.25 → MP.04 → MP.09 → MP.11 → MP.14 | Phase 14 |
+| 3 | M6.01 → M8.01 → M8.02 | Phases 7, 8, 11, 12, 13 |
+| 4 | M9.01 → M7.02 (after MP.04) | Phases 5, 15, 16 |
 
-### Parallel work protocol
+### Working together
 
-- On “I'm working on branch N, what's next?”, read AGENTS.md and the latest master roadmap, inspect the assigned branch and open pull requests, then propose the first unfinished, unblocked checkpoint in that queue. Never invent version numbers or take another queue's task without agreement.
-- Before editing, obtain owner approval and open a draft PR for the checkpoint listing its ID, expected files/modules and dependencies. Check other open PRs for overlapping reservations; coordinate before proceeding. A draft PR is a coordination signal, not an atomic lock.
-- Start from a clean working tree, fetch origin, switch to the assigned numbered branch and merge origin/master normally. Preserve existing work; never force push. Work and push only to the assigned branch.
-- If blocked, record the prerequisite and select the next independent checkpoint in the same queue. Backlog candidates are not approved tasks; propose one only after the active queue is exhausted or blocked. Keep IDs stable.
-- Test, commit and push to the assigned branch; mark the PR ready for review with verification evidence. Merge into master only after review, passing required checks and coordination of shared files. Update the roadmap/history through the PR; do not mark untested work complete. Sync master before the next task.
-- New version ranges (including V0.2.x onward) must be defined and assigned by the team before implementation. Existing specialty branches are retained to preserve any work.
+- For “I'm on branch N, what's next?”, read the latest roadmap on `master`. Propose the first open, unblocked ID in queue N. Check the criteria below and name the files likely to change. Wait for approval.
+- Keep one developer per queue. Coordinate overlapping files or shared interfaces directly with teammates. Git cannot show their unpushed edits. No pull request or file reservation is required.
+- Leave blocked items open and give the prerequisite. Try the next independent ID in the same queue. If none are available, propose a backlog candidate from that row. Assign new versions explicitly when defined.
+- Keep commits small. Update only your own checkpoint and queue row when recording verified work. Remove completed IDs from the queue as they move to history.
 
 ## Now
 
@@ -42,7 +40,7 @@ Choose one numbered branch per developer. These queues assign existing checkpoin
 2. Before implementation, propose one small batch with IDs, scope, dependencies, risks, observable pass conditions and expected cost. Recommend the least expensive suitable model available in the user's environment, reasoning effort and whether a switch would help. Wait for owner approval. Setup, review and planning do not complete implementation checkpoints.
 3. Follow [AGENTS.md](../AGENTS.md) and the [shared Git workflow](DEVELOPMENT.md#shared-git-workflow). Start clean and pull with rebase. Preserve local changes. If blocked, record the prerequisite ID or external condition and what will prove it resolved. Revisit it when available.
 4. Add regression coverage for behavior changes. Run the required checks and relevant smoke tests. Give new issues a stable ID, reproduction steps and a verification goal. Keep failed or untested work open. A passing desktop test cannot prove a headless dependency boundary.
-5. Move a verified step to the history with a short verification note, and keep this file short. Review and stage only the intended changes, commit, synchronize as described in the parallel work protocol, recheck affected changes and push normally. Report the commit, failures and skipped checks. Obtain separate approval for the next batch.
+5. Move a verified step to the history with a short verification note, and keep this file short. Review and stage only the intended changes, commit on `master`, run `git pull --rebase`, recheck affected changes and push directly with `git push origin master`. If another push wins the race, repeat the pull and checks. Never force-push. Report the commit, failures and skipped checks. Obtain separate approval for the next batch.
 
 ## Milestones
 
