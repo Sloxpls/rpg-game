@@ -59,7 +59,7 @@ Take the hand auger, ice rod and one jig from the supply cache. New worlds have 
 
 - Select the hand auger and **left-click** on the ice when the green ring appears. Move more than 1.6 m from existing holes into at least 0.3 m of water. Select the ice rod and **left-click** to lower the jig and again to strike. **F** still chooses the action for you. Anyone can use a drilled hole.
 - Tap **J** once per drop to attract fish sooner. Watch the lower left corner for the orange **BITE** cue and press **F** at once. You have 1.0 to 1.4 seconds, depending on the species. Striking early or late misses the fish.
-- Depth decides what bites. Pike hunt in the shallows down to about 3.5 m and pull hard. Perch give quick taps between 1.5 and 7 m. Whitefish nibble faintly below 6 m. Strays are possible. All three live in the first lake.
+- Depth influences what bites. Pike prefer the shallows down to about 3.5 m and pull hard. Perch give quick taps, most often between 1.5 and 7 m. Whitefish nibble faintly and prefer deeper water. Perch and pike remain possible well below their preferred depths. All three live in the first lake.
 - Walk away to stop.
 - Most fish are small. Each fish takes space in the backpack. Its saved weight determines the displayed length. Holes last until the host leaves the world.
 

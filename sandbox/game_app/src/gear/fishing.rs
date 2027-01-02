@@ -51,8 +51,13 @@ impl Fish {
 
     /// How likely this species is at a depth. Strays are rare but possible.
     fn chance(&self, depth: f32) -> f32 {
-        let outside = (self.depth.0 - depth).max(depth - self.depth.1).max(0.);
-        self.common * (1. - outside / 2.5).max(0.03)
+        let shallower = (self.depth.0 - depth).max(0.);
+        let deeper = (depth - self.depth.1).max(0.);
+        // Fish can feed below their preferred depth. Retain a meaningful
+        // chance there, while keeping deep-water species uncommon in shallows.
+        let shallow_weight = (1. - shallower / 2.5).max(0.03);
+        let deep_weight = 0.12 + 0.88 * (-deeper / 2.5).exp();
+        self.common * shallow_weight * deep_weight
     }
 }
 

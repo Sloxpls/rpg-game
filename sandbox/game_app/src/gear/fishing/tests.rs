@@ -104,7 +104,19 @@ fn depth_decides_the_species_and_big_fish_are_rare() {
     assert!(share(1., pike) > 0.5 && share(1., whitefish) < 0.05);
     let most = share(4.5, pike).max(share(4.5, whitefish));
     assert!(share(4.5, perch) > most * 1.5);
-    assert!(share(10., whitefish) > 0.8 && share(10., pike) < 0.1);
+    // Deep fishing should still produce more than one species in a session.
+    // Check a continuum, not just the boundaries of the preferred ranges.
+    for half_metre in 12..=60 {
+        let depth = half_metre as f32 * 0.5;
+        assert!(share(depth, perch) >= 0.08, "perch at {depth} m");
+        assert!(share(depth, pike) >= 0.07, "pike at {depth} m");
+        assert!(share(depth, whitefish) >= 0.40, "whitefish at {depth} m");
+        if depth >= 9. {
+            assert!(share(depth, whitefish) > 0.50);
+        }
+    }
+    assert!(share(10., perch) > 0.18);
+    assert!(share(10., pike) > 0.08);
     // Every species can be caught in the first lake.
     let depths: Vec<_> = (0..30)
         .map(|i| lakes::depth(crate::wilds::DEFAULT_SEED, Vec2::new(72., -86. + i as f32)))
@@ -122,6 +134,44 @@ fn depth_decides_the_species_and_big_fish_are_rare() {
         let count = rolls.iter().filter(|r| (**r * 10.) as i32 == tenth).count();
         assert!((330..470).contains(&count), "{tenth}: {count}");
     }
+}
+#[test]
+fn repeated_drops_in_deep_water_offer_all_species() {
+    let defs = Catalog::load("../../content/items.ron").unwrap();
+    let mut c = WorldState::fresh(&defs);
+    c.members.insert(ID, Member::default());
+    for id in 2..=4 {
+        assert!(c.carry(&defs, ID, LOCKER, Action::Take(id).request(id)));
+    }
+    c.fish(&defs, ID, AT, Action::Fish(Input::Drill).request(5), 0.);
+    let depth = lakes::depth(c.seed, c.holes[0].point.into());
+    assert!(depth > 8.);
+    let mut counts = std::collections::BTreeMap::new();
+    for n in 0..200 {
+        let seq = 6 + n * 2;
+        let now = f64::from(n) * 2.;
+        c.fish(&defs, ID, AT, Action::Fish(Input::Lower).request(seq), now);
+        let Line::Waiting(_, _, kind) = c.members[&ID].line else {
+            panic!("expected a waiting line");
+        };
+        *counts.entry(kind).or_insert(0) += 1;
+        // Deliberately miss to test the next independent drop without
+        // filling the pack or changing the lake or fishing equipment.
+        c.fish(
+            &defs,
+            ID,
+            AT,
+            Action::Fish(Input::Strike).request(seq + 1),
+            now + 0.1,
+        );
+        assert_eq!(c.members[&ID].line, Line::Missed);
+    }
+    assert!(counts[&5] >= 20, "{counts:?}");
+    assert!(counts[&9] >= 10, "{counts:?}");
+    assert!(
+        counts[&10] > counts[&5] && counts[&10] > counts[&9],
+        "{counts:?}"
+    );
 }
 #[test]
 fn invalid_fish_settings_fail_loading() {
