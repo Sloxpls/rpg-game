@@ -137,9 +137,14 @@ fn shader_probe() {
 #[ignore = "requires a desktop GPU and workspace working directory"]
 fn debug_window() {
     std::env::set_current_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/../..")).unwrap();
-    run_smoke(
-        build_configured(false, display::Settings::load("config/window.ron").unwrap()).unwrap(),
-    );
+    let mut settings = display::Settings::load("config/window.ron").unwrap();
+    settings.title = "Title from the settings".into();
+    let mut app = build_configured(false, settings).unwrap();
+    let world = app.world_mut();
+    let window = world.query::<&Window>().single(world).unwrap();
+    assert_eq!(window.title, "Title from the settings");
+    assert!(!window.visible);
+    run_smoke(app);
 }
 
 #[test]

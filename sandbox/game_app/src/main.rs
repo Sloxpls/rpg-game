@@ -1,4 +1,4 @@
-﻿mod audio_controls;
+mod audio_controls;
 mod cursor;
 #[cfg(feature = "debug-tools")]
 mod debug;
@@ -72,7 +72,7 @@ fn build_with_assets(
 }
 
 fn build_area(
-    _visible: bool,
+    visible: bool,
     settings: display::Settings,
     asset_root: &str,
     id: &str,
@@ -137,7 +137,7 @@ fn build_area(
             .before(game_core::ReadActions),
     )
     .insert_resource(area)
-    .add_plugins((plugins, display))
+    .add_plugins((plugins.set(display.window(visible)), display))
     .add_plugins((
         AudioEnginePlugin,
         WorldPlugin,
@@ -200,4 +200,3 @@ mod material_probe;
 
 #[cfg(test)]
 mod tests;
-
