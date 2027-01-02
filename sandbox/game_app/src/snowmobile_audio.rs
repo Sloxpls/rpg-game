@@ -135,18 +135,22 @@ impl Plugin for SnowmobileAudioPlugin {
     }
 }
 
-fn preload(mut commands: Commands, assets: Res<AssetServer>, mut mixer: ResMut<AudioMixer>) {
+fn preload(live: Option<Res<hybrid::Live>>, mut commands: Commands, assets: Res<AssetServer>, mut mixer: ResMut<AudioMixer>) {
     commands.insert_resource(EngineAssets {
         startup: Sound::EngineStart.load(&assets),
-        loops: [
-            Sound::EngineIdle.load(&assets),
-            Sound::EngineMid.load(&assets),
-            Sound::EngineFull1.load(&assets),
-            Sound::EngineFull2.load(&assets),
-            assets.load("audio/spitfire_tuned/spitfire_cvt.wav"),
-            assets.load("audio/spitfire_tuned/spitfire_track.wav"),
-            assets.load("audio/spitfire_tuned/spitfire_clutch_idle.wav"),
-        ],
+        loops: if live.is_some() {
+            std::array::from_fn(|_| Handle::default())
+        } else {
+            [
+                Sound::EngineIdle.load(&assets),
+                Sound::EngineMid.load(&assets),
+                Sound::EngineFull1.load(&assets),
+                Sound::EngineFull2.load(&assets),
+                Handle::default(),
+                Handle::default(),
+                Handle::default(),
+            ]
+        },
     });
 
     reset_mix(&mut mixer);
