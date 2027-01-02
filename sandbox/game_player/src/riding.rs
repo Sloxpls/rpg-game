@@ -57,7 +57,7 @@ impl Snowmobile {
     }
 
     /// Change rider with straight skis and forward gear.
-    fn hand_over(&mut self, rider: Option<Entity>) {
+    pub fn hand_over(&mut self, rider: Option<Entity>) {
         *self = Self { rider, ..default() };
     }
 }
@@ -186,11 +186,14 @@ type Rider<'a> = (
 pub(super) fn place(
     mut machines: Query<(&mut Snowmobile, &mut Transform), Without<Player>>,
     mut riders: Query<Rider, With<Player>>,
+    existing: Query<Entity>,
 ) {
     for (mut sled, mut machine) in &mut machines {
         let Some(rider) = sled.rider else { continue };
         let Ok((mut pose, contact, bounds)) = riders.get_mut(rider) else {
-            sled.hand_over(None);
+            if existing.get(rider).is_err() {
+                sled.hand_over(None);
+            }
             continue;
         };
         let at = machine.translation.xz();

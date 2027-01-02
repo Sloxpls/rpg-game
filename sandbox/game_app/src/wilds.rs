@@ -31,6 +31,7 @@ pub struct WildsPlugin;
 impl Plugin for WildsPlugin {
     fn build(&self, app: &mut App) {
         wildlife::install(app);
+        pursuit::install(app);
         sky::install(app);
         snowfall::install(app);
         app.add_systems(
@@ -590,3 +591,5 @@ fn machines_cross_forest_rocks_and_hills_without_sinking_or_flying_off() {
 }
 
 mod wildlife;
+
+mod pursuit;

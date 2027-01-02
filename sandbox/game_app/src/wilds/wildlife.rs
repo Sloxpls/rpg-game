@@ -65,7 +65,7 @@ enum Behaviour {
 }
 
 #[derive(Component)]
-struct Reindeer {
+pub(super) struct Reindeer {
     herd: u32,
     direction: Vec2,
     speed: f32,
