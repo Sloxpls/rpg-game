@@ -1,6 +1,5 @@
 //! Optional diagnostics composed from the desktop and physics adapters.
 mod console;
-mod memory;
 use bevy::{diagnostic::SystemInformationDiagnosticsPlugin, prelude::*, text::FontSize};
 use game_app::debug_input::{DebugControls, DebugInputPlugin};
 use game_core::{BoxSize, MainCamera, Player, Walkable};
@@ -150,7 +149,7 @@ fn stats(
     time: Res<Time<Real>>,
     controls: Res<DebugControls>,
     mut sample: Local<Sample>,
-    mut metrics: memory::Metrics,
+    mut metrics: game_rendering::memory::Metrics,
     players: Query<LocalPlayerStats, (With<Player>, Without<game_player::RemotePlayer>)>,
     entities: Query<Entity>,
     mut panel: Single<(&mut Text, &mut Visibility), With<Panel>>,

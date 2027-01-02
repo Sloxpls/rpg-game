@@ -6,6 +6,8 @@ mod environment;
 pub mod gpu_time;
 mod grass;
 mod material;
+#[cfg(feature = "gpu-timing")]
+pub mod memory;
 mod quality;
 mod shader_preview;
 mod sky;

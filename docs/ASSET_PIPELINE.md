@@ -2,7 +2,7 @@
 
 Run from the workspace root. [game_app](../sandbox/game_app/src/main.rs) resolves `assets/` to an absolute path for both Bevy's asset plugin and the [presentation plugin](../engine/game_rendering/src/lib.rs). Keep these roots aligned. [Area data](CONTENT_SYSTEM.md) carries material IDs. The [material loader](../engine/game_rendering/src/material.rs) turns them into visual resources.
 
-Winter Valley [generates](../sandbox/game_app/src/wilds/surface.rs) its snow and ice textures. Its snowmobiles and reindeer are exported models in `assets/models`. The avatar and the fallback sled are procedural. The `winter` test area uses [snow](../assets/materials/snow.ron) and [slate](../assets/materials/slate.ron) color textures plus a solid marker material, and the `meadow` test area uses a solid grass material and procedural grass geometry.
+Winter Valley [generates](../sandbox/game_app/src/wilds/surface.rs) its snow and ice textures. Its snowmobiles are exported models in `assets/models`, and the reindeer is in `assets/shared/models`. The avatar and the fallback sled are procedural. The `winter` test area uses [snow](../assets/shared/materials/snow.ron) and [slate](../assets/shared/materials/slate.ron) color textures plus a solid marker material, and the `meadow` test area uses a solid grass material and procedural grass geometry.
 
 Winter Valley uses the [workspace asset directory](../assets/). The [RPG](../games/rpg/assets/) and [snowmobile](../games/snowmobile/assets/) prototypes each use a local material palette with the same renderer. Keep physical surface properties separate from appearance.
 
@@ -12,7 +12,7 @@ All three desktop apps register [the file reader](../engine/game_rendering/src/a
 
 Use the same relative path in either root. The game file wins. If absent, the reader uses the shared copy. Invalid local content follows normal error handling. A file's metadata comes from its own directory. Folder enumeration selects the first existing directory without merging listings. Use explicit relative paths for individual files. Restart after changing a loaded texture or switching model copies.
 
-[Stone](../assets/shared/materials/stone.ron) and [snowpack](../assets/shared/materials/snowpack.ron) keep their original IDs. For a different stone color in one game, put `materials/stone.ron` under that game's asset root. Textures use the same lookup independently. Keep game rules and physical surfaces outside this library.
+[Stone](../assets/shared/materials/stone.ron) and [snowpack](../assets/shared/materials/snowpack.ron) keep their original IDs. The library also holds the snow and slate textures and the reindeer model. Put an asset there when nothing in it belongs to one game. For a different stone color in one game, put `materials/stone.ron` under that game's asset root. Textures use the same lookup independently. Keep game rules and physical surfaces outside this library.
 
 Each game has a test that calls `game_rendering::check_materials` with its own and the shared directory. It reports invalid values and missing textures without opening a window.
 

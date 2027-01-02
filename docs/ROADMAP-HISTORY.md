@@ -4,6 +4,10 @@ Finished checkpoints and what was verified at the time. Open this only to look u
 
 ## Engine separation
 
+- [x] **M1.21** Move GPU and memory readings to `game_rendering`, playback of remote machines to `game_sessions`, and the snow and slate materials, their textures and the reindeer model to `assets/shared`. Requested by the owner.
+
+**M1.21 verification.** On Windows, the workspace tests, lint, architecture, headless and no-debug checks and the winter drive passed, and its pictures show the moved snow texture. The code moved without changes in behavior. The snowmobile models stay with Winter Valley. The reindeer was not looked at in the game after the move.
+
 - [x] **M1.20** Start every new game from one shared desktop package, `game_desktop`, and describe how in [Start a new game](NEW_GAME.md). Requested by the owner.
 
 **M1.20 verification.** On Windows, the workspace tests, lint, architecture, headless and no-debug checks passed. Both prototypes opened in singleplayer, kept running for 12 seconds without warnings and were closed. Nobody has played them by hand since the change.

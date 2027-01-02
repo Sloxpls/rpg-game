@@ -1,10 +1,12 @@
+//! Memory of the process, the renderer and the graphics card, for a diagnostics display.
+//! RAM needs Bevy's `SystemInformationDiagnosticsPlugin`.
+use crate::gpu_time::GpuTimer;
 use bevy::{
     diagnostic::{DiagnosticsStore, SystemInformationDiagnosticsPlugin as SystemInfo},
     ecs::system::SystemParam,
     prelude::*,
     render::renderer::{RenderAdapterInfo, RenderDevice},
 };
-use game_rendering::gpu_time::GpuTimer;
 use std::{
     process::{Command, Stdio},
     thread::{self, JoinHandle},
@@ -12,7 +14,7 @@ use std::{
 };
 
 #[derive(SystemParam)]
-pub(super) struct Metrics<'w, 's> {
+pub struct Metrics<'w, 's> {
     pub gpu: Res<'w, GpuTimer>,
     diagnostics: Option<Res<'w, DiagnosticsStore>>,
     device: Option<Res<'w, RenderDevice>>,
@@ -34,12 +36,14 @@ struct Reading {
 }
 
 impl Metrics<'_, '_> {
+    /// Forget the readings while nothing shows them.
     pub fn hide(&mut self) {
         // Leave an outstanding job in place to prevent overlapping probes on rapid toggles.
         self.sampler.started = None;
         self.sampler.latest = None;
     }
 
+    /// Three lines of text. Samples on another thread every two seconds.
     pub fn memory(&mut self) -> String {
         let ram = self
             .diagnostics

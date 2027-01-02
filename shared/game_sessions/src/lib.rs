@@ -1,4 +1,5 @@
 //! Private sessions for games that simulate their local and remote actors on the host.
+pub mod playback;
 pub mod replica;
 use bevy::{prelude::*, state::app::StatesPlugin};
 use game_core::{ExternalMotion, GroundContact, SpawnPlayer, SteerPlayer};
