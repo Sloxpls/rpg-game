@@ -996,6 +996,64 @@ fn pressed_snow_is_shared_reaches_late_guests_and_survives_a_restart() {
     std::fs::remove_dir_all(dir).unwrap();
 }
 
+#[cfg(feature = "debug-tools")]
+#[test]
+fn solo_mounted_service_preserves_the_other_sled_values() {
+    use crate::gear::{
+        action::Action,
+        upkeep::{Meters, Sled, Tuning, WHOLE, request_mounted_service},
+    };
+
+    let mut solo = app();
+    tap(&mut solo, KeyCode::Enter);
+    solo.world_mut().resource_mut::<Meters>().protected = true;
+    let worn = Sled {
+        fuel: 750,
+        belt: 3000,
+        body: 4000,
+    };
+    solo.world_mut()
+        .resource_mut::<WorldState>()
+        .sleds
+        .insert(1, worn);
+    let repaired = Sled {
+        belt: WHOLE,
+        body: WHOLE,
+        ..worn
+    };
+    request_mounted_service(solo.world_mut(), Action::RepairMounted).unwrap();
+    solo.update();
+    assert_eq!(solo.world().resource::<WorldState>().sleds[&1], repaired);
+    *solo
+        .world_mut()
+        .resource_mut::<WorldState>()
+        .sleds
+        .get_mut(&1)
+        .unwrap() = worn;
+    request_mounted_service(solo.world_mut(), Action::RefuelMounted).unwrap();
+    solo.update();
+    let tank = solo.world().resource::<Tuning>().tank;
+    assert_eq!(
+        solo.world().resource::<WorldState>().sleds[&1],
+        Sled { fuel: tank, ..worn }
+    );
+
+    crate::gear::dealer::trial(solo.world_mut(), "saga").unwrap();
+    solo.update();
+    assert_eq!(
+        request_mounted_service(solo.world_mut(), Action::RepairMounted),
+        Err("Test rides already have full fuel and condition")
+    );
+    let seq = solo.world().resource::<WorldState>().members[&1].ack + 1;
+    solo.world_mut()
+        .resource_mut::<crate::gear::action::Request>()
+        .command = Action::RepairMounted(1).request(seq);
+    solo.update();
+    let state = solo.world().resource::<WorldState>();
+    assert!(!state.members[&1].success);
+    assert_eq!(state.sleds[&1], Sled { fuel: tank, ..worn });
+}
+
 #[test]
 fn fuel_and_wear_follow_the_driver_and_stay_with_each_owner() {
     use crate::gear::{SaveFolder, upkeep::WHOLE};
@@ -1063,6 +1121,64 @@ fn fuel_and_wear_follow_the_driver_and_stay_with_each_owner() {
         .unwrap()
         .1;
     assert!(other.fuel > new.fuel * 9 / 10 && other.body == WHOLE);
+    #[cfg(feature = "debug-tools")]
+    {
+        use crate::{
+            gear::{
+                action::Action,
+                upkeep::{Meters, Tuning, request_mounted_service},
+            },
+            multiplayer::EQUIPMENT,
+        };
+
+        let player = g.world().resource::<NetworkPlay>().local_id;
+        let other_id = *camp.sleds.keys().find(|&&key| key != id).unwrap();
+        let other_before = *other;
+        let seq = g.world().resource::<WorldState>().members[&player].ack + 1;
+        let mut rejected = vec![EQUIPMENT];
+        rejected.extend(Action::RepairMounted(other_id).request(seq).to_le_bytes());
+        assert!(
+            g.world()
+                .resource::<Selection>()
+                .session
+                .as_ref()
+                .unwrap()
+                .send_command(rejected)
+        );
+        until(&mut h, &mut g, |_, g| {
+            g.world().resource::<WorldState>().members[&player].ack == seq
+        });
+        assert!(!g.world().resource::<WorldState>().members[&player].success);
+        assert_eq!(ridden(&mut g).1, worn);
+
+        // Freeze driving wear so each command's effect can be compared exactly.
+        for app in [&mut h, &mut g] {
+            app.world_mut().resource_mut::<Meters>().protected = true;
+        }
+        let tank = h.world().resource::<Tuning>().tank;
+        request_mounted_service(g.world_mut(), Action::RefuelMounted).unwrap();
+        let refuelled = crate::gear::upkeep::Sled { fuel: tank, ..worn };
+        until(&mut h, &mut g, |h, g| {
+            ridden(h).1 == refuelled && ridden(g).1 == refuelled
+        });
+        request_mounted_service(g.world_mut(), Action::RepairMounted).unwrap();
+        let repaired = crate::gear::upkeep::Sled {
+            belt: WHOLE,
+            body: WHOLE,
+            ..refuelled
+        };
+        until(&mut h, &mut g, |h, g| {
+            ridden(h).1 == repaired && ridden(g).1 == repaired
+        });
+        for app in [&h, &g] {
+            let other = app.world().resource::<WorldState>().sleds[&other_id];
+            assert_eq!(
+                (other.belt, other.body),
+                (other_before.belt, other_before.body)
+            );
+            assert!(other.fuel <= other_before.fuel);
+        }
+    }
     leave(&mut g);
     leave(&mut h);
     drop((h, g));

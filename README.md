@@ -148,7 +148,7 @@ Enter a course to use the debug controls. The default desktop build starts with 
 | F2 | Avian collider outlines and a two-metre reference grid |
 | F3 | Mesh wireframes on supported desktop GPUs |
 | F4 | Detach the camera or return to player follow |
-| F5 | Command console, raised above the bottom edge. The hotbar is hidden while the console is open. Try `spawn sled saga`, `spawn sled fjell`, `spawn sled korp` or `spawn sled spitfire`. Use `spawn sled owned` to return. A free test ride replaces your own machine temporarily and does not unlock it. Use `sled on` for unlimited fuel, no wear or crash damage and full engine power. Use `sled off` to resume from the actual condition. Protection applies to locally simulated sleds until leaving the session. Enter submits, Backspace edits and Escape cancels. |
+| F5 | Command console, raised above the bottom edge. The hotbar is hidden while the console is open. While mounted, use `repair` to restore the sled's belt and body or `refuel` to fill its tank. Try `spawn sled saga`, `spawn sled fjell`, `spawn sled korp` or `spawn sled spitfire`. Use `spawn sled owned` to return. A free test ride replaces your own machine temporarily and does not unlock it. Use `sled on` for unlimited fuel, no wear or crash damage and full engine power. Use `sled off` to resume from the actual condition. Protection applies to locally simulated sleds until leaving the session. Enter submits, Backspace edits and Escape cancels. |
 
 In free flight, use WASD, E to rise, Q to descend, Shift to boost and move the mouse to look. Build without these tools with `cargo build -p game_app --release --no-default-features`.
 

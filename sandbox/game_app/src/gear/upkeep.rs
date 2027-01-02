@@ -7,6 +7,8 @@ use serde::{Deserialize, Serialize};
 mod meters;
 pub(super) mod view;
 pub(crate) use meters::Meters;
+#[cfg(feature = "debug-tools")]
+pub(crate) use meters::request_mounted_service;
 pub(super) use meters::{Garage, measure};
 pub(super) const PRICE: u32 = 100;
 
@@ -127,6 +129,11 @@ impl Sled {
         self.body = self.body.saturating_sub(used.body.min(MOST.body));
     }
 
+    fn restore_condition(&mut self) {
+        self.belt = WHOLE;
+        self.body = WHOLE;
+    }
+
     /// Use one carried item on this machine. Returns what remains of the item's condition.
     fn apply(&mut self, unit: Instance, tank: u32) -> Option<u8> {
         match unit.kind {
@@ -152,8 +159,7 @@ impl Sled {
 }
 
 impl WorldState {
-    /// Service a machine at the camp or use a carried item on it. Only call on the host, with
-    /// the machine within reach of the player.
+    /// Apply upkeep on the host after selecting a reachable or currently ridden machine.
     pub fn repair(
         &mut self,
         tuning: &Tuning,
@@ -175,20 +181,37 @@ impl WorldState {
             return false;
         }
         let sled = machine.and_then(|id| self.sleds.get_mut(&id));
-        m.success = if request as u8 == WORKSHOP {
+        let op = request as u8;
+        m.success = if mounted_service(op) {
+            let trial = machine
+                .and_then(|id| self.garages.get(&id))
+                .is_some_and(|slot| slot.trial.is_some());
+            if cfg!(feature = "debug-tools")
+                && !trial
+                && let Some(sled) = sled
+            {
+                if op == REPAIR_MOUNTED {
+                    sled.restore_condition();
+                } else {
+                    sled.fuel = tuning.tank;
+                }
+                true
+            } else {
+                false
+            }
+        } else if op == WORKSHOP {
             if workshop(self.seed, at)
                 && m.money >= PRICE
                 && let Some(sled) = sled
                 && (sled.belt < WHOLE || sled.body < WHOLE)
             {
                 m.money -= PRICE;
-                sled.belt = WHOLE;
-                sled.body = WHOLE;
+                sled.restore_condition();
                 true
             } else {
                 false
             }
-        } else if request as u8 == SERVICE {
+        } else if op == SERVICE {
             let mut changed = false;
             if camp(at) == Some(Target::Service) {
                 for can in m.pack.0.values_mut().filter(|u| u.kind == CAN) {
@@ -226,6 +249,10 @@ impl WorldState {
 /// Tell the player what came of a refill or a repair.
 pub(super) fn reply(m: &Member, op: u8) -> &'static str {
     match (m.success, op) {
+        (true, REPAIR_MOUNTED) => "Sled repaired",
+        (false, REPAIR_MOUNTED) => "Could not repair the mounted sled",
+        (true, REFUEL_MOUNTED) => "Sled refuelled",
+        (false, REFUEL_MOUNTED) => "Could not refuel the mounted sled",
         (true, WORKSHOP) => "Engine and belt repaired (-100 kr)",
         (false, WORKSHOP) if m.money < PRICE => "Need 100 kr for repairs",
         (false, WORKSHOP) => "Park a damaged sled closer to the workshop",

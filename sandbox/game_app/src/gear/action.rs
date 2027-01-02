@@ -19,6 +19,10 @@ pub enum Action {
     SelectSled(game_app::SledKind),
     #[cfg(feature = "debug-tools")]
     Trial(Option<game_app::SledKind>),
+    #[cfg(feature = "debug-tools")]
+    RepairMounted(u8),
+    #[cfg(feature = "debug-tools")]
+    RefuelMounted(u8),
     /// Use a carried item on the nearest machine.
     Use(Serial),
     Buy(Item),
@@ -49,6 +53,13 @@ pub const PICKUP: u8 = 163;
 pub const WORKSHOP: u8 = 164;
 pub const SELECT_SLED: u8 = 165;
 pub const TRIAL: u8 = 166;
+pub const REPAIR_MOUNTED: u8 = 167;
+pub const REFUEL_MOUNTED: u8 = 168;
+
+pub fn mounted_service(op: u8) -> bool {
+    matches!(op, REPAIR_MOUNTED | REFUEL_MOUNTED)
+}
+
 impl Action {
     pub fn request(self, seq: u32) -> u64 {
         let op = match self {
@@ -60,6 +71,10 @@ impl Action {
             Self::Trial(kind) => {
                 u64::from(TRIAL) | (u64::from(kind.map_or(u8::MAX, |kind| kind as u8)) << 8)
             }
+            #[cfg(feature = "debug-tools")]
+            Self::RepairMounted(id) => u64::from(REPAIR_MOUNTED) | (u64::from(id) << 8),
+            #[cfg(feature = "debug-tools")]
+            Self::RefuelMounted(id) => u64::from(REFUEL_MOUNTED) | (u64::from(id) << 8),
             Self::Service => u64::from(SERVICE),
             Self::Use(id) => u64::from(USE) | (u64::from(id) << 8),
             Self::Buy(kind) => u64::from(BUY) | (u64::from(kind) << 8),
@@ -97,7 +112,7 @@ pub fn part(command: u64) -> Part {
         Part::Catch
     } else if matches!(command as u8, SELECT_SLED | TRIAL) {
         Part::Dealer
-    } else if matches!(command as u8, SERVICE | USE | WORKSHOP) {
+    } else if matches!(command as u8, SERVICE | USE | WORKSHOP) || mounted_service(command as u8) {
         Part::Upkeep
     } else if (BUY..=SELL_ALL).contains(&(command as u8)) {
         Part::Shop
@@ -135,6 +150,10 @@ mod tests {
             (Action::SelectSled(game_app::SledKind::Korp), Part::Dealer),
             #[cfg(feature = "debug-tools")]
             (Action::Trial(None), Part::Dealer),
+            #[cfg(feature = "debug-tools")]
+            (Action::RepairMounted(1), Part::Upkeep),
+            #[cfg(feature = "debug-tools")]
+            (Action::RefuelMounted(1), Part::Upkeep),
             (Action::Use(last), Part::Upkeep),
             (Action::Buy(Item::MAX), Part::Shop),
             (Action::Sell(last), Part::Shop),

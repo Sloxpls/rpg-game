@@ -3,7 +3,7 @@ use game_core::{BodyKind, SurfaceMaterial};
 use game_world::Phase;
 
 pub(super) struct ConsolePlugin;
-const HELP: &str = "inspect player|floor|camera|last   teleport X Z   spawn cube|pillar   sled on|off   speed 0.1..4   pause   resume\nspawn sled spitfire|saga|fjell|korp|owned\ntime set 0..23   weather set clear|light snow|blizzard|foggy\nresolution W H   mode windowed|borderless|fullscreen   vsync on|off   fps N";
+const HELP: &str = "inspect player|floor|camera|last   teleport X Z   spawn cube|pillar   speed 0.1..4   pause   resume\nspawn sled spitfire|saga|fjell|korp|owned   sled on|off   repair   refuel\ntime set 0..23   weather set clear|light snow|blizzard|foggy\nresolution W H   mode windowed|borderless|fullscreen   vsync on|off   fps N";
 
 #[derive(Component)]
 struct Prompt;
@@ -103,6 +103,20 @@ fn execute(world: &mut World, line: &str) -> Result<String, &'static str> {
     let words: Vec<_> = line.split_whitespace().collect();
     match words.as_slice() {
         ["help"] | [] => Ok(HELP.into()),
+        ["repair"] => {
+            crate::gear::upkeep::request_mounted_service(
+                world,
+                crate::gear::action::Action::RepairMounted,
+            )?;
+            Ok("Repair requested".into())
+        }
+        ["refuel"] => {
+            crate::gear::upkeep::request_mounted_service(
+                world,
+                crate::gear::action::Action::RefuelMounted,
+            )?;
+            Ok("Refuel requested".into())
+        }
         ["sled", mode @ ("on" | "off")] => {
             let mut meters = world
                 .get_resource_mut::<crate::gear::upkeep::Meters>()
@@ -253,6 +267,45 @@ mod tests {
         assert!(world.resource::<Meters>().protected);
         execute(&mut world, "sled off").unwrap();
         assert!(!world.resource::<Meters>().protected);
+    }
+
+    #[test]
+    fn sled_service_commands_require_a_mount() {
+        use crate::gear::{
+            action::{Action, Request},
+            items::Catalog,
+            world::WorldState,
+        };
+        use game_camera::CameraTarget;
+        use game_network::HOST_ID;
+        use game_player::Snowmobile;
+
+        let defs = Catalog::load("../../content/items.ron").unwrap();
+        let mut state = WorldState::fresh(&defs);
+        state.members.insert(HOST_ID, default());
+        let mut world = World::new();
+        world.insert_resource(state);
+        world.init_resource::<Request>();
+        let rider = world.spawn((Player, CameraTarget)).id();
+        world.spawn(Snowmobile::default());
+        for line in ["repair", "refuel"] {
+            assert_eq!(execute(&mut world, line), Err("Mount a sled first"));
+        }
+        assert_eq!(world.resource::<Request>().command, 0);
+
+        let mut mounted = Snowmobile::default();
+        mounted.hand_over(Some(rider));
+        world.spawn(mounted);
+        for (line, action) in [
+            ("repair", Action::RepairMounted(1)),
+            ("refuel", Action::RefuelMounted(1)),
+        ] {
+            assert!(execute(&mut world, &format!("{line} all")).is_err());
+            assert_eq!(world.resource::<Request>().command, 0);
+            assert!(execute(&mut world, line).is_ok());
+            assert_eq!(world.resource::<Request>().command, action.request(1));
+            *world.resource_mut::<Request>() = default();
+        }
     }
 
     #[test]

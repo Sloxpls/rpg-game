@@ -35,6 +35,55 @@ pub(super) fn number(vehicle: Option<&SessionVehicle>) -> u8 {
     vehicle.map_or(1, |vehicle| vehicle.id)
 }
 
+#[cfg(feature = "debug-tools")]
+pub(crate) fn request_mounted_service(
+    world: &mut World,
+    action: impl FnOnce(u8) -> Action,
+) -> Result<(), &'static str> {
+    use game_app::actors::NetworkPlay;
+    use game_camera::CameraTarget;
+    use game_core::Player;
+
+    let rider = world
+        .query_filtered::<Entity, (With<Player>, With<CameraTarget>)>()
+        .single(world)
+        .map_err(|_| "Enter Winter Valley first")?;
+    let networked = world.get_resource::<NetworkPlay>().is_some();
+    let machine = world
+        .query::<(&Snowmobile, Option<&SessionVehicle>)>()
+        .iter(world)
+        .find(|(sled, vehicle)| sled.rider == Some(rider) && (vehicle.is_some() || !networked))
+        .map(|(_, vehicle)| number(vehicle))
+        .ok_or("Mount a sled first")?;
+    let local = world
+        .get_resource::<NetworkPlay>()
+        .map_or(HOST_ID, |net| net.local_id);
+    let state = world
+        .get_resource::<WorldState>()
+        .ok_or("Equipment is still loading")?;
+    if state
+        .garages
+        .get(&machine)
+        .is_some_and(|slot| slot.trial.is_some())
+    {
+        return Err("Test rides already have full fuel and condition");
+    }
+    let seq = state
+        .members
+        .get(&local)
+        .ok_or("Equipment is still loading")?
+        .ack
+        .saturating_add(1);
+    let mut request = world
+        .get_resource_mut::<Request>()
+        .ok_or("Equipment is still loading")?;
+    if request.command != 0 {
+        return Err("Wait for the current equipment request");
+    }
+    request.command = action(machine).request(seq);
+    Ok(())
+}
+
 type Driven<'a> = (
     &'a VehicleState,
     &'a VehicleControl,
@@ -132,6 +181,42 @@ pub(in crate::gear) struct Garage<'w, 's> {
 }
 
 impl Garage<'_, '_> {
+    pub fn ridden(&self, rider: Entity, networked: bool) -> Option<u8> {
+        self.machines
+            .iter()
+            .find(|(sled, _, vehicle, _)| {
+                sled.rider == Some(rider) && (vehicle.is_some() || !networked)
+            })
+            .map(|(_, _, vehicle, _)| number(vehicle))
+    }
+
+    pub fn confirm_service(&mut self, op: u8, id: u8, world: &WorldState, authoritative: bool) {
+        let active = world
+            .garages
+            .get(&id)
+            .map(|slot| slot.fleet.active)
+            .unwrap_or_default();
+        if let (Some(meter), Some(sled)) = (self.meters.machines.get_mut(&id), world.sleds.get(&id))
+            && meter.kind == active
+        {
+            let parts = sled.parts();
+            let fields = if op == REPAIR_MOUNTED { 1..3 } else { 0..1 };
+            for i in fields {
+                // A guest flushed its old wear before requesting repairs. Preserve newer wear.
+                if authoritative {
+                    meter.unsent[i] = 0.;
+                }
+                meter.left[i] = (parts[i] - meter.unsent[i]).max(0.);
+            }
+            if op == REPAIR_MOUNTED {
+                meter.seen.belt = sled.belt;
+                meter.seen.body = sled.body;
+            } else {
+                meter.seen.fuel = sled.fuel;
+            }
+        }
+    }
+
     /// Every machine with the session number of its owner.
     pub fn owners(&self, networked: bool) -> BTreeMap<u8, u64> {
         self.machines
@@ -174,9 +259,9 @@ impl Garage<'_, '_> {
     }
 
     /// The use measured here since the last report, once a second.
-    fn used(&mut self, dt: f32, switching: bool) -> Vec<(u8, game_app::SledKind, Sled)> {
+    fn used(&mut self, dt: f32, flush: bool) -> Vec<(u8, game_app::SledKind, Sled)> {
         self.meters.clock += dt;
-        if !switching && self.meters.clock < REPORT {
+        if !flush && self.meters.clock < REPORT {
             return vec![];
         }
         self.meters.clock = 0.;
@@ -203,20 +288,23 @@ impl Garage<'_, '_> {
     }
 
     /// Tell the host what this guest's machine has used.
-    pub fn report(&mut self, session: &game_network::NetworkSession, dt: f32, switching: bool) {
-        for (id, kind, used) in self.used(dt, switching) {
+    pub fn report(&mut self, session: &game_network::NetworkSession, dt: f32, flush: bool) -> bool {
+        let mut sent = true;
+        for (id, kind, used) in self.used(dt, flush) {
             let mut message = vec![SLED, id, kind as u8];
             for value in [used.fuel, used.belt, used.body] {
                 message.extend((value.min(WHOLE) as u16).to_le_bytes());
             }
-            if !session.send_command(message)
-                && let Some(meter) = self.meters.machines.get_mut(&id)
-            {
-                for (unsent, used) in meter.unsent.iter_mut().zip(used.parts()) {
-                    *unsent += used;
+            if !session.send_command(message) {
+                sent = false;
+                if let Some(meter) = self.meters.machines.get_mut(&id) {
+                    for (unsent, used) in meter.unsent.iter_mut().zip(used.parts()) {
+                        *unsent += used;
+                    }
                 }
             }
         }
+        sent
     }
 
     /// Collect everybody's use on the host. Returns whether anything changed.
@@ -225,9 +313,9 @@ impl Garage<'_, '_> {
         world: &mut WorldState,
         near: impl Fn(u64, Vec3) -> bool,
         dt: f32,
-        switching: bool,
+        flush: bool,
     ) -> bool {
-        let mut used = self.used(dt, switching);
+        let mut used = self.used(dt, flush);
         for (player, message) in std::mem::take(&mut self.reports.0) {
             let &[id, kind, a, b, c, d, e, f] = &message[..] else {
                 continue;
