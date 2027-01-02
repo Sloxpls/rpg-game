@@ -203,12 +203,13 @@ fn stream(
     let budget = if world.visible.is_empty() { 9 } else { 1 };
     for _ in 0..budget {
         let Some(key) = world.queue.pop() else { break };
+        let route = world.routes.chunk(key);
         let chunk::Meshes {
             snow,
             ice,
             props,
             mut land,
-        } = chunk::Geometry::build(seed, key, false, world.routes.chunk(key)).meshes(seed, key);
+        } = chunk::Geometry::build(seed, key, false, route).meshes(seed, key, route);
         let surfaces = world.surfaces.clone();
         let id = commands
             .spawn((

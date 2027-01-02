@@ -15,11 +15,14 @@ const LEGS: usize = 3;
 const GRID: f32 = 12.;
 const DETOUR: i32 = 35;
 const MAX_GRADE: f32 = 0.28;
-const HALF_WIDTH: f32 = 1.75;
-const SNOW_SHOULDER: f32 = 1.25;
+const HALF_WIDTH: f32 = 1.25;
+const SNOW_SHOULDER: f32 = 0.85;
 const VERGE: f32 = HALF_WIDTH + 4.;
+const SLOPE_CHECK_OFFSET: f32 = 1.25;
+const ROUTE_SEPARATION: f32 = 5.75;
 const MARKER_SPACING: f32 = 90.;
-const MARKER_OFFSET: f32 = HALF_WIDTH + SNOW_SHOULDER;
+const MARKER_OFFSET: f32 = 3.;
+const MARKER_CLEARANCE: f32 = 2.375;
 const TOWN_EDGE: f32 = YARD + 5.;
 
 pub(super) fn snow_scale(packed: f32) -> f32 {
@@ -31,12 +34,13 @@ pub(super) struct Routes {
     chunks: HashMap<IVec2, RouteChunk>,
 }
 
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub(super) struct RouteChunk {
     segments: Vec<[Vec2; 2]>,
     signs: Vec<Sign>,
 }
 
+#[derive(Clone)]
 struct Sign {
     at: Vec2,
     along: Vec2,
@@ -76,8 +80,8 @@ impl Routes {
     fn index(&mut self, path: &[Vec2]) {
         for segment in path.windows(2) {
             let (a, b) = (segment[0], segment[1]);
-            let lo = sector(a.min(b) - Vec2::splat(VERGE));
-            let hi = sector(a.max(b) + Vec2::splat(VERGE));
+            let lo = sector(a.min(b) - Vec2::splat(ROUTE_SEPARATION));
+            let hi = sector(a.max(b) + Vec2::splat(ROUTE_SEPARATION));
             for z in lo.y..=hi.y {
                 for x in lo.x..=hi.x {
                     self.chunks
@@ -109,11 +113,15 @@ impl Routes {
             let along = (segment[1] - segment[0]) / span;
             let centre = segment[0] + along * (distance - start).clamp(0., span);
             let side = along.perp() * MARKER_OFFSET;
+            let obstructs_lane = |point| {
+                self.chunk(sector(point))
+                    .is_some_and(|c| c.distance_squared(point) < MARKER_CLEARANCE.powi(2))
+            };
             let mut at = centre + side;
-            if self.packed_snow(at) > 0.5 {
+            if obstructs_lane(at) {
                 at = centre - side;
             }
-            if self.packed_snow(at) > 0.5 {
+            if obstructs_lane(at) {
                 continue;
             }
             self.chunks
@@ -186,7 +194,7 @@ impl Routes {
         let distance = a.distance(b);
         let steps = (distance / STEP as f32).ceil() as u32;
         let run = distance / steps as f32;
-        let across = (b - a).perp().normalize() * (HALF_WIDTH - 0.5);
+        let across = (b - a).perp().normalize() * SLOPE_CHECK_OFFSET;
         let mut previous = height(seed, a);
         let mut rise = 0.;
         for i in 0..=steps {
@@ -197,7 +205,9 @@ impl Routes {
                 || village::near(seed, at)
                     .is_some_and(|town| town != from && town != to && at.distance(town.at) < 70.)
                 || (at.distance(from.at) > YARD + 26.
-                    && self.chunk(sector(at)).is_some_and(|c| c.clears(at)))
+                    && self
+                        .chunk(sector(at))
+                        .is_some_and(|c| c.distance_squared(at) < ROUTE_SEPARATION.powi(2)))
             {
                 return None;
             }
@@ -245,7 +255,12 @@ impl RouteChunk {
 
     pub fn packed_snow(&self, at: Vec2) -> f32 {
         let distance = self.distance_squared(at).sqrt();
-        ((HALF_WIDTH + SNOW_SHOULDER - distance) / SNOW_SHOULDER).clamp(0., 1.)
+        1. - ((distance - HALF_WIDTH) / SNOW_SHOULDER).clamp(0., 1.)
+    }
+
+    pub fn touches_quad(&self, centre: Vec2) -> bool {
+        let corner = Vec2::splat(STEP as f32 * 0.5).length();
+        self.distance_squared(centre) < (HALF_WIDTH + SNOW_SHOULDER + corner).powi(2)
     }
 
     pub fn build(&self, g: &mut Geometry, seed: u32, origin: Vec2, solid: bool) {
@@ -342,12 +357,12 @@ mod tests {
         for x in [-0.01, 0.01] {
             let at = Vec2::new(x, -1.);
             assert_eq!(network.packed_snow(at), 1.);
-            assert_eq!(network.packed_snow(at + Vec2::Y * 1.75), 1.);
-            assert!(network.packed_snow(at + Vec2::Y * 2.5) < 0.5);
-            assert_eq!(network.packed_snow(at + Vec2::Y * 3.), 0.);
+            assert_eq!(network.packed_snow(at + Vec2::Y * 1.25), 1.);
+            assert!((0.3..0.5).contains(&network.packed_snow(at + Vec2::Y * 1.75)));
+            assert_eq!(network.packed_snow(at + Vec2::Y * 2.25), 0.);
             let chunk = network.chunk(sector(at)).unwrap();
             assert!(chunk.clears(at + Vec2::Y * 5.));
-            assert!(!chunk.clears(at + Vec2::Y * 6.));
+            assert!(!chunk.clears(at + Vec2::Y * 5.5));
         }
         let mut signs: Vec<_> = network
             .chunks
@@ -369,5 +384,43 @@ mod tests {
             );
             assert_eq!(g.faces.len(), faces);
         }
+    }
+
+    #[test]
+    fn packed_texture_follows_the_narrow_lane_and_survives_snow_redraw() {
+        use bevy::mesh::VertexAttributeValues::Float32x4;
+
+        fn tint(mesh: &Mesh, x: f32, z: f32) -> [f32; 4] {
+            let positions = mesh
+                .attribute(Mesh::ATTRIBUTE_POSITION)
+                .unwrap()
+                .as_float3()
+                .unwrap();
+            let index = positions
+                .iter()
+                .position(|p| p[0] == x && p[2] == z)
+                .unwrap();
+            let Some(Float32x4(colors)) = mesh.attribute(Mesh::ATTRIBUTE_COLOR) else {
+                panic!("snow vertex colors");
+            };
+            colors[index]
+        }
+
+        let mut network = Routes::default();
+        network.index(&[Vec2::new(-9., 0.5), Vec2::new(48., 0.5)]);
+        let key = IVec2::ZERO;
+        let route = network.chunk(key);
+        let packed =
+            Geometry::build(DEFAULT_SEED, key, false, route).meshes(DEFAULT_SEED, key, route);
+        let base = Geometry::build(DEFAULT_SEED, key, false, None).meshes(DEFAULT_SEED, key, None);
+        let field = super::super::trail::Field::default();
+        let quad = IVec2::X;
+        let base_quad = base.land.quad(quad, &field);
+        let lane = packed.snow.unwrap();
+        let rebuilt = packed.land.mesh(&field, |_| None);
+        let center = tint(&lane, 4.5, 0.5);
+        assert_ne!(center, tint(&base_quad, 4.5, 0.5));
+        assert_eq!(center, tint(&rebuilt, 4.5, 0.5));
+        assert_eq!(tint(&lane, 4.5, 3.), tint(&base_quad, 4.5, 3.));
     }
 }

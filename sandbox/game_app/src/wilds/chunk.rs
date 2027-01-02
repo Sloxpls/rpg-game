@@ -4,6 +4,7 @@ mod vegetation;
 
 use super::{
     land::*,
+    routes::RouteChunk,
     surface::REPEAT,
     trail::{CELL, CELLS, Field},
 };
@@ -56,6 +57,7 @@ pub struct Land {
     points: Vec<Vec3>,
     slopes: Vec<Vec3>,
     colors: Vec<[Tint; 3]>,
+    route: Option<RouteChunk>,
     /// The entity with the chunk's snow mesh.
     pub snow: Option<Entity>,
     /// Entities of driven quads near the player.
@@ -211,12 +213,7 @@ impl Geometry {
         self.hull(pose, &points, &faces);
     }
 
-    pub fn build(
-        seed: u32,
-        key: IVec2,
-        solid: bool,
-        route: Option<&super::routes::RouteChunk>,
-    ) -> Self {
+    pub fn build(seed: u32, key: IVec2, solid: bool, route: Option<&RouteChunk>) -> Self {
         let mut g = Self::default();
         let origin = (key * SIDE).as_vec2();
         for z in 0..=N {
@@ -243,9 +240,7 @@ impl Geometry {
                 if solid {
                     0.
                 } else {
-                    let at = origin + p.xz();
-                    let packed = route.map_or(0., |r| r.packed_snow(at));
-                    loose_snow(seed, at, p.y) * super::routes::snow_scale(packed)
+                    loose_snow(seed, origin + p.xz(), p.y)
                 }
             })
             .collect();
@@ -271,9 +266,7 @@ impl Geometry {
                             // Packed snow is greyer and deep snow is white.
                             let deep = (snow[i as usize] / 0.6).min(1.);
                             let t = polish(at) * 0.3 + deep * 0.7;
-                            let tint = mix([0.60, 0.72, 0.88], [0.97, 0.98, 1.], t);
-                            let packed = route.map_or(0., |r| r.packed_snow(at));
-                            mix(tint, [0.63, 0.72, 0.83], packed * 0.65)
+                            mix([0.60, 0.72, 0.88], [0.97, 0.98, 1.], t)
                         }
                     });
                     g.faces.push(face);
@@ -370,7 +363,7 @@ fn every_face_lands_in_one_visible_part() {
     for key in [IVec2::ZERO, IVec2::new(1, -2), IVec2::new(-2, -2)] {
         let g = Geometry::build(DEFAULT_SEED, key, false, None);
         let faces = g.faces.len();
-        let parts = g.meshes(DEFAULT_SEED, key);
+        let parts = g.meshes(DEFAULT_SEED, key, None);
         let count = |mesh: &Option<Mesh>| mesh.as_ref().map_or(0, |mesh| mesh.count_vertices());
         let (snow, ice, props) = (count(&parts.snow), count(&parts.ice), count(&parts.props));
         assert_eq!(snow + ice + props, faces * 3);
@@ -381,8 +374,11 @@ fn every_face_lands_in_one_visible_part() {
 #[test]
 fn driven_quads_meet_the_untouched_surface() {
     let field = Field::default();
-    let parts =
-        Geometry::build(DEFAULT_SEED, IVec2::ZERO, false, None).meshes(DEFAULT_SEED, IVec2::ZERO);
+    let parts = Geometry::build(DEFAULT_SEED, IVec2::ZERO, false, None).meshes(
+        DEFAULT_SEED,
+        IVec2::ZERO,
+        None,
+    );
     let snow = parts.snow.as_ref().unwrap().count_vertices();
     let land = parts.land;
     let count = |detail: Option<Detail>| land.mesh(&field, |_| detail).count_vertices();
@@ -391,7 +387,7 @@ fn driven_quads_meet_the_untouched_surface() {
     assert_eq!(count(Some(Detail::Far)), N * N * 49);
     // Without ruts the fine surface is the same two triangles.
     let mut patch = Patch::default();
-    land.sink(&mut patch, IVec2::new(3, 2), 1, &field);
+    land.sink(&mut patch, IVec2::new(3, 2), 1, Some(&field));
     let [a, right, down, across] = Land::corners(IVec2::new(3, 2)).map(|i| land.points[i]);
     let side = CELLS as usize;
     for (i, corner) in [
