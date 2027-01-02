@@ -1,3 +1,4 @@
+mod assets;
 mod audio_controls;
 mod cursor;
 #[cfg(feature = "debug-tools")]
@@ -32,6 +33,10 @@ fn main() -> AppExit {
             return AppExit::error();
         }
     };
+    let sled = game_app::avatar::SledVisual::load("config/sled_visual.ron");
+    for problem in assets::problems(".", &sled) {
+        eprintln!("level=WARN {problem}");
+    }
     match build_app(true) {
         Ok(mut app) => {
             app.insert_resource(start);

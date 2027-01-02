@@ -146,9 +146,11 @@ impl SkyMaterial {
     }
 }
 
+pub const SKY_SHADER: &str = "shaders/winter_sky.wesl";
+
 impl Material for SkyMaterial {
     fn fragment_shader() -> ShaderRef {
-        "shaders/winter_sky.wesl".into()
+        SKY_SHADER.into()
     }
 
     fn enable_prepass() -> bool {

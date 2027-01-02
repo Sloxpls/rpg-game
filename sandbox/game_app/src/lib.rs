@@ -8,5 +8,7 @@ mod riding;
 mod sled_kind;
 pub use riding::RidingPlugin;
 pub use sled_kind::SledKind;
+mod sound;
+pub use sound::Sound;
 mod snowmobile_audio;
 pub use snowmobile_audio::{AudioSettings, SnowmobileAudioPlugin};

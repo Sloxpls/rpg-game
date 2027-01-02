@@ -82,6 +82,7 @@ From the project root in PowerShell, run the dependency check and the independen
 ```powershell
 ./tools/sync-skills.ps1 -Check
 ./tools/check-architecture.ps1 -TestHeadless
+./tools/check-assets.ps1
 cargo check --locked -p game_app --no-default-features
 ```
 

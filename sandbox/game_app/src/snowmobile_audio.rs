@@ -1,3 +1,4 @@
+use crate::Sound;
 use bevy::{audio::AudioSinkPlayback, prelude::*};
 use game_audio::{AudioMixer, PlaybackFinished, play_loop_handle, play_tracked_once};
 use game_camera::CameraTarget;
@@ -135,9 +136,14 @@ impl Plugin for SnowmobileAudioPlugin {
 
 fn preload(mut commands: Commands, assets: Res<AssetServer>, mut mixer: ResMut<AudioMixer>) {
     commands.insert_resource(EngineAssets {
-        startup: assets.load("audio/spitfire_tuned/spitfire_start.wav"),
-        loops: ["idle", "mid", "full_1", "full_2"]
-            .map(|name| assets.load(format!("audio/spitfire_tuned/spitfire_{name}.wav"))),
+        startup: Sound::EngineStart.load(&assets),
+        loops: [
+            Sound::EngineIdle,
+            Sound::EngineMid,
+            Sound::EngineFull1,
+            Sound::EngineFull2,
+        ]
+        .map(|sound| sound.load(&assets)),
     });
 
     reset_mix(&mut mixer);

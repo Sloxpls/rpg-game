@@ -2,10 +2,8 @@ use bevy::{
     audio::{AudioPlayer, AudioSink, AudioSinkPlayback, PlaybackMode, PlaybackSettings, Volume},
     prelude::*,
 };
-use game_app::AudioSettings;
+use game_app::{AudioSettings, Sound};
 use game_world::Phase;
-
-const MUSIC_PATH: &str = "audio/music/menu_theme.wav";
 
 const FADE_IN: f32 = 2.0;
 const FADE_OUT: f32 = 1.5;
@@ -34,7 +32,7 @@ fn start_music(
     }
 
     commands.spawn((
-        AudioPlayer::new(assets.load(MUSIC_PATH)),
+        AudioPlayer::new(Sound::MenuTheme.load(&assets)),
         PlaybackSettings {
             mode: PlaybackMode::Loop,
             volume: Volume::Linear(0.0),

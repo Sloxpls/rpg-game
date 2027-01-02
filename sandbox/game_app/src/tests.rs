@@ -10,12 +10,10 @@ fn content_context_keeps_multiline_failures_in_one_record() {
 
 /// The engine tests use settings of their own, so the shipped files are checked here.
 #[test]
-fn shipped_settings_and_materials_are_valid() {
+fn shipped_settings_are_valid() {
     let window = display::Settings::load("../../config/window.ron").unwrap();
     display::DisplayPlugin::new(window).unwrap();
     game_physics::PhysicsSettings::load("../../config/physics.ron").unwrap();
-    let problems = game_rendering::check_materials("../../assets", "../../assets/shared");
-    assert!(problems.is_empty(), "{problems:#?}");
 }
 
 #[test]

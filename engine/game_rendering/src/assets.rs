@@ -61,6 +61,21 @@ impl AssetRoots {
     }
 }
 
+/// Which of a game's asset paths exist neither in its own directory nor in the shared library.
+/// Gives one line for each, in order and without repeats.
+pub fn missing_assets(
+    local: impl Into<PathBuf>,
+    shared: impl Into<PathBuf>,
+    used: impl IntoIterator<Item = String>,
+) -> Vec<String> {
+    let roots = AssetRoots::with_shared(local.into(), shared.into());
+    let used: std::collections::BTreeSet<_> = used.into_iter().collect();
+    used.iter()
+        .filter(|path| !roots.resolve(Path::new(path)).is_file())
+        .map(|path| format!("missing asset {path}"))
+        .collect()
+}
+
 // Only absence allows fallback. A broken or inaccessible local override must surface its error.
 fn use_shared(local: &Path, relative: &Path) -> bool {
     matches!(local.join(relative).try_exists(), Ok(false))
@@ -157,4 +172,33 @@ mod tests {
         }
         fs::remove_dir(base).unwrap();
     }
+}
+
+#[test]
+fn missing_assets_are_named_once_and_shared_ones_count() {
+    let base = std::env::temp_dir().join(format!("missing-assets-{}", std::process::id()));
+    let (local, shared) = (base.join("game"), base.join("shared"));
+    std::fs::create_dir_all(local.join("models")).unwrap();
+    std::fs::create_dir_all(&shared).unwrap();
+    std::fs::write(local.join("models/sled.glb"), b"").unwrap();
+    std::fs::write(shared.join("wind.wav"), b"").unwrap();
+    // A folder is no file.
+    let used = [
+        "models/sled.glb",
+        "wind.wav",
+        "b.png",
+        "a.png",
+        "b.png",
+        "models",
+    ];
+    let found = missing_assets(&local, &shared, used.map(str::to_owned));
+    assert_eq!(
+        found,
+        [
+            "missing asset a.png",
+            "missing asset b.png",
+            "missing asset models"
+        ]
+    );
+    std::fs::remove_dir_all(base).unwrap();
 }

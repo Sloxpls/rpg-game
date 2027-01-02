@@ -60,14 +60,12 @@ Open ideas and checks from the numbered phases. Loose gameplay ideas are collect
 - [ ] **7.03** Load models and textures asynchronously
 - [ ] **7.04** Cache and reuse loaded assets
 - [ ] **7.05** Provide fallback models and textures
-- [ ] **7.06** Validate references and report missing files before launch
 - [ ] **7.08** Extend hot reload to models and textures
 - [ ] **7.09** Import GLB and glTF models with consistent scale and axes
 - [ ] **7.10** Convert PNG textures to optimized KTX2 assets
 - [ ] **7.11** Generate simple colliders where appropriate and allow authored overrides
 - [ ] **7.12** Track asset source, license and attribution
 - [ ] **7.13** Verify a large binary LFS round trip using the existing GLB and KTX2 patterns
-- [ ] **7.14** Detect unused assets
 - [ ] **7.15** Replace a model without changing its collider or gameplay data
 
 ## Phase 8
@@ -166,7 +164,6 @@ Open ideas and checks from the numbered phases. Loose gameplay ideas are collect
 - [ ] **12.09** Apply distance attenuation
 - [ ] **12.10** Crossfade audio between areas
 - [ ] **12.11** Test indoor and outdoor sound environments
-- [ ] **12.12** Define audio assets by ID and validate missing files
 
 ## Phase 13
 

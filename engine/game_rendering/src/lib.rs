@@ -11,6 +11,7 @@ pub mod memory;
 mod quality;
 mod shader_preview;
 mod sky;
+pub use assets::missing_assets;
 pub use environment::Environment;
 pub use material::check_materials;
 pub use quality::Quality;
@@ -109,8 +110,13 @@ fn setup(
     ));
 }
 
+/// The file of a model under an asset directory.
+pub fn model_path(id: &str) -> String {
+    format!("models/{id}.glb")
+}
+
 /// Resolve the first scene of an authored model under the shared asset root.
 pub fn model_scene(server: &AssetServer, id: &str) -> WorldAssetRoot {
     assert!(game_core::valid_id(id));
-    WorldAssetRoot(server.load(GltfAssetLabel::Scene(0).from_asset(format!("models/{id}.glb"))))
+    WorldAssetRoot(server.load(GltfAssetLabel::Scene(0).from_asset(model_path(id))))
 }

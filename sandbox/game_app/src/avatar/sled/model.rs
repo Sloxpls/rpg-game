@@ -25,6 +25,11 @@ impl SledVisual {
             })
     }
 
+    /// The model of the first snowmobile, or none for the procedural one.
+    pub fn model(&self) -> Option<&str> {
+        self.model.as_deref()
+    }
+
     fn validate(self) -> Result<Self, String> {
         if self
             .model

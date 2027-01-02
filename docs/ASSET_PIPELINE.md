@@ -115,6 +115,12 @@ The supplied Spitfire uses a 1.24 visual scale and a 0.19 m forward offset to fi
 
 Run `cargo test --locked -p game_app --bin game_app sled_model_probe -- --ignored` with the stock configuration. In a separate process set `RPG_MISSING_SLED=1` for the missing-file probe and clear it afterward. Compare `target/sled-model.png` and `target/sled-fallback.png`.
 
+## Missing and unused files
+
+Each desktop game checks its files before the window opens and prints one line for every missing file or broken material. It starts anyway, because the renderer replaces broken materials and a missing model or sound is left out. Winter Valley lists what it refers to in [assets.rs](../sandbox/game_app/src/assets.rs), and its sounds by name in [sound.rs](../sandbox/game_app/src/sound.rs). A test fails when a listed file is missing. Add a new model, sound or shader there.
+
+Run `./tools/check-assets.ps1` to find files that nothing names. CI runs it too. It looks for the path in quotes, or the ID for models, materials and textures, in Rust, RON and shader files. Files that are kept on purpose stand at the top of the script with a reason. It deletes nothing.
+
 ## Other assets
 
 Reserve glTF/GLB for models, PNG/KTX2 for textures and WGSL for shaders. The opt-in shader preview loads `assets/shaders/preview.wgsl` through Bevy's `AssetServer` and custom `Material` pipeline; it is not a new material-definition format. Keep plain WGSL free of preprocessor directives. Bevy 0.20.1 uses WESL for shader imports and conditional definitions. Restart after editing the preview shader (no new file watcher). See [shader probes](DEVELOPMENT.md#custom-wgsl-shader-probes). Git LFS patterns cover GLB and KTX2. Install LFS before adding those files.

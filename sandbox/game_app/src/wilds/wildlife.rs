@@ -5,6 +5,7 @@ use bevy::prelude::*;
 use game_core::Player;
 use game_world::Phase;
 
+pub const REINDEER: &str = "reindeer";
 const MAX_HERDS: usize = 4;
 const SPAWN_DISTANCE: f32 = 120.0;
 const DESPAWN_DISTANCE: f32 = 400.0;
@@ -252,7 +253,7 @@ fn spawn_herds(
 
         commands.spawn((
             Name::new("Wild reindeer"),
-            game_rendering::model_scene(&assets, "reindeer"),
+            game_rendering::model_scene(&assets, REINDEER),
             Transform {
                 translation: Vec3::new(p.x, ground(seed, p), p.y),
                 rotation: Quat::from_rotation_y((-direction.x).atan2(-direction.y) + MODEL_YAW),

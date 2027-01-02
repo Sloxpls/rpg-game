@@ -26,6 +26,7 @@ use std::{
     collections::{HashMap, HashSet},
     sync::Arc,
 };
+pub(crate) use {sky::SKY_SHADER, wildlife::REINDEER};
 
 pub struct WildsPlugin;
 impl Plugin for WildsPlugin {

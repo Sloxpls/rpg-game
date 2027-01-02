@@ -43,11 +43,15 @@ impl GameFiles {
         }
     }
 
+    fn problems(&self) -> Vec<String> {
+        game_rendering::check_materials(self.path("assets"), self.shared_assets)
+    }
+
     /// Check the settings and materials without opening a window. For a test in each game.
     pub fn check(&self) -> Result<(), String> {
         self.display()?;
         self.orbit()?;
-        let problems = game_rendering::check_materials(self.path("assets"), self.shared_assets);
+        let problems = self.problems();
         if problems.is_empty() {
             Ok(())
         } else {
@@ -58,6 +62,10 @@ impl GameFiles {
     /// The game's app with a lobby under `title`. Reads the start mode from the command line.
     pub fn app(&self, title: &'static str, game: impl Plugin) -> Result<App, String> {
         let (orbit, display) = (self.orbit()?, self.display()?);
+        // The renderer replaces broken materials, so the game can start anyway.
+        for problem in self.problems() {
+            eprintln!("{problem}");
+        }
         let mut app = App::new();
         app.insert_resource(StartMode::parse(std::env::args_os().skip(1))?);
         let presentation = self.presentation(&mut app);

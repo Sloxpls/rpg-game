@@ -14,7 +14,7 @@ Finished checkpoints and what was verified at the time. Open this only to look u
 
 - [x] **M1.21** Move GPU and memory readings to `game_rendering`, playback of remote machines to `game_sessions`, and the snow and slate materials, their textures and the reindeer model to `assets/shared`. Requested by the owner.
 
-**M1.21 verification.** On Windows, the workspace tests, lint, architecture, headless and no-debug checks and the winter drive passed, and its pictures show the moved snow texture. The code moved without changes in behavior. The snowmobile models stay with Winter Valley. The reindeer was not looked at in the game after the move.
+**M1.21 verification.** On Windows, the workspace tests, lint, architecture, headless and no-debug checks and the winter drive passed. A check confirmed that the moved textures exist. Winter Valley generates its own snow, so the pictures do not show them. The code moved without changes in behavior. The snowmobile models stay with Winter Valley. The reindeer was not looked at in the game after the move.
 
 - [x] **M1.20** Start every new game from one shared desktop package, `game_desktop`, and describe how in [Start a new game](NEW_GAME.md). Requested by the owner.
 
@@ -53,6 +53,20 @@ Finished checkpoints and what was verified at the time. Open this only to look u
 - [x] **M7.01** Test world saves from every version, repeated saving and files that are cut off.
 
 **M7.01 verification.** On Windows, all workspace checks passed. Worlds of versions 2 to 8 keep their item numbers, owners and money, and saving again changes nothing. A save cut off at any tested length gives way to the backup, and without a backup it is refused and left as it is. Snow tracks already had such tests. Only tests were added.
+
+## Assets
+
+- [x] **7.06** List missing files and broken materials before the window opens, for all three desktop games. See [missing and unused files](ASSET_PIPELINE.md#missing-and-unused-files).
+
+**7.06 verification.** On Windows, all workspace checks and the winter drive passed. The game starts anyway, because broken materials have a replacement and missing models and sounds are left out.
+
+- [x] **12.12** Name every Winter Valley sound in [sound.rs](../sandbox/game_app/src/sound.rs) and check that its file exists.
+
+**12.12 verification.** On Windows, all workspace checks passed. Without the menu music the game named the missing file and still opened the menu. Nobody listened to the sounds after the change.
+
+- [x] **7.14** Find asset files that nothing names with [check-assets.ps1](../tools/check-assets.ps1), which CI runs too. It deletes nothing.
+
+**7.14 verification.** On Windows, it reported two files added for a trial and nothing else. The five older sounds in `assets/audio/processed` (20 MB) are not used by anything and are kept until the owner decides.
 
 ## Version 0.1
 
