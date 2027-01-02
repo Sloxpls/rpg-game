@@ -71,6 +71,7 @@ The goal was a complete loop for two players over the internet. Each drives to t
 - [x] **M1.08** Move window and graphics settings into the engine. Each app supplies its own `config/window.ron`. Keep the look and startup window of all three apps.
 - [x] **M1.09** Shorten what an AI tool reads before a task. Put a task map in `AGENTS.md` and split the roadmap into current work, backlog and history.
 - [x] **M1.10** Split the `gear` code of Winter Valley into separate fishing, upkeep, shop, camp and save modules with few links between them.
+- [x] **M1.11** Split the menu into routes, lobby and looks, and the vehicle simulation into settings, ground, belt, balance and body.
 
 **M1.01 verification on Windows against `f96d0b8`.** All 44 Rust files, the lockfile, configuration, content and assets matched by hash. After normalizing paths, Cargo reported the same nine packages, 14 targets, 14 local dependencies and features. Workspace, architecture, headless and feature checks passed before and after the move. Both runs passed 73 regular tests and all ten desktop probes run separately, including local host and guest windows. Both launchers worked.
 
@@ -93,6 +94,8 @@ All nine winter positions and parked states, 30 camera measurements and six fram
 **M1.09 verification.** All 189 open and 174 finished items of the old roadmap are in exactly one of the three files. Every path in the task map and every local link and heading link in the documentation resolves. No code changed.
 
 **M1.10 verification.** On Windows, copies of a real singleplayer and host world went through the same long list of actions before and after the split: every kind of request at every place, fishing, trade and repairs. The saved files, the guest messages and every reply to the player were identical byte for byte. Five captures of fishing and the backpack matched in every pixel. 191 workspace tests, lint, the architecture and headless checks and all seven window probes passed.
+
+**M1.11 verification.** On Windows, the snowmobile ran the same inputs before and after the split on firm ground, ice, fresh and packed snow, four slopes, a jump and a tumble. All 2,660 recorded states matched bit for bit. Three menu captures matched in every pixel. 203 workspace tests, lint, the architecture, headless and feature checks and seven window probes passed. The multiplayer tests stay in one file because other work was changing them.
 
 ## Phase MP
 

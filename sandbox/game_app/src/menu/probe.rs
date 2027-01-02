@@ -1,0 +1,315 @@
+//! Real windows: pointer input in the menu and a host and a guest on a local connection.
+use super::*;
+
+pub(crate) fn add_pointer_test(app: &mut App) {
+    app.world_mut().resource_mut::<Selection>().connectivity = Connectivity::DirectOnly;
+    app.add_systems(
+        PreUpdate,
+        drive_pointer
+            .after(bevy::input::InputSystems)
+            .before(bevy::ui::UiSystems::Focus),
+    );
+}
+
+fn drive_pointer(
+    mut frame: Local<u32>,
+    window: Single<&mut Window>,
+    mut mouse: ResMut<ButtonInput<MouseButton>>,
+    mut keys: ResMut<ButtonInput<KeyCode>>,
+    buttons: Query<(&Choice, &bevy::ui::UiGlobalTransform)>,
+    selection: Res<Selection>,
+    mut commands: Commands,
+) {
+    use bevy::render::view::screenshot::{Screenshot, save_to_disk};
+    *frame += 1;
+    match *frame {
+        10 | 20 | 30 => {
+            let index = match *frame {
+                10 => 1,
+                20 => 2,
+                _ => 0,
+            };
+            let (_, transform) = buttons
+                .iter()
+                .find(|(choice, _)| choice.0 == index)
+                .unwrap();
+            // Feed UI hit testing without requesting a desktop cursor warp from winit.
+            window
+                .into_inner()
+                .bypass_change_detection()
+                .set_physical_cursor_position(Some(transform.translation.as_dvec2()));
+            mouse.press(MouseButton::Left);
+        }
+        11 | 21 | 31 => {
+            mouse.release(MouseButton::Left);
+        }
+        18 | 28 => keys.press(KeyCode::Escape),
+        19 | 29 => keys.release(KeyCode::Escape),
+        8 | 15 | 25 => {
+            assert!(
+                selection.screen
+                    == match *frame {
+                        15 => Screen::Host,
+                        25 => Screen::Join,
+                        _ => Screen::Main,
+                    },
+                "{}",
+                selection.status()
+            );
+            commands
+                .spawn(Screenshot::primary_window())
+                .observe(save_to_disk(format!("target/menu-{}.png", *frame)));
+        }
+        _ => {}
+    }
+}
+
+#[test]
+#[ignore = "requires desktop GPU and workspace working directory"]
+fn multiplayer_window() {
+    use bevy::render::view::screenshot::{Screenshot, save_to_disk};
+    use game_core::Player;
+    use game_network::PlayerInput;
+    use game_player::RemotePlayer;
+    use std::time::{Duration, Instant};
+
+    std::env::set_current_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/../..")).unwrap();
+    let mut app = crate::build_app(false).unwrap();
+    app.world_mut().resource_mut::<Selection>().connectivity = Connectivity::DirectOnly;
+    app.insert_resource(bevy::time::TimeUpdateStrategy::ManualDuration(
+        Duration::from_secs_f64(1. / 60.),
+    ));
+    #[derive(Resource, Default)]
+    struct Smoke {
+        frame: u32,
+        guest: Option<NetworkSession>,
+        lobby_frame: Option<u32>,
+        world_frame: Option<u32>,
+        started: Option<Instant>,
+        /// The machine as the guest drives it.
+        vehicle: Option<game_network::DrivenVehicle>,
+    }
+    app.init_resource::<Smoke>();
+    app.add_systems(
+        PreUpdate,
+        (|mut smoke: ResMut<Smoke>, mut keys: ResMut<ButtonInput<KeyCode>>| {
+            smoke.frame += 1;
+            let frame = smoke.frame;
+            match frame {
+                4 => keys.press(KeyCode::ArrowDown),
+                5 => keys.release(KeyCode::ArrowDown),
+                7 => keys.press(KeyCode::Enter),
+                8 => keys.release(KeyCode::Enter),
+                _ => {}
+            }
+            if let Some(at) = smoke.lobby_frame {
+                match frame - at {
+                    5 => keys.press(KeyCode::ArrowDown),
+                    6 => keys.release(KeyCode::ArrowDown),
+                    8 => keys.press(KeyCode::Enter),
+                    9 => keys.release(KeyCode::Enter),
+                    _ => {}
+                }
+            }
+        })
+        .after(bevy::input::InputSystems)
+        .before(ReadActions),
+    );
+    app.add_systems(
+        Last,
+        |mut smoke: ResMut<Smoke>,
+         selection: Res<Selection>,
+         phase: Res<State<Phase>>,
+         players: Query<(&Transform, Has<RemotePlayer>), With<Player>>,
+         mode: Option<Res<NetworkPlay>>,
+         mut commands: Commands,
+         mut exit: MessageWriter<AppExit>| {
+            let frame = smoke.frame;
+            let started = *smoke.started.get_or_insert_with(Instant::now);
+            assert!(
+                started.elapsed() < Duration::from_secs(60),
+                "multiplayer desktop smoke timed out"
+            );
+            if let Some(session) = &selection.session {
+                if smoke.guest.is_none()
+                    && let Ok(code) = session.invite_code()
+                {
+                    smoke.guest = Some(
+                        NetworkSession::join(PROTOCOL, &code, Connectivity::DirectOnly).unwrap(),
+                    );
+                }
+                if session.lobby().players.len() == 2
+                    && *phase.get() == Phase::Menu
+                    && smoke.lobby_frame.is_none()
+                {
+                    smoke.lobby_frame = Some(frame);
+                }
+            }
+            if smoke.lobby_frame.is_some_and(|at| frame - at == 3) {
+                commands
+                    .spawn(Screenshot::primary_window())
+                    .observe(save_to_disk("target/multiplayer-lobby.png"));
+            }
+            if mode.is_some() && players.iter().count() == 2 {
+                let at = *smoke.world_frame.get_or_insert(frame);
+                let age = frame - at;
+                let Smoke { guest, vehicle, .. } = &mut *smoke;
+                if let Some(guest) = guest {
+                    // A bare session stands in for the guest's game and drives its machine.
+                    if vehicle.is_none() {
+                        let id = guest.lobby().local_id;
+                        *vehicle = guest
+                            .world_snapshot()
+                            .vehicles
+                            .iter()
+                            .find(|state| state.driver == Some(id))
+                            .map(|state| state.vehicle);
+                    }
+                    if let Some(vehicle) = vehicle {
+                        vehicle.pose.time += 1. / 60.;
+                        if vehicle.pose.position[2] > -4. {
+                            vehicle.pose.position[2] -= 0.1;
+                        }
+                    }
+                    guest.set_input(PlayerInput {
+                        vehicle: *vehicle,
+                        ..default()
+                    });
+                }
+                if age == 90 {
+                    let (p, _) = players.iter().find(|(_, remote)| *remote).unwrap();
+                    assert!(p.translation.z < -3., "{:?}", p.translation);
+                    commands
+                        .spawn(Screenshot::primary_window())
+                        .observe(save_to_disk("target/multiplayer-world.png"));
+                }
+                if age == 110 {
+                    exit.write(AppExit::Success);
+                }
+            }
+        },
+    );
+    assert_eq!(app.run(), AppExit::Success);
+}
+
+#[test]
+#[ignore = "requires desktop GPU and workspace working directory"]
+fn multiplayer_guest_window() {
+    use bevy::render::view::screenshot::{Screenshot, save_to_disk};
+    use game_app::actors::SessionPlayer;
+    use game_core::MainCamera;
+    use game_network::{DrivenVehicle, HOST_ID, PlayerPose, VehiclePose, VehicleState};
+    use game_player::RemotePlayer;
+    use std::{
+        thread,
+        time::{Duration, Instant},
+    };
+
+    std::env::set_current_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/../..")).unwrap();
+    let host = NetworkSession::host(PROTOCOL, Connectivity::DirectOnly).unwrap();
+    let deadline = Instant::now() + Duration::from_secs(10);
+    let code = loop {
+        if let Ok(code) = host.invite_code() {
+            break code;
+        }
+        assert!(Instant::now() < deadline);
+        thread::sleep(Duration::from_millis(20));
+    };
+    assert!(host.start_game());
+    #[derive(Resource)]
+    struct Host(NetworkSession);
+    let mut app = crate::build_app(false).unwrap();
+    app.insert_resource(Host(host)).insert_resource(
+        bevy::time::TimeUpdateStrategy::ManualDuration(Duration::from_secs_f64(1. / 60.)),
+    );
+    app.world_mut().resource_mut::<Selection>().connectivity = Connectivity::DirectOnly;
+    #[derive(Default)]
+    struct Smoke {
+        frame: u32,
+        at: Option<u32>,
+        z: f32,
+    }
+    app.add_systems(
+        Last,
+        move |mut smoke: Local<Smoke>,
+              host: Res<Host>,
+              mut selection: ResMut<Selection>,
+              mode: Option<Res<NetworkPlay>>,
+              players: Query<(&SessionPlayer, &Transform, Has<RemotePlayer>)>,
+              cameras: Query<&Transform, With<MainCamera>>,
+              mut commands: Commands,
+              mut exit: MessageWriter<AppExit>| {
+            smoke.frame += 1;
+            let frame = smoke.frame;
+            assert!(frame < 1800, "guest desktop smoke timed out");
+            if frame == 5 {
+                selection.show(Screen::Join);
+                selection.join_code(&code);
+            }
+            let lobby = host.0.lobby();
+            if lobby.players.len() == 2 {
+                let guest_id = lobby.players[1];
+                // The full Bevy host controller is covered by the two-app test.
+                // Here the real transport drives intentionally changing authoritative poses.
+                if let Some(at) = smoke.at
+                    && frame - at < 50
+                {
+                    smoke.z -= 0.045;
+                }
+                // The host rides beside the walking guest.
+                let riding = [-1.5, 0., -3. + smoke.z * 2.];
+                host.0.set_vehicles(vec![VehicleState {
+                    vehicle: DrivenVehicle {
+                        id: 1,
+                        claim: 1,
+                        pose: VehiclePose {
+                            time: f64::from(frame) / 60.,
+                            position: riding,
+                            rotation: [0., 0., 0., 1.],
+                            steer: 0.3,
+                            reverse: false,
+                            grounded: true,
+                        },
+                    },
+                    driver: Some(HOST_ID),
+                }]);
+                host.0.set_poses(vec![
+                    PlayerPose {
+                        id: HOST_ID,
+                        position: riding,
+                        rotation: [0., 0., 0., 1.],
+                        crouched: false,
+                    },
+                    PlayerPose {
+                        id: guest_id,
+                        position: [2., 0., smoke.z],
+                        rotation: [0., 0., 0., 1.],
+                        crouched: false,
+                    },
+                ]);
+            }
+            if mode.is_some() && players.iter().count() == 2 {
+                let at = *smoke.at.get_or_insert(frame);
+                if frame - at == 100 {
+                    let (_, local, _) = players.iter().find(|(_, _, remote)| !*remote).unwrap();
+                    assert!(local.translation.z < -1.5, "{:?}", local.translation);
+                    let (_, host, _) = players.iter().find(|(_, _, remote)| *remote).unwrap();
+                    assert!(host.translation.z < -5., "{:?}", host.translation);
+                    let camera = cameras.single().unwrap();
+                    assert!(
+                        camera.forward().dot(
+                            (local.translation + Vec3::Y * 1.8 - camera.translation).normalize()
+                        ) > 0.98
+                    );
+                    commands
+                        .spawn(Screenshot::primary_window())
+                        .observe(save_to_disk("target/multiplayer-guest.png"));
+                }
+                if frame - at == 120 {
+                    exit.write(AppExit::Success);
+                }
+            }
+        },
+    );
+    assert_eq!(app.run(), AppExit::Success);
+}
