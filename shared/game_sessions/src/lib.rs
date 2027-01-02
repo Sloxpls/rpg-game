@@ -1,7 +1,9 @@
 //! Private sessions for games that simulate their local and remote actors on the host.
+pub mod replica;
 use bevy::{prelude::*, state::app::StatesPlugin};
 use game_core::{ExternalMotion, GroundContact, SpawnPlayer, SteerPlayer};
-use game_network::{CAPACITY, HOST_ID, NetworkSession, NetworkState, PlayerInput, PlayerPose};
+use game_network::{CAPACITY, HOST_ID, NetworkSession, NetworkState, PlayerInput};
+use replica::{TargetPose, interpolate_poses, player_pose};
 
 pub use game_network::{Connectivity, SessionProtocol};
 #[cfg(feature = "desktop")]
@@ -66,12 +68,6 @@ struct Participant {
     player: u64,
     slot: usize,
     last_jump: u32,
-}
-
-#[derive(Component)]
-struct TargetPose {
-    pose: Transform,
-    sequence: u64,
 }
 
 #[derive(Resource, Default)]
@@ -311,19 +307,7 @@ fn sync_players(world: &mut World) {
                     continue;
                 };
             let mut actor = world.entity_mut(entity);
-            let target = Transform::from_translation(pose.position.into())
-                .with_rotation(Quat::from_array(pose.rotation).normalize());
-            match actor.get::<TargetPose>() {
-                Some(previous) if previous.sequence >= snapshot.sequence => continue,
-                None => {
-                    actor.insert(target);
-                }
-                _ => {}
-            }
-            actor.insert(TargetPose {
-                pose: target,
-                sequence: snapshot.sequence,
-            });
+            TargetPose::from_sample(&pose, snapshot.sequence).accept(&mut actor);
         }
     }
 }
@@ -350,11 +334,7 @@ fn send_input(room: Res<Room>, controls: Res<Controls>, mut jumps: ResMut<JumpCo
 }
 
 fn interpolate(time: Res<Time>, mut actors: Query<(&mut Transform, &TargetPose)>) {
-    let blend = -(-time.delta_secs() / 0.075).exp_m1();
-    for (mut transform, target) in &mut actors {
-        transform.translation = transform.translation.lerp(target.pose.translation, blend);
-        transform.rotation = transform.rotation.slerp(target.pose.rotation, blend);
-    }
+    interpolate_poses(time.delta_secs(), &mut actors);
 }
 
 fn publish(room: Res<Room>, actors: Query<(&Participant, &Transform, Option<&GroundContact>)>) {
@@ -367,12 +347,7 @@ fn publish(room: Res<Room>, actors: Query<(&Participant, &Transform, Option<&Gro
     session.set_poses(
         actors
             .iter()
-            .map(|(participant, pose, ground)| PlayerPose {
-                id: participant.player,
-                position: pose.translation.to_array(),
-                rotation: pose.rotation.to_array(),
-                crouched: ground.is_some_and(|ground| ground.crouched),
-            })
+            .map(|(participant, pose, ground)| player_pose(participant.player, pose, ground))
             .collect(),
     );
 }

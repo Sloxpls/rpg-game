@@ -8,8 +8,9 @@ use game_app::actors::{NetworkPlay, SessionPlayer};
 use game_core::{
     Actions, ExternalMotion, GroundContact, ManualYawDelta, Player, SpawnPlayer, ViewYaw,
 };
-use game_network::{NetworkState, PlayerInput, PlayerPose};
+use game_network::{NetworkState, PlayerInput};
 use game_player::{PlaceSnowmobiles, RemoteControl, RemotePlayer};
+use game_sessions::replica::{TargetPose, interpolate_poses, player_pose};
 use game_world::Phase;
 
 use crate::menu::Selection;
@@ -78,12 +79,6 @@ struct InputCursor {
     slot: usize,
     look: f32,
     jumps: u32,
-}
-
-#[derive(Component)]
-struct TargetPose {
-    pose: Transform,
-    sequence: u64,
 }
 
 fn cleanup(mut commands: Commands) {
@@ -245,8 +240,7 @@ fn sync_session(world: &mut World) {
             if held && pose.id == local_id {
                 continue;
             }
-            let transform = Transform::from_translation(Vec3::from_array(pose.position))
-                .with_rotation(Quat::from_array(pose.rotation).normalize());
+            let target = TargetPose::from_sample(&pose, snapshot.sequence);
             let entity =
                 if let Some(&(entity, _)) = existing.iter().find(|(_, key)| *key == pose.id) {
                     entity
@@ -258,7 +252,7 @@ fn sync_session(world: &mut World) {
                             ExternalMotion,
                             SessionPlayer(pose.id),
                             DespawnOnExit(Phase::Sandbox),
-                            transform,
+                            target.transform(),
                             GroundContact::default(),
                         ))
                         .id()
@@ -266,26 +260,12 @@ fn sync_session(world: &mut World) {
                     continue;
                 };
             let mut entity = world.entity_mut(entity);
-            if entity
-                .get::<TargetPose>()
-                .is_some_and(|target| target.sequence >= snapshot.sequence)
-            {
-                continue;
-            }
-            // First pose snaps, subsequent samples blend without extrapolation.
-            if !entity.contains::<TargetPose>() {
-                entity.insert(transform);
-            }
-            entity.insert((
-                TargetPose {
-                    pose: transform,
-                    sequence: snapshot.sequence,
-                },
-                GroundContact {
+            if target.accept(&mut entity) {
+                entity.insert(GroundContact {
                     crouched: pose.crouched,
                     ..default()
-                },
-            ));
+                });
+            }
         }
     }
 }
@@ -327,11 +307,7 @@ fn interpolate(
     time: Res<Time>,
     mut replicas: Query<(&mut Transform, &TargetPose), With<ExternalMotion>>,
 ) {
-    let blend = -(-time.delta_secs() / 0.075).exp_m1();
-    for (mut transform, target) in &mut replicas {
-        transform.translation = transform.translation.lerp(target.pose.translation, blend);
-        transform.rotation = transform.rotation.slerp(target.pose.rotation, blend);
-    }
+    interpolate_poses(time.delta_secs(), &mut replicas);
 }
 
 fn publish_host(
@@ -346,12 +322,7 @@ fn publish_host(
         session.set_poses(
             players
                 .iter()
-                .map(|(id, pose, ground)| PlayerPose {
-                    id: id.0,
-                    position: pose.translation.to_array(),
-                    rotation: pose.rotation.to_array(),
-                    crouched: ground.is_some_and(|ground| ground.crouched),
-                })
+                .map(|(id, pose, ground)| player_pose(id.0, pose, ground))
                 .collect(),
         );
     }
