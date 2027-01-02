@@ -26,12 +26,8 @@ Find the task below and open those files first. Then follow imports as needed. D
 | Terrain, trees and streaming | `app/wilds.rs`, `app/wilds/land.rs`, `app/wilds/chunk.rs`, `app/wilds/surface.rs` | `wilds::` |
 | Snow tracks | `app/wilds/trail.rs`, `app/wilds/share.rs`, decision 018 | `wilds::trail` |
 | Sky, time of day and map | `app/wilds/sky.rs`, `app/wilds/map.rs`, decision 021 | `wilds::sky`, `wilds::map` |
-<<<<<<< HEAD
-| Snowmobile driving | `engine/game_physics/src/vehicle.rs`, then only the file you need beside it: `ground.rs` (snow, ice), `belt.rs`, `balance.rs`, `body.rs`, `settings.rs`. `app/riding.rs`, `config/snowmobile.ron`, decision 017 | `-p game_physics vehicle` |
-=======
 | Weather and snowfall | `app/wilds/weather.rs`, `app/wilds/snowfall.rs`, `app/wilds/share.rs` | `weather`, `wilds::snowfall` |
-| Snowmobile driving | `engine/game_physics/src/vehicle.rs`, `app/riding.rs`, `config/snowmobile.ron`, decision 017 | `-p game_physics vehicle` |
->>>>>>> 0eab209 (Add synchronized Winter Valley weather)
+| Snowmobile driving | `engine/game_physics/src/vehicle.rs`, then only the file you need beside it: `ground.rs` (snow, ice), `belt.rs`, `balance.rs`, `body.rs`, `settings.rs`. `app/riding.rs`, `config/snowmobile.ron`, decision 017 | `-p game_physics vehicle` |
 | Mounting, gears and walking | `sandbox/game_player/src/` | `-p game_player` |
 | Snowmobile and rider looks | `app/avatar.rs`, `app/avatar/sled.rs`, `app/avatar/sled/model.rs` | `-p game_app --lib avatar` |
 | Engine sound and volume | `app/snowmobile_audio.rs`, `app/audio_controls.rs`, `engine/game_audio/src/`, `config/audio.ron`, [audio guide](docs/SPITFIRE_AUDIO.md) | `-p game_app --lib audio` |

@@ -9,7 +9,6 @@ use game_world::Phase;
 use lobby::Screen;
 use view::Choice;
 
-<<<<<<< HEAD
 mod lobby;
 #[cfg(test)]
 mod multiplayer_tests;
@@ -23,10 +22,6 @@ use lobby::PROTOCOL;
 pub(super) use lobby::Selection;
 #[cfg(all(test, feature = "debug-tools"))]
 pub(super) use probe::add_pointer_test;
-=======
-/// Winter Valley's session format. Change the version when older builds can no longer join.
-const PROTOCOL: SessionProtocol = SessionProtocol::new("rpg-game/session/13");
->>>>>>> 0eab209 (Add synchronized Winter Valley weather)
 
 pub(super) struct MenuPlugin;
 
