@@ -263,6 +263,8 @@ fn inventory_window() {
                 132 => {
                     keys.release(KeyCode::Digit2);
                 }
+                144 | 150 => keys.press(KeyCode::F5),
+                145 | 151 => keys.release(KeyCode::F5),
                 _ => (),
             }
         })
@@ -275,6 +277,7 @@ fn inventory_window() {
          world: Option<Res<WorldState>>,
          panel: Option<Res<Panel>>,
          camera: Query<&Transform, With<game_core::MainCamera>>,
+         labels: Query<&Text>,
          mut height: Local<f32>,
          mut commands: Commands,
          mut exit: MessageWriter<AppExit>| {
@@ -292,6 +295,9 @@ fn inventory_window() {
             }
             if *frame == 134 {
                 *height = camera.single().unwrap().translation.y;
+            }
+            if matches!(*frame, 143 | 147 | 153) {
+                assert_eq!(labels.iter().any(|text| text.0 == "9"), *frame != 147);
             }
             if *frame == 155 {
                 let p = panel.unwrap();

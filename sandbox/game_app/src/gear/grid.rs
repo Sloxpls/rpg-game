@@ -19,6 +19,7 @@ pub(super) struct Grid {
     details: Option<Entity>,
     highlight: Option<Entity>,
     last: Option<Layout>,
+    hotbar_hidden: bool,
     selected: u8,
     hover: Option<u8>,
     dragging: Option<Serial>,
@@ -77,11 +78,11 @@ type Scene<'w, 's> = (
 pub(super) fn draw(
     mut commands: Commands,
     mut panel: ResMut<Panel>,
-    world: Res<WorldState>,
-    defs: Res<Catalog>,
+    (world, defs): (Res<WorldState>, Res<Catalog>),
     icons: Res<Icons>,
     (players, machines, windows): Scene,
     mut ghost: Query<&mut Node, With<Ghost>>,
+    #[cfg(feature = "debug-tools")] debug: Option<Res<game_app::debug_input::DebugControls>>,
 ) {
     let Ok((player, pose, id)) = players.single() else {
         return;
@@ -100,9 +101,14 @@ pub(super) fn draw(
     let shop = market.is_some();
     let other = other.unwrap_or(&world.chest);
     let s = layout.cell;
+    #[cfg(feature = "debug-tools")]
+    let hotbar_hidden = debug.is_some_and(|debug| debug.console);
+    #[cfg(not(feature = "debug-tools"))]
+    let hotbar_hidden = false;
+    let first_slot = if hotbar_hidden { 9 } else { 0 };
     let (selected, hover, dragging) = (
         panel.ui.selected,
-        panel.ui.hover,
+        panel.ui.hover.filter(|&slot| slot >= first_slot),
         panel.ui.drag.map(|(_, id)| id),
     );
     let pointer = panel.ui.pointer.unwrap_or_default() + Vec2::splat(5.);
@@ -169,6 +175,7 @@ pub(super) fn draw(
     };
     let Panel { grid, notice, .. } = &mut *panel;
     if grid.last == Some(layout)
+        && grid.hotbar_hidden == hotbar_hidden
         && grid.selected == selected
         && grid.dragging == dragging
         && grid.pack == me.pack
@@ -188,6 +195,7 @@ pub(super) fn draw(
         return;
     }
     grid.last = Some(layout);
+    grid.hotbar_hidden = hotbar_hidden;
     grid.selected = selected;
     grid.hover = hover;
     grid.dragging = dragging;
@@ -316,13 +324,15 @@ pub(super) fn draw(
             label(pos(0., footer + 0.47), msg, s * 0.216, muted),
         ));
     }
-    let bar = layout.pos(0);
-    commands.spawn((
-        ChildOf(root),
-        rect(bar - Vec2::splat(6.), s * 9. + 9., s + 9.),
-        BackgroundColor(ink),
-    ));
-    for n in 0..layout.count() {
+    if !hotbar_hidden {
+        let bar = layout.pos(0);
+        commands.spawn((
+            ChildOf(root),
+            rect(bar - Vec2::splat(6.), s * 9. + 9., s + 9.),
+            BackgroundColor(ink),
+        ));
+    }
+    for n in first_slot..layout.count() {
         let p = layout.pos(n);
         let active = n == selected;
         let rim = if active {
@@ -417,4 +427,74 @@ pub(super) fn draw(
                 .id(),
         );
     }
+}
+
+#[cfg(all(test, feature = "debug-tools"))]
+#[test]
+fn hotbar_hides_while_the_f5_console_is_open() {
+    use bevy::input::{
+        ButtonState,
+        keyboard::{Key, KeyboardInput},
+    };
+    use game_app::debug_input::DebugInputPlugin;
+    use game_camera::CameraTarget;
+
+    let defs = Catalog::load("../../content/items.ron").unwrap();
+    let mut world = WorldState::fresh(&defs);
+    world.members.insert(HOST_ID, default());
+    let mut app = App::new();
+    app.add_plugins(DebugInputPlugin)
+        .init_resource::<ButtonInput<KeyCode>>()
+        .init_resource::<game_core::Actions>()
+        .init_resource::<game_player::RideActions>()
+        .init_resource::<Icons>()
+        .init_resource::<Panel>()
+        .insert_resource(world)
+        .insert_resource(defs)
+        .add_systems(PostUpdate, draw);
+    app.world_mut().spawn((CameraTarget, Transform::default()));
+    let window = app
+        .world_mut()
+        .spawn((Window::default(), PrimaryWindow))
+        .id();
+    {
+        let mut panel = app.world_mut().resource_mut::<Panel>();
+        panel.open = true;
+        panel.ui.selected = 2;
+        panel.ui.hover = Some(2);
+    }
+    let check = |app: &mut App, visible: bool| {
+        app.update();
+        let world = app.world_mut();
+        let mut labels = world.query::<&Text>();
+        assert_eq!(labels.iter(world).any(|text| text.0 == "3"), visible);
+        assert!(labels.iter(world).any(|text| text.0 == "FIELD PACK"));
+        let panel = world.resource::<Panel>();
+        assert_eq!(panel.ui.selected, 2);
+        assert_eq!(panel.grid.hover, visible.then_some(2));
+    };
+    let toggle = |app: &mut App| {
+        let mut keys = app.world_mut().resource_mut::<ButtonInput<KeyCode>>();
+        keys.reset_all();
+        keys.press(KeyCode::F5);
+    };
+    check(&mut app, true);
+    toggle(&mut app);
+    check(&mut app, false);
+    toggle(&mut app);
+    check(&mut app, true);
+    toggle(&mut app);
+    check(&mut app, false);
+    app.world_mut()
+        .resource_mut::<ButtonInput<KeyCode>>()
+        .reset_all();
+    app.world_mut().write_message(KeyboardInput {
+        key_code: KeyCode::Escape,
+        logical_key: Key::Escape,
+        state: ButtonState::Pressed,
+        text: None,
+        repeat: false,
+        window,
+    });
+    check(&mut app, true);
 }
