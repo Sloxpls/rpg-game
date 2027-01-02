@@ -88,7 +88,15 @@ The goal was a complete loop for two players over the internet. Each drives to t
 - [x] **M1.09** Shorten what an AI tool reads before a task. Put a task map in `AGENTS.md` and split the roadmap into current work, backlog and history.
 - [x] **M1.10** Split the `gear` code of Winter Valley into separate fishing, upkeep, shop, camp and save modules with few links between them.
 - [x] **M1.11** Split the menu into routes, lobby and looks, and the vehicle simulation into settings, ground, belt, balance and body.
-- [x] **M1.15** Route tasks through five focused guides. Checked all 21 guide links and both sets of skill copies. Root instructions went from 9,525 to 7,418 bytes.
+- [x] **M1.12** Register shared desktop assets in all three apps. Move stone and snowpack without changing bytes. See [decision 027](decisions/027-shared-desktop-assets.md).
+- [x] **M1.13** Share the sky dome mesh and chunk coordinates, origins and neighborhoods. Keep weather, draw distance and collision policy in Winter Valley.
+- [x] **M1.14** Share snapshot conversion, stale sequence rejection and pose interpolation. Each game keeps its own actor filters and update order.
+- [x] **M1.15** Route tasks through five focused guides. Checked all 21 guide links and both sets of skill copies. Root instructions went from 9,634 to 7,418 bytes after integrating the route guide.
+- [x] **M1.16** Split terrain meshes, vegetation, clock, joint animation and inline tests by responsibility. Preserve route packing, system order and existing test filters.
+- [x] **M1.17** Extend the dependency checks to eight forbidden examples and check the transport tree for Bevy.
+- [x] **M1.18** Exercise the shared grid, renderer and material library in an independent scene under the RPG prototype. The scene uses the local courtyard, shared stone and shared snowpack without Winter Valley code.
+
+**M1.12 through M1.18 verification.** The workspace, headless builds, both prototype session tests, skill sync and architecture checks passed on Windows. The desktop material reload and sky cycle probes ran at 1280 × 720 on an RTX 3060 using Vulkan. The screenshots showed the last working material during invalid input, successful recovery and a visible moon. After integrating the upstream routes and wildlife, the route and reindeer joint-name tests passed. The sky probe ran again, but the reindeer model could not be visually checked because Git LFS could not resolve github.com and the loader received a pointer. This work does not sign off manual gameplay or public relay checks.
 
 **M1.01 verification on Windows against `f96d0b8`.** All 44 Rust files, the lockfile, configuration, content and assets matched by hash. After normalizing paths, Cargo reported the same nine packages, 14 targets, 14 local dependencies and features. Workspace, architecture, headless and feature checks passed before and after the move. Both runs passed 73 regular tests and all ten desktop probes run separately, including local host and guest windows. Both launchers worked.
 

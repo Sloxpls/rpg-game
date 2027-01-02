@@ -8,7 +8,7 @@ Winter Valley uses the [workspace asset directory](../assets/). The [RPG](../gam
 
 ## Shared desktop assets
 
-All three desktop apps register [the file reader](../engine/game_rendering/src/assets.rs) before Bevy's asset plugin. Use `PresentationPlugin::with_shared_assets` with the app, the absolute game asset directory and the absolute [shared directory](../assets/shared/). Pass the same game directory to Bevy. The single-root constructor still works for isolated tools.
+All three desktop apps register [the file reader](../engine/game_rendering/src/assets.rs) before Bevy's asset plugin. Use `PresentationPlugin::with_shared_assets` with the app, the absolute game asset directory and the absolute [shared directory](../assets/shared/). Pass the same game directory to Bevy. The single-root constructor still works for isolated tools. See [decision 027](decisions/027-shared-desktop-assets.md).
 
 Use the same relative path in either root. The game file wins. If absent, the reader uses the shared copy. Invalid local content follows normal error handling. A file's metadata comes from its own directory. Folder enumeration selects the first existing directory without merging listings. Use explicit relative paths for individual files. Restart after changing a loaded texture or switching model copies.
 

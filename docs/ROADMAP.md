@@ -12,15 +12,6 @@ What to do next. Finished work is in the [history](ROADMAP-HISTORY.md) and open 
 
 - [ ] **V0.1.4h** Spitfire audio: synchronize startup and idle, clean up on dismount, process seamless engine loops and expose persistent audio gains. See [audio verification](SPITFIRE_AUDIO.md).
 
-The owner wants a modular engine and games, so that code and assets can be reused and an AI tool only needs to read a small part of the project for one task. Each step below needs its own approval and keeps how the game plays.
-
-- [ ] **M1.16** Split chunk geometry, sky timekeeping and inline tests by responsibility without changing gameplay.
-- [ ] **M1.12** Add a shared asset folder that every game can use. Each game keeps its own special assets.
-- [ ] **M1.13** Move reusable parts of the sky and terrain streaming into the engine.
-- [ ] **M1.14** Share more of the multiplayer code between Winter Valley and the prototypes.
-- [ ] **M1.17** Extend automated checks for the new reuse boundaries.
-- [ ] **M1.18** Verify reuse in an independent game with no Winter Valley dependencies.
-
 ## How we work
 
 1. This file is the single checklist. Select the first open step under [Now](#now). Use the backlog for the detailed IDs. Keep IDs stable. Earlier commits titled M1 and M2 refer to the original camera and debug work, now recorded in phases 1 and 2.
@@ -34,7 +25,7 @@ The owner wants a modular engine and games, so that code and assets can be reuse
 | Milestone | Outcome | Status and related work |
 | --- | --- | --- |
 | M0 | [Audit](../ENGINE_MIGRATION_PLAN.md#step-1-audit) and [boundary proposal](decisions/013-engine-boundaries.md) | Review complete. |
-| M1 | [Workspace and consumer boundaries](ROADMAP-HISTORY.md#m1-workspace-and-consumer-boundaries) | M1.01–M1.11 verified. Each prototype runs independently and uses the common private-session code. |
+| M1 | [Workspace and consumer boundaries](ROADMAP-HISTORY.md#m1-workspace-and-consumer-boundaries) | M1.01–M1.18 verified. All three apps share asset lookup and replica poses. See the [task guides](../AGENTS.md). |
 | M2 | [Physics validation](#m2-through-m5-simulation) | Extend phase 3 with measurements and missing cases. |
 | M3 | Reusable mechanics | Compare with current winter driving. Requires M2 evidence. |
 | M4 | Object definitions and characters | Build from 4, 6, 7 and 11. |
