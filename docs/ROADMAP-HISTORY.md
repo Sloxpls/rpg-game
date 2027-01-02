@@ -25,6 +25,10 @@ The goal was a complete loop for two players over the internet. Each drives to t
 
 - [x] **V0.1.7a** Jig for a 1-40 second wait, reel in a hooked fish, handle it with the stick and choose whether to keep or drop it. Allow inventory drops, pickup and deletion.
 
+- [x] **V0.1.16** Let a worn drive belt lose pull gradually, from 15 % down to 60 % of full pull just before it breaks. Requested by the owner.
+
+**V0.1.16 verification.** On Windows, the workspace tests, lint, architecture and no-debug checks and the winter drive passed. Tests cover the gradual loss, a broken belt and a worn belt on a damaged engine, where only the worse of the two counts. How it feels to drive has not been tried by hand.
+
 - [x] **V0.1.15** Make fuel use follow engine power and keep rising with speed. Requested by the owner.
 
 **V0.1.15 verification.** On Windows, the workspace tests, lint, architecture and no-debug checks and the winter drive passed. At full throttle and top speed on firm snow a tank is calculated to last 12.0, 9.6, 7.5 and 5.1 minutes for the Spitfire, Saga, Fjell and Korp, or about 17, 17, 15 and 14 km. How it feels on a long trip has not been tried by hand.

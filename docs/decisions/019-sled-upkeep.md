@@ -4,7 +4,7 @@
 
 ## What
 
-- **Three values.** Each machine has fuel in millilitres, and a drive belt and body in hundredths of a percent. An empty tank or broken belt stops the engine. Damage only weakens it, down to 45 % of its pull, so a crash never ends a trip by itself.
+- **Three values.** Each machine has fuel in millilitres, and a drive belt and body in hundredths of a percent. An empty tank or broken belt stops the engine. A belt below 15 % slips, down to 60 % of the pull. Damage only weakens the engine, down to 45 % of its pull. The worse of the two counts, so a crash never ends a trip by itself.
 - **Use.** Fuel follows throttle, belt speed and the square root of the model's engine power, because strong engines rarely work at their limit. The belt wears with throttle and much faster when the track spins. Damage comes from sudden changes of velocity within one simulation step, which the engine reports as `VehicleState::knock`. Eight machines at full throttle for 20 seconds over real terrain only passed the limit in about a dozen steps, nearly all of them collisions.
 - **Repairs.** A carried fuel can, belt or tool kit works anywhere. The camp refuels and repairs for free, and refills cans.
 - **Authority.** The computer that simulates a machine measures its use, applies an empty tank at once and reports once a second. The host limits each report, ignores senders more than 60 m from the machine, keeps the values and decides all repairs.

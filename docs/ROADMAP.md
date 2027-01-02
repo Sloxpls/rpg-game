@@ -4,9 +4,7 @@ What to do next. Finished work is in the [history](ROADMAP-HISTORY.md) and open 
 
 ## Now
 
-The owner approved V0.1.16 to V0.1.19 on 2027-01-02, with the numbers below. They need no play by hand to finish. Keep numbers in `config/upkeep.ron` or the item and sled definitions.
-
-- [ ] **V0.1.16** Let a worn drive belt lose pull gradually. It starts below 15 % and falls to about 60 % of full pull just before the belt breaks. A broken belt still stops the sled. Show it in the gauges and combine it sensibly with engine damage.
+The owner approved V0.1.17 to V0.1.19 on 2027-01-02, with the numbers below. They need no play by hand to finish. Keep numbers in `config/upkeep.ron` or the item and sled definitions.
 
 - [ ] **V0.1.17** Make the workshop price follow the damage, from 25 kr for a scratch to 200 kr for a wreck. The prompt shows the price before paying, the host decides it and an intact sled costs nothing.
 

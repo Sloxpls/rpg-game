@@ -46,6 +46,8 @@ pub struct Tuning {
     harm: f32,
     weak: f32,
     limp: f32,
+    worn: f32,
+    slack: f32,
 }
 
 impl Tuning {
@@ -68,6 +70,8 @@ impl Tuning {
             ("harm", self.harm, 0., 100.),
             ("weak", self.weak, 1., 100.),
             ("limp", self.limp, 0., 1.),
+            ("worn", self.worn, 1., 100.),
+            ("slack", self.slack, 0., 1.),
         ] {
             if !(min..=max).contains(&value) {
                 return Err(format!("{name} must be in {min}..={max}"));
@@ -114,8 +118,14 @@ impl Tuning {
         if left[0] <= 0. || left[1] <= 0. {
             return 1.;
         }
-        let health = (left[2] / WHOLE as f32 * 100. / self.weak).clamp(0., 1.);
-        (1. - self.limp) * (1. - health)
+        // Full pull above `from` percent, and the share `least` with nothing left.
+        let pull = |left: f32, from: f32, least: f32| {
+            least + (1. - least) * (left / WHOLE as f32 * 100. / from).clamp(0., 1.)
+        };
+        let belt = pull(left[1], self.worn, self.slack);
+        let engine = pull(left[2], self.weak, self.limp);
+        // The weakest link decides, so a tired machine always limps home.
+        1. - belt.min(engine)
     }
 }
 

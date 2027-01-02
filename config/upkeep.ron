@@ -9,4 +9,6 @@
     knock: 2.5, harm: 0.5,
     // Below `weak` percent the engine loses power, down to the share `limp` at 0 percent.
     weak: 50., limp: 0.45,
+    // Below `worn` percent the belt slips more and more, down to the share `slack` just before it breaks.
+    worn: 15., slack: 0.6,
 )

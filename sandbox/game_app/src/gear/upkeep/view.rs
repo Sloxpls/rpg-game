@@ -128,13 +128,17 @@ pub(in crate::gear) fn draw(
     for (bad, advice) in [
         (fuel == 0, "OUT OF FUEL. Get off and use a fuel can"),
         (belt == 0, "BELT BROKE. Get off and use a spare belt"),
+        (
+            belt > 0 && belt < tuning.worn as u32,
+            "BELT WORN. Less pull",
+        ),
         (body < tuning.weak as u32, "DAMAGED. Less power"),
     ] {
         if bad {
             line += &format!("\n{advice}");
         }
     }
-    let low = fuel <= 20 || belt <= 15 || body < tuning.weak as u32;
+    let low = fuel <= 20 || belt <= tuning.worn as u32 || body < tuning.weak as u32;
     color.set_if_neq(TextColor(if low {
         Color::srgb(1., 0.68, 0.28)
     } else {

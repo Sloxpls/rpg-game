@@ -76,6 +76,18 @@ fn only_an_empty_tank_or_a_broken_belt_stops_the_machine() {
     );
     let broken = weak(Sled { body: 0, ..whole });
     assert!(broken > 0.3 && broken < 0.7);
+    // A worn belt loses pull gradually and keeps more than half until it breaks.
+    let belt = |belt| weak(Sled { belt, ..whole });
+    assert_eq!(belt(1500), 0.);
+    assert!((belt(750) - 0.2).abs() < 1e-3);
+    assert!((belt(1) - 0.4).abs() < 1e-3);
+    // Together the worse of the two counts, so the machine still gets home.
+    let tired = weak(Sled {
+        belt: 1,
+        body: 0,
+        ..whole
+    });
+    assert_eq!(tired, broken);
     assert_eq!(weak(Sled { fuel: 0, ..whole }), 1.);
     assert_eq!(weak(Sled { belt: 0, ..whole }), 1.);
 }
@@ -298,6 +310,7 @@ fn bad_settings_name_the_field() {
         ("tank: 12000", "tank: 0", "tank"),
         ("pace: 24.", "pace: 0.", "pace"),
         ("limp: 0.45", "limp: 2.", "limp"),
+        ("worn: 15.", "worn: 0.", "worn"),
         ("idle: 120.", "idle: 5000.", "full"),
     ] {
         assert!(good.contains(from));
