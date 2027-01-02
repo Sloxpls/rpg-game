@@ -53,10 +53,19 @@ pub(super) fn draw(
     let mut line = String::from("I   Backpack");
     if let Some((_, u)) = me.pack.first(panel.ui.selected) {
         let _ = write!(line, "   /   {}", defs.0[&u.kind].name);
-        if matches!(u.kind, fishing::AUGER | fishing::ROD | fishing::JIG)
-            && !machines.carries(player)
+        if matches!(
+            u.kind,
+            fishing::AUGER | fishing::ROD | fishing::JIG | fishing::CARBON | fishing::GLOW
+        ) && !machines.carries(player)
+            && !matches!(
+                me.line,
+                fishing::Line::Caught(..) | fishing::Line::Reeling(..)
+            )
         {
             line.push_str("   LMB  Use");
+        }
+        if defs.0[&u.kind].fish.is_some() && !machines.carries(player) {
+            line.push_str("   LMB  Hold / stow");
         }
         if let Some(verb) = upkeep::verb(u.kind).filter(|_| !machines.carries(player)) {
             let _ = write!(line, " {}%   LMB  {verb}", u.condition);
@@ -90,6 +99,16 @@ pub(super) fn draw(
         && let Some(hint) = fishing::hint(&world, &defs, me, pose.translation)
     {
         let _ = write!(line, "\n{hint}");
+    }
+    if !panel.open
+        && !machines.carries(player)
+        && let Some((_, u)) = world.nearby_fish(pose.translation)
+    {
+        let _ = write!(
+            line,
+            "\nB   Pick up {}   {} g",
+            defs.0[&u.kind].name, u.grams
+        );
     }
     if !panel.open && !panel.notice.is_empty() && panel.notice != "Item moved" {
         let _ = write!(line, "\n{}", panel.notice);

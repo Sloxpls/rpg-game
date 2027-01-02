@@ -39,6 +39,8 @@ impl Member {
 #[derive(Resource, Clone, PartialEq, Debug, Serialize, Deserialize)]
 pub struct WorldState {
     #[serde(default)]
+    pub ground_fish: BTreeMap<Serial, super::catch::Dropped>,
+    #[serde(default)]
     pub holes: Vec<Hole>,
     pub seed: u32,
     pub next: Serial,
@@ -55,6 +57,7 @@ impl WorldState {
         Self {
             sleds: BTreeMap::new(),
             holes: vec![],
+            ground_fish: BTreeMap::new(),
             seed: crate::wilds::DEFAULT_SEED,
             next,
             logs: camp::LOGS,
@@ -64,6 +67,7 @@ impl WorldState {
     }
     pub fn valid(&self, defs: &Catalog) -> bool {
         fishing::valid(self, defs)
+            && self.valid_drops(defs)
             && self.logs <= camp::LOGS
             && self.sleds.len() <= game_network::CAPACITY
             && self.sleds.values().all(Sled::valid)
@@ -77,5 +81,15 @@ impl WorldState {
                 .members
                 .values()
                 .all(|m| m.pack.valid(defs, PACK) && m.money <= shop::PURSE)
+    }
+}
+
+impl Member {
+    pub(super) fn check_hand(&mut self) {
+        if let Line::Holding(id) = self.line
+            && !self.pack.0.contains_key(&id)
+        {
+            self.line = Line::Idle;
+        }
     }
 }

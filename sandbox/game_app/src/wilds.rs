@@ -14,8 +14,8 @@ use bevy::prelude::*;
 use game_camera::CameraTarget;
 use game_core::Player;
 use game_world::Phase;
-pub(crate) use land::DEFAULT_SEED;
 use land::SIDE;
+pub(crate) use land::{DEFAULT_SEED, height};
 use std::collections::{HashMap, HashSet};
 
 pub struct WildsPlugin;

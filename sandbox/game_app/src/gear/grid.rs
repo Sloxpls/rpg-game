@@ -114,15 +114,24 @@ pub(super) fn draw(
                 let name = &defs.0[&u.kind].name;
                 if shop && n >= SLOTS {
                     let price = defs.price(u.kind).unwrap_or(0);
-                    return format!("{name}   {} g   {price} kr", u.grams);
+                    let bonus = match u.kind {
+                        13 => "   +0.45 s to strike",
+                        14 => "   Attracts trout and char",
+                        _ => "",
+                    };
+                    return format!("{name}   {} g   {price} kr{bonus}", u.grams);
                 }
-                let mut line = format!("{}  #{}   {} g   {}%", name, id, u.grams, u.condition);
                 if let Some(fish) = &defs.0[&u.kind].fish {
-                    line.push_str(&format!("   {:.1} cm", fish.length_cm(u.grams)))
+                    let cm = fish.length_cm(u.grams);
+                    let value = defs.worth(u).unwrap_or(0);
+                    let controls = if n < SLOTS {
+                        "  |  RMB hold/stow  Shift+RMB delete"
+                    } else {
+                        ""
+                    };
+                    return format!("{name}  {} g  {cm:.1} cm  {value} kr{controls}", u.grams);
                 }
-                if let Some(worth) = defs.worth(u) {
-                    line.push_str(&format!("   {worth} kr"))
-                }
+                let line = format!("{}  #{}   {} g   {}%", name, id, u.grams, u.condition);
                 line
             })
             .unwrap_or_else(|| "Select a slot to inspect gear".into())
@@ -270,7 +279,7 @@ pub(super) fn draw(
         } else if layout.chest {
             "Drag to swap   Shift+click moves one   I / Esc close"
         } else {
-            "Drag to arrange    1-9 select    I / Esc close"
+            "Drag fish outside slots to drop    1-9 select    I / Esc close"
         };
         let msg = if !notice.is_empty() && notice != "Item moved" {
             notice.as_str()

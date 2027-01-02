@@ -115,6 +115,15 @@ impl Controls {
         }
         if buttons.just_released(MouseButton::Left) {
             let (from, id) = self.drag.take()?;
+            if self.hover.is_none()
+                && from < SLOTS
+                && me
+                    .pack
+                    .first(from)
+                    .is_some_and(|(current, _)| current == id)
+            {
+                return Some(Action::DropFish(id));
+            }
             let to = self.hover?;
             if from != to && item(me, other, from).is_some_and(|(current, _)| current == id) {
                 return Some(Action::Move(id, to, from >= SLOTS));
@@ -178,9 +187,28 @@ pub(super) fn read(
     {
         ui.pointer = Some(p);
         ui.hover = Layout::new(w.size(), true, chest).hit(p);
-        let shift =
-            chest && (keys.pressed(KeyCode::ShiftLeft) || keys.pressed(KeyCode::ShiftRight));
-        return ui.mouse(me, other, &mouse, shift);
+        let shift = keys.pressed(KeyCode::ShiftLeft) || keys.pressed(KeyCode::ShiftRight);
+        if mouse.just_pressed(MouseButton::Right) && ui.drag.is_none() {
+            let (id, _) = me.pack.first(ui.hover.filter(|&slot| slot < SLOTS)?)?;
+            return Some(if shift {
+                Action::Release(id)
+            } else {
+                Action::Hold(id)
+            });
+        }
+        // A gap inside a slot grid isn't a drop zone.
+        let layout = Layout::new(w.size(), true, chest);
+        if mouse.just_released(MouseButton::Left)
+            && ui.hover.is_none()
+            && (0..layout.count()).any(|n| {
+                let d = p - layout.pos(n);
+                d.min_element() >= 0. && d.max_element() < layout.cell
+            })
+        {
+            ui.drag = None;
+            return None;
+        }
+        return ui.mouse(me, other, &mouse, chest && shift);
     }
     ui.drag = None;
     None

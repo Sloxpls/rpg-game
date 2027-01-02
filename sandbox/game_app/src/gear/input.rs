@@ -91,7 +91,35 @@ pub(super) fn input(
     }
     let jig = keys.just_pressed(KeyCode::KeyJ);
     let held = me.pack.first(panel.ui.selected);
-    if use_tool
+    let free = !panel.open && !machines.carries(player);
+    if free && keys.just_pressed(KeyCode::KeyB) {
+        action = world
+            .nearby_fish(pose.translation)
+            .map(|(id, _)| Action::Pickup(id));
+    } else if free && matches!(me.line, fishing::Line::Caught(..)) {
+        action = if keys.just_pressed(KeyCode::KeyH) {
+            Some(Action::Whack)
+        } else if keys.just_pressed(KeyCode::KeyK) {
+            Some(Action::Keep)
+        } else if keys.just_pressed(KeyCode::KeyG) {
+            Some(Action::DropFish(0))
+        } else {
+            None
+        };
+    } else if free && matches!(me.line, fishing::Line::Reeling(..)) {
+        action = (keys.just_pressed(KeyCode::KeyF) || use_tool).then_some(Action::Reel);
+    } else if free
+        && keys.just_pressed(KeyCode::KeyG)
+        && let fishing::Line::Holding(id) = me.line
+    {
+        action = Some(Action::DropFish(id));
+    } else if use_tool
+        && !panel.open
+        && !machines.carries(player)
+        && let Some((id, _)) = held.filter(|(_, u)| defs.0[&u.kind].fish.is_some())
+    {
+        action = Some(Action::Hold(id));
+    } else if use_tool
         && !panel.open
         && !machines.carries(player)
         && let Some((id, _)) = held.filter(|(_, unit)| upkeep::verb(unit.kind).is_some())

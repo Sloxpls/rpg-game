@@ -66,6 +66,7 @@ impl WorldState {
             }
             _ => false,
         };
+        m.check_hand();
         m.success
     }
 }

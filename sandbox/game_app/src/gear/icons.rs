@@ -47,7 +47,8 @@ pub(super) fn icon(kind: Item) -> Image {
                 stroke((9. + s, 43. - s), (20. + s, 48. - s), 1.6, 0x83eee5);
             }
         }
-        3 => {
+        3 | 13 => {
+            let teal = if kind == 13 { 0xfeb632 } else { teal };
             stroke((9., 55.), (54., 10.), 1.8, steel);
             stroke((9., 55.), (23., 41.), 4., amber);
             stroke((29., 45.), (29., 45.), 7., teal);
@@ -56,7 +57,8 @@ pub(super) fn icon(kind: Item) -> Image {
             stroke((55., 10.), (55., 41.), 0.8, steel);
             stroke((55., 41.), (51., 38.), 1.2, steel);
         }
-        4 => {
+        4 | 14 => {
+            let amber = if kind == 14 { 0x70ff64 } else { amber };
             stroke((33., 31.), (33., 51.), 2., steel);
             stroke((33., 51.), (21., 55.), 2., steel);
             stroke((21., 55.), (16., 44.), 2., steel);
@@ -114,7 +116,7 @@ pub(super) fn icon(kind: Item) -> Image {
             }
             stroke((48., 32.), (48., 32.), 2.4, dark);
         }
-        10 => {
+        10..=12 => {
             for i in 0..16 {
                 stroke((9., 21. + i as f32 * 1.5), (22., 33.), 1.3, 0x8fa5b0);
             }
@@ -123,6 +125,13 @@ pub(super) fn icon(kind: Item) -> Image {
             stroke((27., 33.), (46., 33.), 9.5, 0xc9d8de);
             stroke((25., 27.), (44., 26.), 3., 0x6f8896);
             stroke((29., 39.), (46., 39.), 2.6, 0xf4f8f8);
+            if kind != 10 {
+                let tint = if kind == 11 { 0x985424 } else { 0xed6843 };
+                stroke((27., 36.), (45., 36.), 3., tint);
+                for x in [27., 33., 39.] {
+                    stroke((x, 30.), (x, 30.), 1.5, tint);
+                }
+            }
             stroke((50., 31.), (50., 31.), 2.6, dark);
         }
         _ => {

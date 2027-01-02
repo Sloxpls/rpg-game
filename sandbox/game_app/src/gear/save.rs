@@ -204,6 +204,7 @@ impl Store {
             WorldState {
                 sleds: BTreeMap::new(),
                 holes: vec![],
+                ground_fish: BTreeMap::new(),
                 logs: world.logs,
                 seed: world.seed,
                 next: world.next,

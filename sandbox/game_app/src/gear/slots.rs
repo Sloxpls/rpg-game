@@ -65,7 +65,7 @@ impl Bag {
         {
             return Some(u.slot);
         }
-        let start = if limit == PACK && !matches!(kind, 2..=4 | 6..=8) {
+        let start = if limit == PACK && !matches!(kind, 2..=4 | 6..=8 | 13 | 14) {
             9
         } else {
             0
