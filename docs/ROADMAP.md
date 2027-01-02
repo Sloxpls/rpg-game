@@ -42,8 +42,6 @@ What to do next. Finished work is in the [history](ROADMAP-HISTORY.md) and open 
 
 ## M2 through M5 simulation
 
-- [ ] **M3.02** Demonstrate a second assembly reusing suspension and contact behavior with different geometry and tuning. Check reaction forces and grip limits.
-- [ ] **M4.02** Exercise interaction, mount, dismount and a rider or cargo mass change. Verify the effect on motion and restore on removal. Reuse 11.01–11.12 where applicable.
 
 ## M6 through M9 products and tools
 

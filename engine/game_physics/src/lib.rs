@@ -18,7 +18,8 @@ mod vehicle;
 pub use queries::{Hit, SceneQuery};
 pub use settings::PhysicsSettings;
 pub use vehicle::{
-    DriveVehicles, Ground, GroundCover, Vehicle, VehicleControl, VehiclePlugin, VehicleState,
+    DriveVehicles, Ground, GroundCover, Payload, Vehicle, VehicleControl, VehiclePlugin,
+    VehicleState,
 };
 
 #[derive(PhysicsLayer, Clone, Copy, Debug, Default)]

@@ -10,10 +10,12 @@ mod balance;
 mod belt;
 mod body;
 mod ground;
+mod payload;
 mod settings;
 #[cfg(test)]
 mod tests;
 pub use ground::{Ground, GroundCover};
+pub use payload::Payload;
 pub use settings::Vehicle;
 
 /// Contact rays start this far above the machine's origin, which rests at ground level.
@@ -47,7 +49,9 @@ impl Plugin for VehiclePlugin {
         )
         .add_systems(
             FixedUpdate,
-            (attach, choose_body, drive).chain().in_set(DriveVehicles),
+            (attach, payload::carry, choose_body, drive)
+                .chain()
+                .in_set(DriveVehicles),
         );
     }
 }
@@ -107,27 +111,31 @@ struct Touch {
     velocity: Vec3,
 }
 
+type Machine<'a> = (
+    Forces,
+    &'a RigidBody,
+    &'a Vehicle,
+    &'a VehicleControl,
+    &'a mut VehicleState,
+    Option<&'a Payload>,
+);
+
 fn drive(
     time: Res<Time>,
     spatial: SpatialQuery,
     cover: Option<Res<GroundCover>>,
-    mut vehicles: Query<(
-        Forces,
-        &RigidBody,
-        &Vehicle,
-        &VehicleControl,
-        &mut VehicleState,
-    )>,
+    mut vehicles: Query<Machine>,
 ) {
     let dt = time.delta_secs();
     if dt <= 0. {
         return;
     }
     let filter = solids();
-    for (mut body, kind, vehicle, control, mut state) in &mut vehicles {
+    for (mut body, kind, vehicle, control, mut state, payload) in &mut vehicles {
         if *kind != RigidBody::Dynamic {
             continue;
         }
+        let mass = vehicle.mass + payload.map_or(0., Payload::mass);
         let (origin, rotation) = (body.position(), body.rotation());
         let velocity = body.linear_velocity();
         state.knock = state
@@ -243,11 +251,7 @@ fn drive(
             .sum::<f32>()
             / belt_load.max(1.);
         // Strong enough to hold, weak enough never to reverse the motion within a step.
-        let stiffness = if belt_load > 0. {
-            vehicle.mass * 0.4 / dt
-        } else {
-            0.
-        };
+        let stiffness = if belt_load > 0. { mass * 0.4 / dt } else { 0. };
         let mut push = vehicle.belt.step(
             &mut state.belt_speed,
             control,
@@ -262,7 +266,7 @@ fn drive(
         } else {
             0.
         };
-        push = (push - state.stretch * vehicle.mass * 60.).clamp(-most, most);
+        push = (push - state.stretch * mass * 60.).clamp(-most, most);
         // A belt that spins or locks has little grip left sideways.
         let used = push / most.max(1.);
         let spare = (1. - used * used)
@@ -287,7 +291,7 @@ fn drive(
             }
             // Full grip at a slip angle of about 10 degrees.
             let slip = across / (0.18 * along.abs().max(SLOW));
-            let enough = 0.9 * vehicle.mass / touching.len() as f32 * across.abs() / dt;
+            let enough = 0.9 * mass / touching.len() as f32 * across.abs() / dt;
             force -= touch.side * (slip.clamp(-1., 1.) * grip).clamp(-enough, enough);
             body.apply_force_at_point(force, touch.point);
         }

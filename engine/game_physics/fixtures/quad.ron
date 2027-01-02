@@ -1,0 +1,27 @@
+// Four wheels without a track or a rider's balance. Steers in front and drives at the back.
+(
+    mass: 420.,
+    center_of_mass: (0., 0.50, 0.05),
+    inertia: (160., 190., 70.),
+    hull: [((0.60, 0.35, 1.50), (0., 0.60, 0.))],
+    runners: [
+        (at: (-0.50, -0.65), kind: Steered, spring: 9510., damping: 1100., travel: 0.30, sag: 0.10, side_grip: 0.75, glide: 0.015),
+        (at: (0.50, -0.65), kind: Steered, spring: 9510., damping: 1100., travel: 0.30, sag: 0.10, side_grip: 0.75, glide: 0.015),
+        (at: (-0.50, 0.65), kind: Driven, spring: 11090., damping: 1200., travel: 0.30, sag: 0.10, side_grip: 0.80, glide: 0.015),
+        (at: (0.50, 0.65), kind: Driven, spring: 11090., damping: 1200., travel: 0.30, sag: 0.10, side_grip: 0.80, glide: 0.015),
+    ],
+    belt: (
+        top_speed: 22., reverse_speed: 6.,
+        force: 3400., power: 33000., mass: 15.,
+        grip: 0.80, coast: 150., brake: 3000.,
+        spin: 4., spin_share: 0.15, spin_side: 0.5,
+    ),
+    balance: (strength: 0., damping: 0., limit: 0., lean: 0., catch: 0.),
+    cover: (
+        slick_side: 0.25, slick_belt: 0.25, loose_side: 0.6, loose_steer: 0.5, loose_belt: 0.5,
+        lean: 0., carve: 0.,
+        max_sink: 0.2, plane_speed: 20., plow: 2000., plow_speed: 7., churn: 0.01,
+        max_dig: 0.3, dig: 0.02,
+    ),
+    air_drag: 0.5,
+)

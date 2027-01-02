@@ -46,6 +46,17 @@ An empty scene takes 0.13 ms. Measured on the same computer and date: `cargo tes
 | Linear and angular damping of 0.1, 0.4 and 2 | 1.1 % at 2 | 2 % |
 | Vehicle springs with 100 and 200 kg more | 0.5 % | 5 % |
 
+[assembly.rs](../engine/game_physics/tests/assembly.rs) does the same with a second machine, a four-wheeler described only by [quad.ron](../engine/game_physics/fixtures/quad.ron).
+
+| Four-wheeler | Measured | By hand |
+| --- | --- | --- |
+| Weight on all springs, and on the rear axle | 4120 and 2219 N | 4120 and 2219 N |
+| The same with 120 kg at the back | 5298 and 3457 N | 5297 and 3459 N |
+| Pulling away on firm ground and on ice | 6.33 and 0.99 m/s² | 5.96 and 1.00 m/s² |
+| Strongest cornering on firm ground and on ice | 0.75 and 0.16 g | At most 0.78 and 0.19 g |
+
+On firm ground it pulls harder than the formula, which leaves out that the back end goes down and takes more weight.
+
 The drop, slide, bounce, thin wall, slope, step and platform cases are in [drop.rs](../engine/game_physics/tests/drop.rs) and [contacts.rs](../engine/game_physics/src/contacts.rs).
 
 ## The same route on snow, ice and firm ground

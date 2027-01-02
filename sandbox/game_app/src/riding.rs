@@ -97,12 +97,11 @@ mod tests {
     use super::*;
     use bevy::time::TimeUpdateStrategy;
     use game_core::{BodyKind, BoxSize};
-    use game_physics::{Ground, GroundCover, SimulationPlugin};
+    use game_physics::{Ground, GroundCover, Payload, SimulationPlugin};
     use std::time::Duration;
 
-    /// Speed after two seconds and after a long run at full throttle. Every machine starts as
-    /// the starter at speed, so this also covers changing the model of a live machine.
-    fn run(kind: SledKind, loose: f32) -> [f32; 2] {
+    /// A machine with its rider on a wide plain.
+    fn ride(loose: f32) -> (App, Entity, Entity) {
         let mut app = App::new();
         app.add_plugins((
             MinimalPlugins,
@@ -134,6 +133,13 @@ mod tests {
                 Transform::from_xyz(0., 0.1, 1200.),
             ))
             .id();
+        (app, rider, sled)
+    }
+
+    /// Speed after two seconds and after a long run at full throttle. Every machine starts as
+    /// the starter at speed, so this also covers changing the model of a live machine.
+    fn run(kind: SledKind, loose: f32) -> [f32; 2] {
+        let (mut app, _, sled) = ride(loose);
         let drive = |app: &mut App, throttle, seconds: usize| {
             app.world_mut()
                 .get_mut::<Snowmobile>(sled)
@@ -155,6 +161,42 @@ mod tests {
         };
         assert!(rest.abs() < 0.5, "{kind:?} kept {rest} m/s");
         [drive(&mut app, 1., 2), drive(&mut app, 1., 28)]
+    }
+
+    #[test]
+    fn cargo_slows_the_machine_through_a_change_of_rider_until_it_is_unloaded() {
+        let (mut app, rider, sled) = ride(0.);
+        // Mount, drive for four seconds and step off again. Gives the speed reached.
+        let trip = |app: &mut App| {
+            let steps = |app: &mut App, throttle, seconds: usize| {
+                let mut machine = app.world_mut().get_mut::<Snowmobile>(sled).unwrap();
+                machine.throttle = throttle;
+                for _ in 0..seconds * 60 {
+                    app.update();
+                }
+            };
+            let hand = |app: &mut App, to| {
+                let mut machine = app.world_mut().get_mut::<Snowmobile>(sled).unwrap();
+                machine.hand_over(to);
+            };
+            hand(app, Some(rider));
+            steps(app, 0., 2);
+            steps(app, 1., 4);
+            let speed = app.world().get::<Snowmobile>(sled).unwrap().speed;
+            hand(app, None);
+            steps(app, 0., 12);
+            speed
+        };
+        let empty = trip(&mut app);
+        let cargo = Payload::new(150., Vec3::new(0., 0.7, 0.8)).unwrap();
+        app.world_mut().entity_mut(sled).insert(cargo);
+        let loaded = [trip(&mut app), trip(&mut app)];
+        assert_eq!(app.world().get::<Payload>(sled), Some(&cargo));
+        app.world_mut().entity_mut(sled).remove::<Payload>();
+        let after = trip(&mut app);
+        println!("after 4 s: {empty:.2} m/s empty, {loaded:.2?} loaded, {after:.2} unloaded");
+        assert!(loaded[0] < empty * 0.93 && (loaded[0] - loaded[1]).abs() < 0.1);
+        assert!((after - empty).abs() < 0.1);
     }
 
     #[test]

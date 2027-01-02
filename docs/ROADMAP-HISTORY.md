@@ -124,6 +124,14 @@ Finished checkpoints and what was verified at the time. Open this only to look u
 
 ## Physics validation
 
+- [x] **M4.02** Load a machine with cargo and unload it again. [Payload](../engine/game_physics/src/vehicle/payload.rs) changes weight, balance and turning, and removing it restores them.
+
+**M4.02 verification.** On Windows, tests compare the springs with values worked out by hand. In Winter Valley's setup, the Spitfire reached 22.2 m/s empty and 17.1 m/s with 150 kg, also after getting off and on, and 22.2 m/s again without it. No cargo exists in the game yet.
+
+- [x] **M3.02** Build a second machine from the same suspension and contact parts: a four-wheeler with its own size and tuning, described by one file. See [forces against formulas](PHYSICS_BASELINE.md#forces-against-formulas).
+
+**M3.02 verification.** On Windows, its spring forces, pull and cornering match values worked out by hand, and it drives beside the tracked machine in one world. It is a test fixture. No game has it.
+
 - [x] **M5.02** Compare firm ground, packed snow, deep snow and ice on the same route, limit sinking and check that the drawn snow follows the physics. Numbers are in the [physics baseline](PHYSICS_BASELINE.md#the-same-route-on-snow-ice-and-firm-ground).
 
 **M5.02 verification.** On Windows, all workspace checks passed. Ice needs 16.5 m to reach 8 m/s and 13.2 m to stop, firm ground 5.3 m and 5.9 m. The machine never sinks below 47 cm, and the drawn rut matched the physical one at 1,587 points. Only tests were added.
