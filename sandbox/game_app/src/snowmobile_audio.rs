@@ -593,7 +593,7 @@ mod tests {
 
     #[test]
     fn validates_persistent_settings() {
-        assert!(AudioSettings::load("../../config/audio.ron").is_ok());
+        assert!(AudioSettings::load("../../config/audio.default.ron").is_ok());
 
         for value in [f32::NAN, f32::INFINITY, -0.1, 1.1] {
             assert!(

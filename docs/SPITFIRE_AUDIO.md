@@ -93,8 +93,9 @@ intended output device.
 Master and music sliders save to the Git-ignored `saves/audio.ron`. Only these
 two gains override the shared defaults on startup. Drag a slider or hover
 and press Left/Right. Changes apply immediately and save on release; save failures
-are shown beside the value. The other gains can be edited in `config/audio.ron`
-and take effect after restart. `master`, `startup`, `idle`, `medium` and
+are shown beside the value. The other gains can be edited in `config/audio.default.ron`
+and take effect after restart. To try other gains without sharing them, copy that file to the
+Git-ignored `config/audio.ron`, which then replaces it on this computer. `master`, `startup`, `idle`, `medium` and
 `full_throttle` accept finite gains from 0 to 1. The default master is 0.8; layer
 gains are 0.55, 0.25, 0.8 and 0.9 respectively. Values persist in the RON file like
 other game settings. Including these defaults, steady idle is about 6.5 dB quieter

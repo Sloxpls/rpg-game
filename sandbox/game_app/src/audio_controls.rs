@@ -9,8 +9,18 @@ use std::path::PathBuf;
 
 const LOCAL_AUDIO: &str = "saves/audio.ron";
 
+/// The tracked defaults, unless this computer has its own untracked copy of them.
+fn shared_gains(folder: &str) -> String {
+    let own = format!("{folder}/audio.ron");
+    if std::path::Path::new(&own).exists() {
+        own
+    } else {
+        format!("{folder}/audio.default.ron")
+    }
+}
+
 pub(super) fn load_settings() -> Result<AudioSettings, String> {
-    let mut settings = AudioSettings::load("config/audio.ron")?;
+    let mut settings = AudioSettings::load(&shared_gains("config"))?;
     apply_volumes(&mut settings, LOCAL_AUDIO);
     Ok(settings)
 }
@@ -242,6 +252,17 @@ fn adjust(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn tracked_defaults_load_without_a_private_copy() {
+        assert!(AudioSettings::load("../../config/audio.default.ron").is_ok());
+        let folder = std::env::temp_dir().join(format!("shared-gains-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).unwrap();
+        let name = folder.to_str().unwrap();
+        assert!(shared_gains(name).ends_with("audio.default.ron"));
+        std::fs::write(folder.join("audio.ron"), "()").unwrap();
+        assert!(shared_gains(name).ends_with("/audio.ron"));
+        std::fs::remove_dir_all(folder).unwrap();
+    }
     #[test]
     fn local_volume_preserves_shared_engine_gains() {
         let path = std::env::temp_dir().join(format!("volume-override-{}.ron", std::process::id()));
