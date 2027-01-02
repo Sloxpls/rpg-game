@@ -33,7 +33,7 @@ What to do next. Finished work is in the [history](ROADMAP-HISTORY.md) and open 
 | M1 | [Workspace and consumer boundaries](ROADMAP-HISTORY.md#m1-workspace-and-consumer-boundaries) | M1.01–M1.18 verified. All three apps share asset lookup and replica poses. See the [task guides](../AGENTS.md). |
 | M2 | [Physics validation](#m2-through-m5-simulation) | Extend phase 3 with measurements and missing cases. |
 | M3 | Reusable mechanics | Compare with current winter driving. Requires M2 evidence. |
-| M4 | Object definitions and characters | Build from 4, 6, 7 and 11. |
+| M4 | Object definitions and characters | [Blender rider](ROADMAP-HISTORY.md#phase-8) authored. Runtime integration remains open. Build from 4, 6, 7, 8 and 11. |
 | M5 | Terrain and traction | 6.02–6.04 unlock 1.12. See 9 and 16 for test scenes. |
 | M6 | [Presentation and shared gameplay](#m6-through-m9-products-and-tools) | V0.1.4e verified Blender sled presentation. [Phase 10](ROADMAP-HISTORY.md#phase-10) verified the shared sky, weather and snowmobile headlight locally. Select from 5, 7–13 as real game slices need them. |
 | M7 | Saves and networked simulation | 14 and [MP](#phase-mp). MP.10 and MP.13 verified locally, including returning guests with their gear, money and sleds. MP.04 remains open before MP.09. |

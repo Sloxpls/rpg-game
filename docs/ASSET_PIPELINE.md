@@ -89,6 +89,16 @@ Add `depth_map_texture: Some("brick_depth")` and optionally `parallax_depth_scal
 
 Parallax changes the texture lookup, not vertex positions, silhouettes, collision, shadows or the actual depth buffer. Very oblique views, face edges and intersecting surfaces can show stretching or discontinuities, and depth-dependent effects such as SSAO can disagree with the apparent surface. Prefer normal-only or geometric detail when these limitations matter. Do not use a material depth map for navigable terrain: the paired terrain mesh and collision work belongs to 6.02–6.04. See [decision 010](decisions/010-surface-depth.md).
 
+## Blender rider
+
+Open [winter_valley_rider.blend](../art/characters/winter_valley_rider.blend) in Blender 5.2. The **Rider Workshop** scene contains the humanoid rig and named actions. Use the timeline markers to preview a clip. **Spitfire Rider Fit** previews the seated loop on the stock sled at its game scale and forward offset.
+
+The rider geometry is original. Synty's Snow Kit was a visual reference for the faceting and winter layering. The fitting scene embeds the repository's existing [Spitfire model](ASSET_SOURCES.md).
+
+Toggle one jacket and one headwear collection in the Outliner. Trousers, gloves and boots have separate collections. Fit new clothes in the armature's rest pose and transfer weights from the garment they replace. Keep the existing bone names and rest transforms so both outfits can use the same animations.
+
+The character uses metres, +Y forward and +Z up. Its locomotion clips run in place. To make a test GLB, select the rig and active outfit meshes in **Rider Workshop**, export the active scene and selected objects, and use **Actions** for animation. The runtime avatar is still procedural.
+
 ## Blender snowmobiles
 
 Winter Valley reads [sled_visual.ron](../config/sled_visual.ron) at startup. The default `Some("spitfire_340")` selects scene 0 in `assets/models/spitfire_340.glb`. Use `None` for a procedural starter. Each vehicle displays its owner’s current model. Git LFS supplies all models. The `saga_440`, `fjell_600` and `korp_850` identifiers select matching GLBs in `assets/models` and driving profiles in `config`. Players do not need Blender.

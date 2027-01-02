@@ -482,6 +482,12 @@ Part of M7. Keep singleplayer offline and simulation on the local host. The prot
 ### Character models and animation
 
 - [x] **8.01** Animate placeholder limbs and torso from movement speed
+- [x] **8.11** Author a standing idle with breathing
+- [x] **8.12** Author an in-place walking loop
+- [x] **8.14** Author an in-place sprinting loop
+- [x] **8.20** Author crouch transitions, idle and walking
+
+The [Blender rider](ASSET_PIPELINE.md#blender-rider) also includes a seated loop fitted to the Spitfire and a second jacket and headwear option for testing the shared rig. The source rig and outfit swaps cover the art side of 8.04 and 8.06. The runtime skeleton contract, outfit selection and animation playback remain open.
 
 ## Phase 9
 
