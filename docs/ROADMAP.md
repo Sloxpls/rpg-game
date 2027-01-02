@@ -4,16 +4,23 @@ What to do next. Finished work is in the [history](ROADMAP-HISTORY.md) and open 
 
 ## Four development branches
 
-Pick one branch per developer. Use [Now](#now) for the shared playtest order and [Phase MP](#phase-mp) for network dependencies. Record each result once under its existing ID. The gameplay ideas below still need design approval.
+Choose one numbered branch per developer. These queues assign existing checkpoint IDs, not new gameplay features. The descriptions and completion criteria below remain authoritative.
 
-| Branch | Start here | Follow-up |
+| Branch | Ordered queue | Backlog candidates (not approved) |
 | --- | --- | --- |
-| [`roadmap/multiplayer`](https://github.com/Sloxpls/rpg-game/tree/roadmap/multiplayer) | Lead V0.1.10 with a second player on the same build. Check repairs, obstacles, protection and both rods. | Compare snow after a blizzard and late join (10.25). Record direct and relayed paths on separate networks (MP.04) before MP.09. |
-| [`roadmap/snowmobiles`](https://github.com/Sloxpls/rpg-game/tree/roadmap/snowmobiles) | Ride the red X routes both ways (V0.1.11) and listen to the Spitfire (V0.1.4h). | Buy and switch sleds as host and guest, then reconnect and compare garage, fuel and damage (V0.1.14). |
-| [`roadmap/fishing-economy`](https://github.com/Sloxpls/rpg-game/tree/roadmap/fishing-economy) | Playtest [WV-FISH-01](BUG_REPORT.md) at 6–10 m. Record catches by depth. | Proposed work builds on dialogue and rumours (V0.1.23–24). Try one village fishing contract, then gear upgrades and reward balancing. |
-| [`roadmap/wildlife-hunting`](https://github.com/Sloxpls/rpg-game/tree/roadmap/wildlife-hunting) | Review [game design](GAME_DESIGN.md) and propose one animal, its tracks and how it reacts to a player. | Proposed work starts with a trackable animal. Agree on multiplayer ownership before adding hunting and coordinate rewards with fishing and economy. |
+| [branch-1](https://github.com/Sloxpls/rpg-game/tree/roadmap/branch-1) | V0.1.10 → V0.1.11 → V0.1.14 → V0.1.4h | Phases 6, 9, 10 |
+| [branch-2](https://github.com/Sloxpls/rpg-game/tree/roadmap/branch-2) | 10.25 → MP.04 → MP.09 → MP.11 → MP.14 | Phase 14 |
+| [branch-3](https://github.com/Sloxpls/rpg-game/tree/roadmap/branch-3) | M6.01 → M8.01 → M8.02 | Phases 7, 8, 11, 12, 13 |
+| [branch-4](https://github.com/Sloxpls/rpg-game/tree/roadmap/branch-4) | M9.01 → M7.02 (after MP.04) | Phases 5, 15, 16 |
 
-Bring in the latest `master` before starting work. Coordinate changes to saves, session messages and shared controls with the other developers before editing them.
+### Parallel work protocol
+
+- On “I'm working on branch N, what's next?”, read AGENTS.md and the latest master roadmap, inspect the assigned branch and open pull requests, then propose the first unfinished, unblocked checkpoint in that queue. Never invent version numbers or take another queue's task without agreement.
+- Before editing, obtain owner approval and open a draft PR for the checkpoint listing its ID, expected files/modules and dependencies. Check other open PRs for overlapping reservations; coordinate before proceeding. A draft PR is a coordination signal, not an atomic lock.
+- Start from a clean working tree, fetch origin, switch to the assigned numbered branch and merge origin/master normally. Preserve existing work; never force push. Work and push only to the assigned branch.
+- If blocked, record the prerequisite and select the next independent checkpoint in the same queue. Backlog candidates are not approved tasks; propose one only after the active queue is exhausted or blocked. Keep IDs stable.
+- Test, commit and push to the assigned branch; mark the PR ready for review with verification evidence. Merge into master only after review, passing required checks and coordination of shared files. Update the roadmap/history through the PR; do not mark untested work complete. Sync master before the next task.
+- New version ranges (including V0.2.x onward) must be defined and assigned by the team before implementation. Existing specialty branches are retained to preserve any work.
 
 ## Now
 
@@ -31,11 +38,11 @@ Bring in the latest `master` before starting work. Coordinate changes to saves, 
 
 ## How we work
 
-1. This file is the single checklist. Select the first open step under [Now](#now). Use the backlog for the detailed IDs. Keep IDs stable. Earlier commits titled M1 and M2 refer to the original camera and debug work, now recorded in phases 1 and 2.
+1. This file is the single checklist. Select the first unblocked open step in your assigned numbered queue; use [Now](#now) for shared playtest priorities. Use the backlog for the detailed IDs. Keep IDs stable. Earlier commits titled M1 and M2 refer to the original camera and debug work, now recorded in phases 1 and 2.
 2. Before implementation, propose one small batch with IDs, scope, dependencies, risks, observable pass conditions and expected cost. Recommend the least expensive suitable model available in the user's environment, reasoning effort and whether a switch would help. Wait for owner approval. Setup, review and planning do not complete implementation checkpoints.
 3. Follow [AGENTS.md](../AGENTS.md) and the [shared Git workflow](DEVELOPMENT.md#shared-git-workflow). Start clean and pull with rebase. Preserve local changes. If blocked, record the prerequisite ID or external condition and what will prove it resolved. Revisit it when available.
 4. Add regression coverage for behavior changes. Run the required checks and relevant smoke tests. Give new issues a stable ID, reproduction steps and a verification goal. Keep failed or untested work open. A passing desktop test cannot prove a headless dependency boundary.
-5. Move a verified step to the history with a short verification note, and keep this file short. Review and stage only the intended changes, commit, pull with rebase, recheck affected changes and push normally. Report the commit, failures and skipped checks. Obtain separate approval for the next batch.
+5. Move a verified step to the history with a short verification note, and keep this file short. Review and stage only the intended changes, commit, synchronize as described in the parallel work protocol, recheck affected changes and push normally. Report the commit, failures and skipped checks. Obtain separate approval for the next batch.
 
 ## Milestones
 
