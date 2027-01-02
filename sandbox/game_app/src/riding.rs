@@ -5,6 +5,9 @@ use game_core::ExternalMotion;
 use game_physics::{DriveVehicles, Vehicle, VehicleControl, VehiclePlugin, VehicleState};
 use game_player::Snowmobile;
 
+/// Local engine may deliver drive torque only after the mount/start sequence.
+#[derive(Resource, Default)]
+pub(crate) struct EngineStartGate(pub(crate) Option<(Entity, Entity)>);
 /// Simulates every `Snowmobile` that no other computer supplies.
 pub struct RidingPlugin([Vehicle; 4]);
 
@@ -54,11 +57,20 @@ fn equip(mut commands: Commands, model: Res<Model>, new: Query<(Entity, Option<&
     }
 }
 
-fn control(mut machines: Query<(&Snowmobile, &mut VehicleControl)>) {
-    for (sled, mut control) in &mut machines {
+fn control(
+    mut machines: Query<(Entity, &Snowmobile, &mut VehicleControl)>,
+    gate: Option<Res<EngineStartGate>>,
+    local: Query<(), With<game_camera::CameraTarget>>,
+) {
+    for (entity, sled, mut control) in &mut machines {
+        let waiting = gate.as_ref().is_some_and(|gate| {
+            sled.rider.is_some_and(|rider| {
+                local.contains(rider) && gate.0 != Some((entity, rider))
+            })
+        });
         *control = VehicleControl {
-            throttle: sled.throttle * (1. - sled.weakness),
-            brake: sled.brake,
+            throttle: if waiting { 0.0 } else { sled.throttle * (1.0 - sled.weakness) },
+            brake: waiting || sled.brake,
             steer: sled.ski_angle,
             lean: sled.lean,
             parked: sled.rider.is_none(),

@@ -6,6 +6,7 @@ mod outfit;
 mod rider;
 mod shape;
 mod sled;
+mod exhaust;
 pub use outfit::{Garment, Headwear, Jacket, Outfit};
 pub use rider::RIDER_MODEL;
 pub use sled::{Imported, SledVisual};
@@ -14,6 +15,7 @@ pub struct AvatarPlugin;
 
 impl Plugin for AvatarPlugin {
     fn build(&self, app: &mut App) {
+        exhaust::install(app);
         app.init_resource::<Outfit>()
             .add_systems(
                 PostUpdate,

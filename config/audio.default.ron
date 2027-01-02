@@ -2,7 +2,7 @@
     master: 1.0,
     music: 0.0,
     effects: 0.028571427,
-    startup: 0.0,
+    startup: 0.25,
     idle: 0.18,
     medium: 0.8,
     full_throttle: 0.9,

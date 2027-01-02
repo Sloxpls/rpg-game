@@ -329,6 +329,7 @@ pub(super) struct Live {
     control: Arc<Shared>,
     rpm: f32,
     clutch: bool,
+    startup_elapsed: f32,
 }
 impl Default for Live {
     fn default() -> Self {
@@ -336,6 +337,7 @@ impl Default for Live {
             control: Arc::new(Shared::new()),
             rpm: 1600.,
             clutch: false,
+            startup_elapsed: 0.0,
         }
     }
 }
@@ -373,6 +375,7 @@ pub(super) fn install(app: &mut App) {
     }
     app.add_audio_source::<SpitfireSource>()
         .init_resource::<Live>()
+        .init_resource::<crate::riding::EngineStartGate>()
         .add_plugins(others::plugin)
         .add_systems(
             Update,
@@ -390,6 +393,7 @@ fn update(
     settings: Res<AudioSettings>,
     mut state: ResMut<EngineState>,
     mut live: ResMut<Live>,
+    mut gate: ResMut<crate::riding::EngineStartGate>,
     mut audio: ResMut<Assets<SpitfireSource>>,
     sleds: Query<(Entity, &Snowmobile), Without<ExternalMotion>>,
     local: Query<(), With<CameraTarget>>,
@@ -401,6 +405,7 @@ fn update(
         .find(|(_, s)| s.rider.is_some_and(|r| local.contains(r)));
     let mounted = sled.and_then(|(e, s)| s.rider.map(|r| (e, r)));
     if mounted != state.mounted {
+        gate.0 = None;
         live.control.write(Input::default());
         for (entity, sink) in &voices {
             if let Some(sink) = sink {
@@ -439,7 +444,15 @@ fn update(
     match state.phase {
         EnginePhase::Off => return,
         EnginePhase::Starting(e) => {
-            if !finished.contains(e) {
+            live.startup_elapsed += time.delta_secs().min(0.1);
+
+            let playing = voices.get(e).ok()
+                .and_then(|(_, sink)| sink)
+                .is_some_and(|sink| !sink.empty());
+
+            if !finished.contains(e)
+                && (live.startup_elapsed < 8.0 || playing)
+            {
                 return;
             }
             commands.entity(e).despawn();
@@ -454,6 +467,7 @@ fn update(
         }
         EnginePhase::Running => {}
     }
+    gate.0 = mounted;
     let Some((_, sled)) = sled else {
         return;
     };
