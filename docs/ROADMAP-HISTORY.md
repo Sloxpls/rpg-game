@@ -88,6 +88,7 @@ The goal was a complete loop for two players over the internet. Each drives to t
 - [x] **M1.09** Shorten what an AI tool reads before a task. Put a task map in `AGENTS.md` and split the roadmap into current work, backlog and history.
 - [x] **M1.10** Split the `gear` code of Winter Valley into separate fishing, upkeep, shop, camp and save modules with few links between them.
 - [x] **M1.11** Split the menu into routes, lobby and looks, and the vehicle simulation into settings, ground, belt, balance and body.
+- [x] **M1.15** Route tasks through five focused guides. Checked all 21 guide links and both sets of skill copies. Root instructions went from 9,525 to 7,418 bytes.
 
 **M1.01 verification on Windows against `f96d0b8`.** All 44 Rust files, the lockfile, configuration, content and assets matched by hash. After normalizing paths, Cargo reported the same nine packages, 14 targets, 14 local dependencies and features. Workspace, architecture, headless and feature checks passed before and after the move. Both runs passed 73 regular tests and all ten desktop probes run separately, including local host and guest windows. Both launchers worked.
 

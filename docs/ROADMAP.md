@@ -14,9 +14,12 @@ What to do next. Finished work is in the [history](ROADMAP-HISTORY.md) and open 
 
 The owner wants a modular engine and games, so that code and assets can be reused and an AI tool only needs to read a small part of the project for one task. Each step below needs its own approval and keeps how the game plays.
 
+- [ ] **M1.16** Split chunk geometry, sky timekeeping and inline tests by responsibility without changing gameplay.
 - [ ] **M1.12** Add a shared asset folder that every game can use. Each game keeps its own special assets.
 - [ ] **M1.13** Move reusable parts of the sky and terrain streaming into the engine.
 - [ ] **M1.14** Share more of the multiplayer code between Winter Valley and the prototypes.
+- [ ] **M1.17** Extend automated checks for the new reuse boundaries.
+- [ ] **M1.18** Verify reuse in an independent game with no Winter Valley dependencies.
 
 ## How we work
 
