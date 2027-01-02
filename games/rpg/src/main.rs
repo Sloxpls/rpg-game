@@ -15,21 +15,26 @@ fn main() -> AppExit {
     }
 }
 
+const ASSETS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/assets");
+
+fn presentation(app: &mut App) -> game_rendering::PresentationPlugin {
+    game_rendering::PresentationPlugin::with_shared_assets(
+        app,
+        ASSETS,
+        concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/shared"),
+    )
+}
+
 fn run() -> Result<AppExit, String> {
-    let assets = concat!(env!("CARGO_MANIFEST_DIR"), "/assets");
     let orbit = OrbitPlugin::load(concat!(env!("CARGO_MANIFEST_DIR"), "/config/camera.ron"))?;
     let display = DisplayPlugin::load(concat!(env!("CARGO_MANIFEST_DIR"), "/config/window.ron"))?;
     let mut app = App::new();
     app.insert_resource(StartMode::parse(std::env::args_os().skip(1))?);
-    let presentation = game_rendering::PresentationPlugin::with_shared_assets(
-        &mut app,
-        assets,
-        concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/shared"),
-    );
+    let presentation = presentation(&mut app);
     app.add_plugins(
         DefaultPlugins
             .set(AssetPlugin {
-                file_path: assets.into(),
+                file_path: ASSETS.into(),
                 ..default()
             })
             .set(display.window(true))
@@ -97,6 +102,54 @@ fn read_keys(keys: Res<ButtonInput<KeyCode>>, mut actions: ResMut<Controls>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // A standalone scene using this game's asset roots without its world or a GPU.
+    #[test]
+    fn standalone_scene_combines_local_and_shared_assets() {
+        use game_core::{BoxSize, SurfaceMaterial, grid::ChunkGrid};
+
+        let mut app = App::new();
+        app.add_plugins(MinimalPlugins);
+        let rendering = presentation(&mut app);
+        app.add_plugins(AssetPlugin {
+            file_path: ASSETS.into(),
+            ..default()
+        })
+        .init_asset::<Image>()
+        .init_asset::<Mesh>()
+        .init_asset::<StandardMaterial>()
+        .add_plugins(rendering);
+        let grid = ChunkGrid::new(12);
+        let blocks = [
+            ("courtyard", [0.27, 0.39, 0.23]),
+            ("stone", [0.53, 0.48, 0.39]),
+            ("snowpack", [0.84, 0.89, 0.96]),
+        ];
+        let entities: Vec<_> = blocks
+            .into_iter()
+            .enumerate()
+            .map(|(i, (id, rgb))| {
+                let at = grid.origin(IVec2::new(i as i32, 0));
+                let entity = app
+                    .world_mut()
+                    .spawn((at, BoxSize(Vec3::ONE), SurfaceMaterial(id.into())))
+                    .id();
+                (entity, rgb)
+            })
+            .collect();
+        app.update();
+        let world = app.world();
+        for (entity, [r, g, b]) in entities {
+            let handle = world
+                .get::<MeshMaterial3d<StandardMaterial>>(entity)
+                .unwrap();
+            let material = world
+                .resource::<Assets<StandardMaterial>>()
+                .get(&handle.0)
+                .unwrap();
+            assert_eq!(material.base_color, Color::srgb(r, g, b));
+        }
+    }
 
     #[test]
     fn window_settings_are_valid() {

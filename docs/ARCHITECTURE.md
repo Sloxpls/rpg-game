@@ -26,7 +26,9 @@ Arrows represent Cargo dependencies. [game_app](../sandbox/game_app/src/main.rs)
 
 The [RPG courtyard](../games/rpg/src/lib.rs) and [snowmobile course](../games/snowmobile/src/lib.rs) each spawn their own scene and publish a `MotionRequest` before the engine resolves capsule movement. The RPG consumes `Actions` for walking and jumping. The snowmobile owns a throttle, steering and brake sample and an acceleration model. Each desktop entry point samples its own keys, selects the chase target and loads its own presentation settings. Their headless builds use the same gameplay plugins with synthetic input and exclude the camera and rendering dependencies.
 
-The prototypes share the [session adapter](../shared/game_sessions/src/lib.rs) for their lobby and host-authoritative actor updates. Each provides a spawn function and interprets the common control sample. Winter Valley retains its existing Bevy adapter. All three use the same Bevy-free worker and pass it their own `SessionProtocol` ID. The [temporary portal](../tools/dev-portal.ps1) launches one game and mode per process.
+The prototypes share the [session adapter](../shared/game_sessions/src/lib.rs) for their lobby and host-authoritative actor updates. Each provides a spawn function and interprets the common control sample. Winter Valley keeps its own actor selection, mounted controls and update order. All three use [replica poses](../shared/game_sessions/src/replica.rs) for host snapshots, sequence checks, initial placement and visual smoothing. Each game gives the Bevy-free worker its own `SessionProtocol` ID. The [temporary portal](../tools/dev-portal.ps1) launches one game and mode per process.
+
+The engine supplies [square grid math](../engine/game_core/src/grid.rs) and [sky geometry](../engine/game_rendering/src/sky.rs). Winter Valley chooses the cell size, streaming radii, clock, weather and shader. Desktop apps choose a local directory and the [shared asset library](ASSET_PIPELINE.md#shared-desktop-assets) before installing the asset plugin.
 
 The sections below describe Winter Valley.
 

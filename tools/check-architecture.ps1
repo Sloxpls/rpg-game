@@ -53,7 +53,11 @@ foreach ($edge in @(
     @('game_rpg', 'game_player'),
     @('game_snowmobile', 'game_rpg'),
     @('game_camera', 'game_snowmobile'),
-    @('game_app', 'game_rpg')
+    @('game_app', 'game_rpg'),
+    @('game_rendering', 'game_world'),
+    @('game_sessions', 'game_player'),
+    @('game_core', 'game_sessions'),
+    @('game_network', 'game_core')
 )) {
     $from, $to = $edge
     try {
@@ -63,6 +67,11 @@ foreach ($edge in @(
         if ($_.Exception.Message -ne "Forbidden local dependency $from -> $to") { throw }
     }
 }
+
+# A Bevy adapter belongs in game_sessions, including when a dependency pulls it in indirectly.
+$transportTree = cargo tree --locked -p game_network --prefix none --edges normal
+if ($LASTEXITCODE -ne 0) { throw 'Transport dependency check failed' }
+if ($transportTree -match '^bevy(_[a-z0-9_]+)? ') { throw 'game_network must stay Bevy-free' }
 
 # A full workspace build unifies Bevy features and can hide an accidental GPU dependency.
 $games = @($packages.name | Where-Object { $class[$_] -eq 'game' } | Sort-Object)
@@ -84,4 +93,4 @@ Test-HeadlessSelection $headlessWorkspace
 foreach ($game in $games) {
     Test-HeadlessSelection @('-p', $game, '--no-default-features')
 }
-Write-Output "Checked $($packages.Count) packages, four forbidden edges and all headless selections."
+Write-Output "Checked $($packages.Count) packages, eight forbidden edges and all headless selections."

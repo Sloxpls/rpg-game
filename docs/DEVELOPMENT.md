@@ -85,7 +85,7 @@ cargo check --locked -p game_app --no-default-features
 
 The [skill sync script](../tools/sync-skills.ps1) keeps the Codex and Claude Code skill copies identical to `tools/codex/skills/`. Run it without `-Check` after editing a skill.
 
-The [architecture script](../tools/check-architecture.ps1) checks local package edges, Avian ownership and headless dependency trees. It also checks that the rule rejects forbidden sample edges. With `-TestHeadless` it runs the workspace packages that omit the desktop and renderer, then each game independently with desktop features disabled. CI uses the same selection. The final command verifies the sandbox desktop build without debug tools. It still enables rendering.
+The [architecture script](../tools/check-architecture.ps1) checks local package edges, Avian ownership, a Bevy-free transport dependency tree and headless dependency trees. It also checks that the rule rejects forbidden sample edges. With `-TestHeadless` it runs the workspace packages that omit the desktop and renderer, then each game independently with desktop features disabled. CI uses the same selection. The final command verifies the sandbox desktop build without debug tools. It still enables rendering.
 
 For a focused edit, select one crate with `cargo test -p game_player` or `cargo test -p game_camera`. The app integration test uses synthetic mouse and keyboard state and exercises plugin ordering, camera-relative motion and player cleanup. It links the application dependencies but needs no display.
 
