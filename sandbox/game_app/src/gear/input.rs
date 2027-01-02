@@ -94,6 +94,12 @@ pub(super) fn input(
     if use_tool
         && !panel.open
         && !machines.carries(player)
+        && let Some((id, _)) = held.filter(|(_, u)| defs.0[&u.kind].fish.is_some())
+    {
+        action = Some(Action::Hold(id));
+    } else if use_tool
+        && !panel.open
+        && !machines.carries(player)
         && let Some((id, _)) = held.filter(|(_, unit)| upkeep::verb(unit.kind).is_some())
     {
         action = Some(Action::Use(id));

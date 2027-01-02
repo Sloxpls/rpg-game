@@ -723,6 +723,26 @@ fn shared_ice_hole_and_independent_catches() {
         )
     });
     tap(&mut g, KeyCode::KeyJ);
+    until(&mut h, &mut g, |h, _| {
+        matches!(
+            h.world().resource::<WorldState>().members[&id].line,
+            Line::Jigged(..)
+        )
+    });
+    // Skip only the long wait. Keep real network delivery and strike windows.
+    {
+        let now = h.world().resource::<Time>().elapsed_secs_f64();
+        let mut camp = h.world_mut().resource_mut::<WorldState>();
+        for (&player, m) in &mut camp.members {
+            match &mut m.line {
+                Line::Waiting(_, deadline, _) | Line::Jigged(_, deadline, _) => {
+                    assert!(*deadline > now + 15.);
+                    *deadline = now + if player == HOST_ID { 2. } else { 0.3 };
+                }
+                _ => panic!("missing line"),
+            }
+        }
+    }
     until(&mut h, &mut g, |_, g| {
         matches!(
             g.world().resource::<WorldState>().members[&id].line,

@@ -1,5 +1,12 @@
 //! The camp at the start: the woodpile, the supply cache and moving items between slots.
-use super::{items::*, places::*, slots, world::*};
+use super::{
+    action::{HOLD, RELEASE},
+    fishing::Line,
+    items::*,
+    places::*,
+    slots,
+    world::*,
+};
 use bevy::prelude::Vec3;
 
 pub(super) mod view;
@@ -52,6 +59,31 @@ impl WorldState {
         }
         let id = (request as u32) >> 8;
         m.success = match (target(at), request as u32) {
+            (_, op) if matches!(op as u8, HOLD | RELEASE) && at.is_finite() => {
+                if !m
+                    .pack
+                    .0
+                    .get(&id)
+                    .is_some_and(|u| defs.0[&u.kind].fish.is_some())
+                {
+                    false
+                } else if op as u8 == RELEASE {
+                    m.pack.0.remove(&id);
+                    if m.line == Line::Holding(id) || matches!(m.line, Line::Landed(..)) {
+                        m.line = Line::Idle;
+                    }
+                    true
+                } else if m.line.active().is_some() {
+                    false
+                } else {
+                    m.line = if m.line == Line::Holding(id) {
+                        Line::Idle
+                    } else {
+                        Line::Holding(id)
+                    };
+                    true
+                }
+            }
             (Some(Target::Wood), 1)
                 if self.logs > 0
                     && m.pack.insert(
@@ -80,12 +112,23 @@ impl WorldState {
             }
             _ => false,
         };
-        m.success
+        m.check_hand();
+        m.success && request as u8 != HOLD
     }
 }
 
 /// Tell the player what came of a request.
 pub fn reply(world: &WorldState, defs: &Catalog, m: &Member, op: u32) -> String {
+    if matches!(op as u8, HOLD | RELEASE) {
+        return match (m.success, op as u8, m.line) {
+            (true, RELEASE, _) => "Fish released",
+            (true, _, Line::Holding(_)) => "Holding fish",
+            (true, _, _) => "Fish put away",
+            (false, HOLD, line) if line.active().is_some() => "Finish fishing first",
+            _ => "Select a fish in your pack",
+        }
+        .into();
+    }
     if m.success {
         "Item moved".into()
     } else {

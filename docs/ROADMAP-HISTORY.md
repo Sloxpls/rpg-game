@@ -21,6 +21,10 @@ The goal was a complete loop for two players over the internet. Each drives to t
 - [x] **V0.1.5** Give lakes an identity and depth, drill holes and catch one species. Make the bite and hook setting feel immediate.
 - [x] **V0.1.6** Add two more species, a village and a shop with fixed prices.
 
+- [x] **V0.1.7** Add trout, char, lake preferences, upgraded fishing gear, 20-60 second waits and the option to display or release a fish.
+
+**V0.1.7 verification.** All 73 active game_app binary tests passed locally, including 200 timed drops with upgraded gear, ownership checks and two players fishing at one hole. The desktop probe skipped ahead to the bite, caught a fish, held it and released it. A Windows cursor positioning warning did not prevent the inventory actions. The 1280 x 720 Vulkan capture shows the held fish. The session carries the held item serial, while saves still store the fish in the pack. Both peers need this build. Long-session balance and play across separate networks remain untested.
+
 **V0.1.1 verification.** On Windows, 100 workspace tests and the architecture, headless and lint checks passed. New tests cover 64 KiB of state, a late guest, 600 ordered commands from two guests and an oversized command that disconnects only its sender. Both local multiplayer window probes and the winter drive passed. The forced public-relay test also passed with both processes on one computer. Two separate networks were not tested with this build. At this step multiplayer equipment lasted only for the session.
 
 **V0.1.2 verification.** On Windows, 103 workspace tests and the architecture, headless, feature and lint checks passed. New tests cover two players mounting one machine in the same frame, choosing the nearest free machine and a rider who disappears. The winter drive covers driving, reverse, parking and remounting. Its positions stayed within 0.1 mm of the previous build and its screenshots differed no more than two runs of that build. Both local multiplayer window probes passed. Multiplayer started on foot without machines until V0.1.3.

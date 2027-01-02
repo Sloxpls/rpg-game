@@ -33,7 +33,7 @@ impl Fish {
         self.min_g > 0
             && self.min_g < self.max_g
             && self.max_g <= PACK
-            && (2.0..=60.).contains(&self.wait_s)
+            && (20.0..=60.).contains(&self.wait_s)
             && (0.5..=5.).contains(&self.strike_s)
             && self.depth.0 >= 0.
             && self.depth.0 < self.depth.1
@@ -56,17 +56,35 @@ impl Fish {
         // Fish can feed below their preferred depth. Retain a meaningful
         // chance there, while keeping deep-water species uncommon in shallows.
         let shallow_weight = (1. - shallower / 2.5).max(0.03);
-        let deep_weight = 0.12 + 0.88 * (-deeper / 2.5).exp();
+        let deep_weight = 0.13 + 0.87 * (-deeper / 2.5).exp();
         self.common * shallow_weight * deep_weight
     }
 }
 
-/// Pick a species for a depth with a roll from 0 to 1.
-fn species(defs: &Catalog, depth: f32, roll: f32) -> Item {
+pub(super) const CARBON: Item = 13;
+pub(super) const GLOW: Item = 14;
+
+// A basin consistently favours one of the two rarer species, even after restart.
+fn favourite(seed: u32, lake: [i32; 2]) -> Item {
+    if chance([seed, lake[0] as u32, lake[1] as u32, 71]) < 0.5 {
+        11
+    } else {
+        12
+    }
+}
+
+fn species(defs: &Catalog, depth: f32, roll: f32, local: Option<Item>, glow: bool) -> Item {
     let fish = || {
-        defs.0
-            .values()
-            .filter_map(|d| Some((d.id, d.fish.as_ref()?.chance(depth))))
+        defs.0.values().filter_map(|d| {
+            let base = d.fish.as_ref()?.chance(depth);
+            let population = if Some(d.id) == local { 3. } else { 1. };
+            let lure = if glow && matches!(d.id, 11 | 12) {
+                2.5
+            } else {
+                1.
+            };
+            Some((d.id, base * population * lure))
+        })
     };
     let mut left = roll * fish().map(|(_, chance)| chance).sum::<f32>();
     let mut last = 0;
@@ -101,6 +119,7 @@ pub struct Hole {
 pub enum Line {
     #[default]
     Idle,
+    Holding(Serial),
     Waiting(usize, f64, Item),
     Jigged(usize, f64, Item),
     Bite(usize, f64, Item),
@@ -131,6 +150,7 @@ pub fn valid(c: &WorldState, defs: &Catalog) -> bool {
         && c.holes.iter().all(|h| Vec2::from(h.point).is_finite())
         && c.members.values().all(|m| match m.line {
             Line::Landed(kind, _) => known(kind),
+            Line::Holding(id) => m.pack.0.get(&id).is_some_and(|u| known(u.kind)),
             line => line
                 .active()
                 .is_none_or(|(i, t, kind)| i < c.holes.len() && t.is_finite() && known(kind)),
@@ -140,7 +160,7 @@ fn has(m: &Member, kind: Item) -> bool {
     m.pack.0.values().any(|v| v.kind == kind && v.condition > 0)
 }
 fn tackle(m: &Member) -> bool {
-    has(m, ROD) && has(m, JIG)
+    (has(m, ROD) || has(m, CARBON)) && (has(m, JIG) || has(m, GLOW))
 }
 fn nearest(holes: &[Hole], p: Vec2) -> Option<usize> {
     holes
@@ -178,7 +198,7 @@ pub(super) fn tool(
     if !jig {
         match kind {
             Some(AUGER) => return placement(c, m, at).map(|_| Input::Drill),
-            Some(ROD | JIG) | None => {}
+            Some(ROD | JIG | CARBON | GLOW) | None => {}
             Some(0) => return Err("Empty slot  /  select your auger or rod"),
             _ => return Err("Select the auger or ice rod to fish"),
         }
@@ -219,6 +239,10 @@ pub fn survey(holes: &mut [Hole], lakes: &mut lakes::Lakes, seed: u32) -> bool {
 }
 
 pub fn advance(m: &mut Member, holes: &[Hole], at: Vec3, now: f64, defs: &Catalog) -> bool {
+    if matches!(m.line, Line::Holding(_)) && !at.is_finite() {
+        m.line = Line::Idle;
+        return true;
+    }
     let Some((i, t, kind)) = m.line.active() else {
         return false;
     };
@@ -233,7 +257,11 @@ pub fn advance(m: &mut Member, holes: &[Hole], at: Vec3, now: f64, defs: &Catalo
             Line::Missed
         } else {
             let strike = defs.0[&kind].fish.as_ref().map_or(1., |f| f.strike_s);
-            Line::Bite(i, now + strike, kind)
+            Line::Bite(
+                i,
+                now + strike + if has(m, CARBON) { 0.45 } else { 0. },
+                kind,
+            )
         };
     } else {
         return false;
@@ -291,15 +319,16 @@ impl WorldState {
             (5, line) if line.active().is_none() && tackle(m) => {
                 let Some(i) = near else { return false };
                 let depth = lakes::depth(self.seed, self.holes[i].point.into());
-                let kind = species(defs, depth, roll(i, 1));
+                let local = self.holes[i].lake.map(|lake| favourite(self.seed, lake));
+                let kind = species(defs, depth, roll(i, 1), local, has(m, GLOW));
                 let Some(rules) = fish(kind) else {
                     return false;
                 };
-                let patience = 0.7 + 0.6 * f64::from(roll(i, 2));
-                m.line = Line::Waiting(i, now + rules.wait_s * patience, kind);
+                let wait = (rules.wait_s + 32. * (f64::from(roll(i, 2)) - 0.5)).clamp(20., 60.);
+                m.line = Line::Waiting(i, now + wait, kind);
             }
             (6, Line::Waiting(i, t, kind)) => {
-                m.line = Line::Jigged(i, now + (t - now) * 0.45, kind)
+                m.line = Line::Jigged(i, t - (t - now - 20.).max(0.) * 0.45, kind)
             }
             (7, Line::Bite(i, end, kind))
                 if now < end && tackle(m) && p.distance(self.holes[i].point.into()) <= 1.6 =>
@@ -348,7 +377,13 @@ pub fn hint(c: &WorldState, defs: &Catalog, m: &Member, at: Vec3) -> Option<Stri
     let hole = c.holes[i];
     let lake = hole.lake.map_or_else(
         || "Surveying lake...".into(),
-        |[x, z]| format!("Lake {x}/{z}"),
+        |[x, z]| {
+            let name = defs
+                .0
+                .get(&favourite(c.seed, [x, z]))
+                .map_or("", |d| d.name.as_str());
+            format!("Lake {x}/{z}  {name}")
+        },
     );
     let depth = lakes::depth(c.seed, hole.point.into());
     let tip = match m.line {
@@ -374,6 +409,7 @@ pub fn hint(c: &WorldState, defs: &Catalog, m: &Member, at: Vec3) -> Option<Stri
                 caught.name
             ));
         }
+        Line::Holding(_) => "F   Put away and fish",
         Line::Idle if !tackle(m) => "Need ice rod and jig",
         Line::Idle => "F   Lower jig",
     };

@@ -58,8 +58,11 @@ Press **I** to open the backpack. Near the woodpile or supply cache at the start
 Take the hand auger, ice rod and one jig from the supply cache. New worlds have two rods, so a second angler only needs a rod and jig. Older saves keep their number of rods. The shop sells more. Try the lake east of camp near X 72, Z -86. Park and walk onto flat ice until the depth appears.
 
 - Select the hand auger and **left-click** on the ice when the green ring appears. Move more than 1.6 m from existing holes into at least 0.3 m of water. Select the ice rod and **left-click** to lower the jig and again to strike. **F** still chooses the action for you. Anyone can use a drilled hole.
-- Tap **J** once per drop to attract fish sooner. Watch the lower left corner for the orange **BITE** cue and press **F** at once. You have 1.0 to 1.4 seconds, depending on the species. Striking early or late misses the fish.
+- A bite takes 20 to 60 seconds. Tap **J** once per drop to shorten the wait, down to a minimum of 20 seconds. Watch the lower left corner for the orange **BITE** cue and press **F** at once. You have 0.85 to 1.4 seconds with the basic rod, depending on the species. Striking early or late misses the fish.
 - Depth influences what bites. Pike prefer the shallows down to about 3.5 m and pull hard. Perch give quick taps, most often between 1.5 and 7 m. Whitefish nibble faintly and prefer deeper water. Perch and pike remain possible well below their preferred depths. All three live in the first lake.
+- Brown trout prefer 2.5 to 6 m and Arctic char prefer 8 to 24 m. The surveyed lake label shows which of these species is more common locally.
+- The village sells a glow jig (550 kr) that attracts trout and char and a carbon rod (1,500 kr) that adds 0.45 seconds to the strike window. Working upgrades in your backpack apply automatically and replace the basic gear.
+- On foot, open **I** and **right-click** your fish to hold it up or put it away. You can also **left-click** with the fish selected on the quick bar. Holding it keeps its slot and weight. **Shift + right-click** in your pack permanently releases one fish without payment anywhere on foot.
 - Walk away to stop.
 - Most fish are small. Each fish takes space in the backpack. Its saved weight determines the displayed length. Holes last until the host leaves the world.
 

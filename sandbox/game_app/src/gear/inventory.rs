@@ -178,9 +178,16 @@ pub(super) fn read(
     {
         ui.pointer = Some(p);
         ui.hover = Layout::new(w.size(), true, chest).hit(p);
-        let shift =
-            chest && (keys.pressed(KeyCode::ShiftLeft) || keys.pressed(KeyCode::ShiftRight));
-        return ui.mouse(me, other, &mouse, shift);
+        let shift = keys.pressed(KeyCode::ShiftLeft) || keys.pressed(KeyCode::ShiftRight);
+        if mouse.just_pressed(MouseButton::Right) && ui.drag.is_none() {
+            let (id, _) = me.pack.first(ui.hover.filter(|&slot| slot < SLOTS)?)?;
+            return Some(if shift {
+                Action::Release(id)
+            } else {
+                Action::Hold(id)
+            });
+        }
+        return ui.mouse(me, other, &mouse, chest && shift);
     }
     ui.drag = None;
     None

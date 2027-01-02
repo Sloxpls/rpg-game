@@ -22,11 +22,11 @@ fn drill_again_after_landing_and_changing_lakes() {
     .into_iter()
     .enumerate()
     {
-        let now = index as f64 * 20.;
+        let now = index as f64 * 65.;
         for (op, t) in [
             (Input::Drill, now),
             (Input::Lower, now + 0.1),
-            (Input::Strike, now + 12.),
+            (Input::Strike, now + 61.),
         ] {
             advance(c.members.get_mut(&ID).unwrap(), &c.holes, at, t, &defs);
             seq += 1;
@@ -67,13 +67,13 @@ fn host_checks_ice_gear_distance_time_and_capacity() {
     assert!(tick(&mut c, AT + Vec3::X * 4., 1.1));
     assert_eq!(c.members[&ID].line, Line::Idle);
     send(&mut c, Input::Lower, 11, AT, 2.);
-    tick(&mut c, AT, 14.);
-    tick(&mut c, AT, 17.);
+    tick(&mut c, AT, 62.);
+    tick(&mut c, AT, 65.);
     assert_eq!(c.members[&ID].line, Line::Missed);
-    send(&mut c, Input::Lower, 12, AT, 18.);
-    tick(&mut c, AT, 30.);
-    assert!(send(&mut c, Input::Strike, 13, AT, 30.1));
-    assert!(!send(&mut c, Input::Strike, 13, AT, 30.1));
+    send(&mut c, Input::Lower, 12, AT, 66.);
+    tick(&mut c, AT, 126.);
+    assert!(send(&mut c, Input::Strike, 13, AT, 126.1));
+    assert!(!send(&mut c, Input::Strike, 13, AT, 126.1));
     assert_eq!(c.next, 16);
     let caught = c.members[&ID].pack.0[&15];
     assert_eq!(c.members[&ID].line, Line::Landed(caught.kind, caught.grams));
@@ -86,9 +86,9 @@ fn host_checks_ice_gear_distance_time_and_capacity() {
         .get_mut(&15)
         .unwrap()
         .grams = PACK - 5165;
-    send(&mut c, Input::Lower, 14, AT, 31.);
-    tick(&mut c, AT, 43.);
-    assert!(!send(&mut c, Input::Strike, 15, AT, 43.1));
+    send(&mut c, Input::Lower, 14, AT, 127.);
+    tick(&mut c, AT, 187.);
+    assert!(!send(&mut c, Input::Strike, 15, AT, 187.1));
     assert_eq!(c.members[&ID].line, Line::Full);
     assert_eq!(c.next, 16);
     assert!(c.valid(&defs));
@@ -97,7 +97,8 @@ fn host_checks_ice_gear_distance_time_and_capacity() {
 fn depth_decides_the_species_and_big_fish_are_rare() {
     let defs = Catalog::load("../../content/items.ron").unwrap();
     let share = |depth: f32, kind: Item| {
-        let caught = (0..1000).filter(|i| species(&defs, depth, *i as f32 / 1000.) == kind);
+        let caught =
+            (0..1000).filter(|i| species(&defs, depth, *i as f32 / 1000., None, false) == kind);
         caught.count() as f32 / 1000.
     };
     let (perch, pike, whitefish) = (5, 9, 10);
@@ -174,13 +175,102 @@ fn repeated_drops_in_deep_water_offer_all_species() {
     );
 }
 #[test]
+fn upgraded_tackle_and_lake_affinity_change_the_catch() {
+    let defs = Catalog::load("../../content/items.ron").unwrap();
+    let seed = crate::wilds::DEFAULT_SEED;
+    let lakes: Vec<_> = (0..100).map(|x| favourite(seed, [x, 7])).collect();
+    for (kind, depth) in [(11, 4.), (12, 12.)] {
+        assert!(lakes.contains(&kind));
+        let count = |local, glow| {
+            (0..1000)
+                .filter(|n| species(&defs, depth, *n as f32 / 1000., local, glow) == kind)
+                .count()
+        };
+        assert!(count(Some(kind), false) > count(None, false));
+        assert!(count(Some(kind), true) > count(Some(kind), false));
+    }
+    let mut c = WorldState::fresh(&defs);
+    let mut m = Member::default();
+    for kind in [CARBON, GLOW] {
+        assert!(m.pack.insert(
+            &defs,
+            PACK,
+            c.next,
+            Instance::new(kind, defs.0[&kind].grams)
+        ));
+        c.next += 1;
+    }
+    c.members.insert(ID, m);
+    c.holes.push(Hole {
+        point: AT.xz().to_array(),
+        lake: Some([1, 2]),
+    });
+    for n in 0..200 {
+        let seq = n * 3 + 1;
+        let now = f64::from(n) * 70.;
+        c.fish(&defs, ID, AT, Action::Fish(Input::Lower).request(seq), now);
+        let (_, t, kind) = c.members[&ID].line.active().unwrap();
+        assert!((20.0..=60.).contains(&(t - now)));
+        c.fish(
+            &defs,
+            ID,
+            AT,
+            Action::Fish(Input::Jig).request(seq + 1),
+            now,
+        );
+        let m = c.members.get_mut(&ID).unwrap();
+        let (_, jigged, _) = m.line.active().unwrap();
+        assert!(jigged >= now + 20. && jigged <= t);
+        assert!(!advance(m, &c.holes, AT, jigged - 0.01, &defs));
+        assert!(advance(m, &c.holes, AT, jigged, &defs));
+        let (_, end, _) = m.line.active().unwrap();
+        assert!(
+            (end - jigged - defs.0[&kind].fish.as_ref().unwrap().strike_s - 0.45).abs() < 0.00001
+        );
+        assert!(advance(m, &c.holes, AT, end, &defs));
+    }
+}
+
+#[test]
+fn held_catch_stays_unique_and_only_its_owner_can_release_it() {
+    let defs = Catalog::load("../../content/items.ron").unwrap();
+    let mut c = WorldState::fresh(&defs);
+    let mut m = Member::default();
+    let serial = c.next;
+    assert!(m.pack.insert(&defs, PACK, serial, Instance::new(12, 765)));
+    c.next += 1;
+    c.members.insert(ID, m);
+    c.members.insert(ID + 1, Member::default());
+    assert!(!c.carry(&defs, ID + 1, AT, Action::Release(serial).request(1)));
+    assert!(!c.carry(&defs, ID, AT, Action::Hold(serial).request(1)));
+    assert_eq!(c.members[&ID].line, Line::Holding(serial));
+    assert_eq!(
+        crate::gear::session::decode(&crate::gear::session::encode(&c), &defs),
+        Some(c.clone())
+    );
+    assert!(c.carry(&defs, ID, LOCKER, Action::Store(serial).request(2)));
+    assert_eq!(c.members[&ID].line, Line::Idle);
+    assert!(c.carry(&defs, ID, LOCKER, Action::Take(serial).request(3)));
+    assert!(c.carry(&defs, ID, LOCKER, Action::Take(2).request(4)));
+    assert!(!c.carry(&defs, ID, AT, Action::Release(2).request(5)));
+    c.carry(&defs, ID, AT, Action::Hold(serial).request(6));
+    assert!(c.carry(&defs, ID, AT, Action::Release(serial).request(7)));
+    assert!(!c.carry(&defs, ID, AT, Action::Release(serial).request(7)));
+    let m = &c.members[&ID];
+    assert_eq!(m.line, Line::Idle);
+    assert_eq!(m.money, 0);
+    assert!(!m.pack.0.contains_key(&serial));
+    assert!(c.valid(&defs));
+}
+
+#[test]
 fn invalid_fish_settings_fail_loading() {
     let path = std::env::temp_dir().join(format!("perch-{}.ron", std::process::id()));
     let data = include_str!("../../../../../content/items.ron");
     for invalid in [
         data.replace("1.4", "0.0"),
         data.replace("1350", "10"),
-        data.replace("wait_s: 6.0", "wait_s: NaN"),
+        data.replace("wait_s: 36.0", "wait_s: NaN"),
         data.replace("(1.5, 7.0)", "(7.0, 1.5)"),
         data.replace("sell: 90", "sell: 0"),
         data.replace("buy: Some(700)", "buy: Some(0)"),

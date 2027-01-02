@@ -79,3 +79,13 @@ impl WorldState {
                 .all(|m| m.pack.valid(defs, PACK) && m.money <= shop::PURSE)
     }
 }
+
+impl Member {
+    pub(super) fn check_hand(&mut self) {
+        if let Line::Holding(id) = self.line
+            && !self.pack.0.contains_key(&id)
+        {
+            self.line = Line::Idle;
+        }
+    }
+}

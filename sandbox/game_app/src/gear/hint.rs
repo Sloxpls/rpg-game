@@ -53,10 +53,15 @@ pub(super) fn draw(
     let mut line = String::from("I   Backpack");
     if let Some((_, u)) = me.pack.first(panel.ui.selected) {
         let _ = write!(line, "   /   {}", defs.0[&u.kind].name);
-        if matches!(u.kind, fishing::AUGER | fishing::ROD | fishing::JIG)
-            && !machines.carries(player)
+        if matches!(
+            u.kind,
+            fishing::AUGER | fishing::ROD | fishing::JIG | fishing::CARBON | fishing::GLOW
+        ) && !machines.carries(player)
         {
             line.push_str("   LMB  Use");
+        }
+        if defs.0[&u.kind].fish.is_some() && !machines.carries(player) {
+            line.push_str("   LMB  Hold / stow");
         }
         if let Some(verb) = upkeep::verb(u.kind).filter(|_| !machines.carries(player)) {
             let _ = write!(line, " {}%   LMB  {verb}", u.condition);

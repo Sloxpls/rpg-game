@@ -16,6 +16,7 @@ mod save;
 mod session;
 mod shop;
 mod slots;
+mod trophy;
 pub(crate) mod upkeep;
 pub(crate) mod world;
 
@@ -55,6 +56,7 @@ impl Plugin for GearPlugin {
                     hint::spawn,
                     upkeep::view::spawn,
                     fishing::view::spawn,
+                    trophy::spawn,
                     grid::load,
                 ),
             )
@@ -74,6 +76,7 @@ impl Plugin for GearPlugin {
                     upkeep::view::draw,
                     fishing::view::holes,
                     fishing::view::rods,
+                    trophy::draw,
                     grid::draw,
                     fishing::view::preview,
                 )

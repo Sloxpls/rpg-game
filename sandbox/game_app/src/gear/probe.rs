@@ -17,6 +17,7 @@ fn ice_fishing_window() {
           mut players: Query<&mut Transform, With<game_core::Player>>,
           world: Option<ResMut<WorldState>>,
           defs: Res<Catalog>,
+          time: Res<Time>,
           mut mouse: ResMut<ButtonInput<MouseButton>>,
           mut w: Single<&mut Window>| {
             if *frame >= 100 {
@@ -42,10 +43,10 @@ fn ice_fishing_window() {
                     }
                     players.single_mut().unwrap().translation = Vec3::new(72., -4., -86.);
                 }
-                120 | 135 | 370 => {
+                120 | 135 | 350 => {
                     mouse.press(MouseButton::Left);
                 }
-                121 | 136 | 371 => {
+                121 | 136 | 351 => {
                     mouse.release(MouseButton::Left);
                 }
                 130 => {
@@ -56,6 +57,40 @@ fn ice_fishing_window() {
                 }
                 150 => {
                     keys.press(KeyCode::KeyJ);
+                }
+                395 | 425 => {
+                    keys.press(KeyCode::KeyI);
+                }
+                396 | 426 => {
+                    keys.release(KeyCode::KeyI);
+                }
+                400 | 430 => {
+                    let grid = inventory::Layout::new(w.size(), true, false);
+                    w.set_cursor_position(Some(grid.pos(9) + Vec2::splat(grid.cell / 2.)));
+                    if *frame == 430 {
+                        keys.press(KeyCode::ShiftLeft);
+                    }
+                    mouse.press(MouseButton::Right);
+                }
+                401 | 431 => {
+                    mouse.release(MouseButton::Right);
+                    keys.release(KeyCode::ShiftLeft);
+                }
+                407 => {
+                    keys.press(KeyCode::Escape);
+                }
+                408 => {
+                    keys.release(KeyCode::Escape);
+                }
+                300 => {
+                    // Advance to the bite without rendering thousands of waiting frames.
+                    let mut world = world.unwrap();
+                    let m = world.members.get_mut(&HOST_ID).unwrap();
+                    let fishing::Line::Jigged(_, deadline, _) = &mut m.line else {
+                        panic!("missing jig")
+                    };
+                    assert!(*deadline >= 20.);
+                    *deadline = time.elapsed_secs_f64() + 0.45;
                 }
                 151 => {
                     keys.release(KeyCode::KeyJ);
@@ -78,20 +113,23 @@ fn ice_fishing_window() {
                     .spawn(Screenshot::primary_window())
                     .observe(save_to_disk("target/drill.png"));
             }
-            if matches!(*frame, 180 | 335 | 390) {
+            if matches!(*frame, 180 | 335 | 390 | 418) {
                 let line = world.unwrap().members[&HOST_ID].line;
                 assert!(matches!(
                     (*frame, line),
                     (180, fishing::Line::Jigged(..))
                         | (335, fishing::Line::Bite(..))
                         | (390, fishing::Line::Landed(..))
+                        | (418, fishing::Line::Holding(_))
                 ));
                 println!("Fishing {} {line:?}", *frame);
                 commands
                     .spawn(Screenshot::primary_window())
                     .observe(save_to_disk(format!("target/fishing-{}.png", *frame)));
-            }
-            if *frame == 410 {
+            } else if *frame == 450 {
+                let m = &world.unwrap().members[&HOST_ID];
+                assert_eq!(m.line, fishing::Line::Idle);
+                assert!(m.pack.first(9).is_none());
                 exit.write(AppExit::Success);
             }
         },

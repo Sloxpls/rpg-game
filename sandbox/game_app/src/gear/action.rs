@@ -19,6 +19,8 @@ pub enum Action {
     Use(Serial),
     Buy(Item),
     Sell(Serial),
+    Hold(Serial),
+    Release(Serial),
     /// Sell every fish in the backpack.
     SellAll,
 }
@@ -28,6 +30,8 @@ pub const USE: u8 = 153;
 pub const BUY: u8 = 154;
 pub const SELL: u8 = 155;
 pub const SELL_ALL: u8 = 156;
+pub const HOLD: u8 = 157;
+pub const RELEASE: u8 = 158;
 impl Action {
     pub fn request(self, seq: u32) -> u64 {
         let op = match self {
@@ -37,6 +41,8 @@ impl Action {
             Self::Use(id) => u64::from(USE) | (u64::from(id) << 8),
             Self::Buy(kind) => u64::from(BUY) | (u64::from(kind) << 8),
             Self::Sell(id) => u64::from(SELL) | (u64::from(id) << 8),
+            Self::Hold(id) => u64::from(HOLD) | (u64::from(id) << 8),
+            Self::Release(id) => u64::from(RELEASE) | (u64::from(id) << 8),
             Self::SellAll => u64::from(SELL_ALL),
             Self::Move(id, to, chest) => {
                 (u64::from(id) << 8) | (8 + u64::from(to) + if chest { 72 } else { 0 })
@@ -94,6 +100,8 @@ mod tests {
             (Action::Use(last), Part::Upkeep),
             (Action::Buy(Item::MAX), Part::Shop),
             (Action::Sell(last), Part::Shop),
+            (Action::Hold(last), Part::Camp),
+            (Action::Release(last), Part::Camp),
             (Action::SellAll, Part::Shop),
         ]);
         for (action, expected) in all {

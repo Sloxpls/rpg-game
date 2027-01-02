@@ -8,18 +8,28 @@
     (id: 3, name: "Ice rod", grams: 350, stack: 1, buy: Some(250)),
     (id: 4, name: "Jig", grams: 15, stack: 20, buy: Some(30)),
     (id: 5, name: "Perch", variable_weight: true, grams: 400, stack: 1, fish: Some((
-        min_g: 80, max_g: 1350, wait_s: 6.0, strike_s: 1.4, depth: (1.5, 7.0), common: 1.0,
+        min_g: 80, max_g: 1350, wait_s: 36.0, strike_s: 1.4, depth: (1.5, 7.0), common: 1.0,
         shape: 0.013, bite: "Quick taps", sell: 90,
     ))),
     (id: 6, name: "Fuel can", grams: 4500, stack: 1, buy: Some(150)),
     (id: 7, name: "Drive belt", grams: 850, stack: 1, buy: Some(250)),
     (id: 8, name: "Tool kit", grams: 2000, stack: 1, buy: Some(300)),
     (id: 9, name: "Pike", variable_weight: true, grams: 2000, stack: 1, fish: Some((
-        min_g: 500, max_g: 6000, wait_s: 9.0, strike_s: 1.0, depth: (0.3, 3.5), common: 0.9,
+        min_g: 500, max_g: 6000, wait_s: 46.0, strike_s: 1.0, depth: (0.3, 3.5), common: 0.9,
         shape: 0.0065, bite: "Hard pull", sell: 45,
     ))),
     (id: 10, name: "Whitefish", variable_weight: true, grams: 700, stack: 1, fish: Some((
-        min_g: 250, max_g: 2000, wait_s: 7.5, strike_s: 1.1, depth: (6.0, 30.0), common: 1.2,
+        min_g: 250, max_g: 2000, wait_s: 40.0, strike_s: 1.1, depth: (6.0, 30.0), common: 1.2,
         shape: 0.0095, bite: "Faint nibble", sell: 130,
     ))),
+    (id: 11, name: "Brown trout", variable_weight: true, grams: 920, stack: 1, fish: Some((
+        min_g: 350, max_g: 4200, wait_s: 43.0, strike_s: 0.95, depth: (2.5, 6.0), common: 0.14,
+        shape: 0.011, bite: "Double tug", sell: 185,
+    ))),
+    (id: 12, name: "Arctic char", variable_weight: true, grams: 800, stack: 1, fish: Some((
+        min_g: 250, max_g: 3200, wait_s: 48.0, strike_s: 0.85, depth: (8.0, 24.0), common: 0.10,
+        shape: 0.010, bite: "Line goes slack", sell: 240,
+    ))),
+    (id: 13, name: "Carbon rod", grams: 210, stack: 1, buy: Some(1500)),
+    (id: 14, name: "Glow jig", grams: 18, stack: 20, buy: Some(550)),
 ]
