@@ -114,7 +114,11 @@ fn drive(
         let Ok(place) = sleds.get(parent.parent()) else {
             continue;
         };
-        voice.control.set_korp(kinds.get(parent.parent()).is_ok_and(|kind| *kind == SledKind::Korp));
+        voice.control.set_korp(
+            kinds
+                .get(parent.parent())
+                .is_ok_and(|kind| *kind == SledKind::Korp),
+        );
         voice.follow(place.translation, dt);
         voice.control.write(Input {
             rpm: voice.rpm,
@@ -162,7 +166,11 @@ mod tests {
         world.spawn((Snowmobile::default(), ExternalMotion));
         world.spawn(Snowmobile::ridden_by(friend));
         let theirs = world
-            .spawn((Snowmobile::ridden_by(friend), ExternalMotion, SledKind::Korp))
+            .spawn((
+                Snowmobile::ridden_by(friend),
+                ExternalMotion,
+                SledKind::Korp,
+            ))
             .id();
         let mut ride = |speed: f32, frames: usize| {
             for _ in 0..frames {
