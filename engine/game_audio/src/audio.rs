@@ -99,7 +99,7 @@ pub struct AudioEnginePlugin;
 
 impl Plugin for AudioEnginePlugin {
     fn build(&self, app: &mut App) {
-        app.add_plugins(crate::AudioMixerPlugin)
+        app.add_plugins((crate::AudioMixerPlugin, crate::spatial::plugin))
             .add_systems(Update, report_finished)
             .add_systems(Update, sync_audio.after(update_mixer));
     }

@@ -1,4 +1,5 @@
 // Spitfire sound laboratory v10: one active register, short transitions.
+mod others;
 use super::{AudioSettings, EngineAssets, EnginePhase, EngineState, EngineVoice};
 use bevy::{
     audio::{AddAudioSource, AudioPlayer, AudioSinkPlayback, Decodable, Source},
@@ -372,6 +373,7 @@ pub(super) fn install(app: &mut App) {
     }
     app.add_audio_source::<SpitfireSource>()
         .init_resource::<Live>()
+        .add_plugins(others::plugin)
         .add_systems(
             Update,
             update
@@ -427,7 +429,7 @@ fn update(
             let e = play_tracked_once(
                 &mut commands,
                 assets.startup.clone(),
-                settings.master * settings.startup,
+                settings.loudness() * settings.startup,
             );
             commands.entity(e).insert(EngineVoice);
             state.phase = EnginePhase::Starting(e);
@@ -478,7 +480,7 @@ fn update(
         rpm: live.rpm,
         gas,
         speed: whine_speed,
-        master: settings.master,
+        master: settings.loudness(),
         idle: settings.idle,
         mid: settings.medium,
         full: settings.full_throttle,

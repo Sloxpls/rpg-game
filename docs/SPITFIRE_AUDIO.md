@@ -90,14 +90,19 @@ intended output device.
 
 ## Adjusting the sound
 
-Master and music sliders save to the Git-ignored `preferences/audio.ron`, with the previous version beside it. Only these
-two gains override the shared defaults on startup. Drag a slider or hover
+The master, music and effects sliders save to the Git-ignored `preferences/audio.ron`, with the previous version beside it. Only these
+three gains override the shared defaults on startup. Drag a slider or hover
 and press Left/Right. Changes apply immediately and save on release; save failures
 are shown beside the value. The other gains can be edited in `config/audio.default.ron`
 and take effect after restart. To try other gains without sharing them, copy that file to the
 Git-ignored `config/audio.ron`, which then replaces it on this computer. `master`, `startup`, `idle`, `medium` and
-`full_throttle` accept finite gains from 0 to 1. `master` scales everything and `music` the menu
-theme.
+`full_throttle` accept finite gains from 0 to 1. `master` scales everything, `music` the menu
+theme and `effects` the sounds of the world. A file without `effects` comes from a version whose master volume did not
+reach the music. It is read so that everything stays as loud as it was.
+
+## Other players
+
+You hear the machine of another driver from where it is, fully up to 6 m and not at all from 250 m. In between it is half as loud at twice the distance. Poses on the network carry no throttle, so `snowmobile_audio/hybrid/others.rs` guesses it from how the machine moves. An empty machine is silent.
 
 The medium-only plateau spans normalized audio RPM 0.36–0.72. Equal-power fades
 connect idle and medium over 0.08–0.36 and medium and full over 0.72–0.98. Audio RPM

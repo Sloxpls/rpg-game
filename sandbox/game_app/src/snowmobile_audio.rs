@@ -24,6 +24,9 @@ const CHANNELS: [&str; 7] = [
 pub struct AudioSettings {
     pub master: f32,
     pub music: f32,
+    /// All sounds of the world, such as engines. Files of older versions do not have it.
+    #[serde(default = "missing")]
+    pub effects: f32,
     pub startup: f32,
     pub idle: f32,
     pub medium: f32,
@@ -39,6 +42,7 @@ impl Default for AudioSettings {
         Self {
             master: 0.8,
             music: 0.35,
+            effects: 1.,
             startup: 0.55,
             idle: 0.25,
             medium: 0.8,
@@ -51,7 +55,26 @@ impl Default for AudioSettings {
     }
 }
 
+const MISSING: f32 = -1.;
+fn missing() -> f32 {
+    MISSING
+}
+
 impl AudioSettings {
+    /// How loud the sounds of the world are.
+    pub fn loudness(&self) -> f32 {
+        self.master * self.effects
+    }
+
+    /// The master volume of older versions did not reach the music, so it was the volume of the
+    /// effects. Everything sounds as loud as before.
+    fn upgraded(mut self) -> Self {
+        if self.effects == MISSING {
+            self.effects = std::mem::replace(&mut self.master, 1.);
+        }
+        self
+    }
+
     /// Write this computer's own copy.
     pub fn save(&self, path: &Path) -> Result<(), String> {
         self.validate()?;
@@ -60,11 +83,12 @@ impl AudioSettings {
 
     /// This computer's own copy, or none before the first change.
     pub fn load_own(path: &Path) -> Result<Option<Self>, String> {
-        preferences::load(path, Self::validate)
+        let own = preferences::load(path, |own: &Self| own.clone().upgraded().validate())?;
+        Ok(own.map(Self::upgraded))
     }
 
     pub fn load(path: &str) -> Result<Self, String> {
-        let settings: Self = game_core::read_ron(path)?;
+        let settings = game_core::read_ron::<Self>(path)?.upgraded();
         settings.validate()?;
         Ok(settings)
     }
@@ -73,6 +97,7 @@ impl AudioSettings {
         for (name, value) in [
             ("master", self.master),
             ("music", self.music),
+            ("effects", self.effects),
             ("startup", self.startup),
             ("idle", self.idle),
             ("medium", self.medium),
@@ -264,7 +289,7 @@ fn update_engine(
             let entity = play_tracked_once(
                 &mut commands,
                 assets.startup.clone(),
-                settings.master * settings.startup,
+                settings.loudness() * settings.startup,
             );
 
             commands.entity(entity).insert(EngineVoice);
@@ -285,7 +310,7 @@ fn update_engine(
             commands.entity(entity).despawn();
             reset_mix(&mut mixer);
 
-            mixer.set_immediate(CHANNELS[0], settings.master * settings.idle, 1.0);
+            mixer.set_immediate(CHANNELS[0], settings.loudness() * settings.idle, 1.0);
 
             for (index, channel) in CHANNELS.iter().enumerate() {
                 let voice = play_loop_handle(&mut commands, assets.loops[index].clone(), *channel);
@@ -352,17 +377,17 @@ fn update_engine(
 
     mixer.set(
         CHANNELS[0],
-        settings.master * settings.idle * idle,
+        settings.loudness() * settings.idle * idle,
         0.98 + rpm * 0.16,
     );
 
     mixer.set(
         CHANNELS[1],
-        settings.master * settings.medium * mid,
+        settings.loudness() * settings.medium * mid,
         0.88 + rpm * 0.24,
     );
 
-    let full_gain = settings.master * settings.full_throttle * full;
+    let full_gain = settings.loudness() * settings.full_throttle * full;
 
     mixer.set(
         CHANNELS[2],
@@ -381,13 +406,17 @@ fn update_engine(
         .zip([settings.cvt, settings.track])
         .enumerate()
     {
-        mixer.set(CHANNELS[index + 4], settings.master * level * gain, pitch);
+        mixer.set(
+            CHANNELS[index + 4],
+            settings.loudness() * level * gain,
+            pitch,
+        );
     }
 
     let (gain, pitch) = clutch_idle_mix(sled, rpm);
     mixer.set(
         CHANNELS[6],
-        settings.master * settings.clutch_idle * gain,
+        settings.loudness() * settings.clutch_idle * gain,
         pitch,
     );
 }

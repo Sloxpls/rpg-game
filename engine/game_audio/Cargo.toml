@@ -6,3 +6,7 @@ publish = false
 
 [dependencies]
 bevy = { workspace = true, features = ["audio", "wav", "bevy_asset"] }
+
+[dev-dependencies]
+# The version that Bevy plays sounds with, to check what comes out of it.
+rodio = { version = "0.22.2", default-features = false }

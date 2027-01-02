@@ -41,6 +41,7 @@ fn apply_volumes(settings: &mut AudioSettings, path: &str) {
         Ok(Some(own)) => {
             settings.master = own.master;
             settings.music = own.music;
+            settings.effects = own.effects;
         }
         Ok(None) => {}
         Err(error) => warn!("Ignoring volume settings in {path}: {error}"),
@@ -52,18 +53,14 @@ impl Plugin for AudioControlsPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<AudioSettings>()
             .init_resource::<VolumeControl>()
-            .init_resource::<MusicDrag>()
             .add_systems(OnEnter(Phase::Menu), open)
-            .add_systems(
-                Update,
-                (adjust, adjust_music).chain().run_if(in_state(Phase::Menu)),
-            )
-            .add_systems(OnExit(Phase::Menu), (save, reset_music_drag));
+            .add_systems(Update, adjust.run_if(in_state(Phase::Menu)))
+            .add_systems(OnExit(Phase::Menu), save);
     }
 }
 #[derive(Resource)]
 struct VolumeControl {
-    dragging: bool,
+    dragging: Option<Volume>,
     dirty: bool,
     error: bool,
     path: PathBuf,
@@ -71,31 +68,46 @@ struct VolumeControl {
 impl Default for VolumeControl {
     fn default() -> Self {
         Self {
-            dragging: false,
+            dragging: None,
             dirty: false,
             error: false,
             path: LOCAL_AUDIO.into(),
         }
     }
 }
-#[derive(Component)]
-struct VolumeTrack;
-#[derive(Component)]
-struct VolumeFill;
-#[derive(Component)]
-struct VolumeLabel;
+/// The volumes a player can set, from top to bottom.
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum Volume {
+    Master,
+    Music,
+    Effects,
+}
+impl Volume {
+    const ALL: [Self; 3] = [Self::Master, Self::Music, Self::Effects];
 
-#[derive(Component)]
-struct MusicTrack;
+    fn name(self) -> &'static str {
+        match self {
+            Self::Master => "Master volume",
+            Self::Music => "Music volume",
+            Self::Effects => "Effects volume",
+        }
+    }
 
+    fn of(self, settings: &mut AudioSettings) -> &mut f32 {
+        match self {
+            Self::Master => &mut settings.master,
+            Self::Music => &mut settings.music,
+            Self::Effects => &mut settings.effects,
+        }
+    }
+}
 #[derive(Component)]
-struct MusicFill;
-
+struct VolumeTrack(Volume);
 #[derive(Component)]
-struct MusicLabel;
+struct VolumeFill(Volume);
+#[derive(Component)]
+struct VolumeLabel(Volume);
 
-#[derive(Resource, Default)]
-struct MusicDrag(bool);
 fn open(mut commands: Commands) {
     commands
         .spawn((
@@ -113,72 +125,37 @@ fn open(mut commands: Commands) {
             },
         ))
         .with_children(|root| {
-            root.spawn((
-                VolumeLabel,
-                Text::new("Master volume"),
-                TextFont {
-                    font_size: FontSize::Px(18.),
-                    ..default()
-                },
-                TextColor(Color::WHITE),
-            ));
-            root.spawn((
-                VolumeTrack,
-                RelativeCursorPosition::default(),
-                Node {
-                    width: percent(100),
-                    height: px(32),
-                    padding: UiRect::all(px(4)),
-                    ..default()
-                },
-                BackgroundColor(Color::srgb(0.10, 0.19, 0.29)),
-            ))
-            .with_children(|track| {
-                track.spawn((
-                    VolumeFill,
+            for volume in Volume::ALL {
+                root.spawn((
+                    VolumeLabel(volume),
+                    Text::new(volume.name()),
+                    TextFont {
+                        font_size: FontSize::Px(18.),
+                        ..default()
+                    },
+                    TextColor(Color::WHITE),
+                ));
+                root.spawn((
+                    VolumeTrack(volume),
+                    RelativeCursorPosition::default(),
+                    Node {
+                        width: percent(100),
+                        height: px(32),
+                        padding: UiRect::all(px(4)),
+                        ..default()
+                    },
+                    BackgroundColor(Color::srgb(0.10, 0.19, 0.29)),
+                ))
+                .with_child((
+                    VolumeFill(volume),
                     FocusPolicy::Pass,
                     Node {
-                        width: percent(80),
                         height: percent(100),
                         ..default()
                     },
                     BackgroundColor(Color::srgb(0.55, 0.87, 1.)),
                 ));
-            });
-            root.spawn((
-                MusicLabel,
-                Text::new("Music volume"),
-                TextFont {
-                    font_size: FontSize::Px(18.),
-                    ..default()
-                },
-                TextColor(Color::WHITE),
-            ));
-
-            root.spawn((
-                MusicTrack,
-                RelativeCursorPosition::default(),
-                Node {
-                    width: percent(100),
-                    height: px(32),
-                    padding: UiRect::all(px(4)),
-                    ..default()
-                },
-                BackgroundColor(Color::srgb(0.10, 0.19, 0.29)),
-            ))
-            .with_children(|track| {
-                track.spawn((
-                    MusicFill,
-                    FocusPolicy::Pass,
-                    Node {
-                        width: percent(35),
-                        height: percent(100),
-                        ..default()
-                    },
-                    BackgroundColor(Color::srgb(0.55, 0.87, 1.)),
-                ));
-            });
-
+            }
             root.spawn((
                 Text::new("Drag, or hover + Left / Right"),
                 TextFont {
@@ -205,56 +182,55 @@ fn persist(control: &mut VolumeControl, settings: &AudioSettings) {
 }
 fn save(mut control: ResMut<VolumeControl>, settings: Res<AudioSettings>) {
     persist(&mut control, &settings);
-    control.dragging = false;
+    control.dragging = None;
 }
-#[allow(clippy::too_many_arguments)]
 fn adjust(
     mouse: Res<ButtonInput<MouseButton>>,
     keys: Res<ButtonInput<KeyCode>>,
     mut settings: ResMut<AudioSettings>,
     mut control: ResMut<VolumeControl>,
-    tracks: Query<&RelativeCursorPosition, With<VolumeTrack>>,
-    mut fills: Query<&mut Node, With<VolumeFill>>,
-    mut labels: Query<&mut Text, With<VolumeLabel>>,
+    tracks: Query<(&VolumeTrack, &RelativeCursorPosition)>,
+    mut fills: Query<(&VolumeFill, &mut Node)>,
+    mut labels: Query<(&VolumeLabel, &mut Text)>,
 ) {
-    for cursor in &tracks {
+    let mut now = settings.clone();
+    for (&VolumeTrack(volume), cursor) in &tracks {
         if cursor.cursor_over() && mouse.just_pressed(MouseButton::Left) {
-            control.dragging = true;
+            control.dragging = Some(volume);
         }
-        let mut value = settings.master;
-        if control.dragging
+        let dragging = control.dragging == Some(volume);
+        let old = *volume.of(&mut now);
+        let mut value = old;
+        if dragging
             && mouse.pressed(MouseButton::Left)
             && let Some(position) = cursor.normalized
         {
             value = (position.x + 0.5).clamp(0.0, 1.0);
         }
-        let keyboard = cursor.cursor_over()
-            && (keys.just_pressed(KeyCode::ArrowLeft) || keys.just_pressed(KeyCode::ArrowRight));
-        if keyboard {
-            value = (value
-                + if keys.just_pressed(KeyCode::ArrowRight) {
-                    0.05
-                } else {
-                    -0.05
-                })
-            .clamp(0.0, 1.0);
+        let step = [(KeyCode::ArrowLeft, -0.05), (KeyCode::ArrowRight, 0.05)]
+            .into_iter()
+            .find(|&(key, _)| cursor.cursor_over() && keys.just_pressed(key));
+        if let Some((_, step)) = step {
+            value = (value + step).clamp(0.0, 1.0);
         }
-        if value.is_finite() && value != settings.master {
-            settings.master = value;
+        if value.is_finite() && value != old {
+            *volume.of(&mut now) = value;
+            *volume.of(&mut settings) = value;
             control.dirty = true;
         }
-        if (control.dragging && !mouse.pressed(MouseButton::Left)) || keyboard {
-            control.dragging = false;
+        if (dragging && !mouse.pressed(MouseButton::Left)) || step.is_some() {
+            control.dragging = None;
             persist(&mut control, &settings);
         }
     }
-    for mut fill in &mut fills {
-        fill.width = percent(settings.master * 100.);
+    for (&VolumeFill(volume), mut fill) in &mut fills {
+        fill.width = percent(*volume.of(&mut now) * 100.);
     }
-    for mut label in &mut labels {
+    for (&VolumeLabel(volume), mut label) in &mut labels {
         label.0 = format!(
-            "Master volume  {:.0}%{}",
-            settings.master * 100.,
+            "{}  {:.0}%{}",
+            volume.name(),
+            *volume.of(&mut now) * 100.,
             if control.error { " - Save failed" } else { "" }
         );
     }
@@ -323,6 +299,34 @@ mod tests {
         std::fs::remove_dir_all(folder).unwrap();
     }
     #[test]
+    fn older_files_keep_their_loudness() {
+        let folder = std::env::temp_dir().join(format!("no-effects-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).unwrap();
+        let path = folder.join("audio.ron");
+        std::fs::write(&path, "(master: 0.25, music: 0.5)").unwrap();
+        let read = AudioSettings::load(path.to_str().unwrap()).unwrap();
+        let own = AudioSettings::load_own(&path).unwrap().unwrap();
+        let mut applied = AudioSettings::default();
+        apply_volumes(&mut applied, path.to_str().unwrap());
+        for settings in [read, own, applied] {
+            assert_eq!(settings.loudness(), 0.25);
+            assert_eq!(settings.master * settings.music, 0.5);
+        }
+        std::fs::write(&path, "(master: 0.5, music: 0.5, effects: 0.5)").unwrap();
+        let new = AudioSettings::load(path.to_str().unwrap()).unwrap();
+        assert_eq!((new.master, new.loudness()), (0.5, 0.25));
+        std::fs::remove_dir_all(folder).unwrap();
+    }
+    #[test]
+    fn every_slider_changes_only_its_own_volume() {
+        for volume in Volume::ALL {
+            let mut settings = AudioSettings::default();
+            *volume.of(&mut settings) = 0.123;
+            let values = Volume::ALL.map(|other| *other.of(&mut settings) == 0.123);
+            assert_eq!(values, Volume::ALL.map(|other| other == volume));
+        }
+    }
+    #[test]
     fn slider_drags_clamps_and_persists_all_gains() {
         let path =
             std::env::temp_dir().join(format!("rpg-audio-slider-{}.ron", std::process::id()));
@@ -339,7 +343,7 @@ mod tests {
         let track = app
             .world_mut()
             .spawn((
-                VolumeTrack,
+                VolumeTrack(Volume::Master),
                 RelativeCursorPosition {
                     cursor_over: true,
                     normalized: Some(Vec2::new(-0.25, 0.)),
@@ -381,7 +385,7 @@ fn volume_slider_window() {
         PreUpdate,
         (|mut frame: Local<u32>,
           mut window: Single<&mut Window>,
-          track: Query<&UiGlobalTransform, With<VolumeTrack>>,
+          tracks: Query<(&VolumeTrack, &UiGlobalTransform)>,
           mut mouse: ResMut<ButtonInput<MouseButton>>,
           settings: Res<AudioSettings>,
           mut commands: Commands,
@@ -389,7 +393,9 @@ fn volume_slider_window() {
             *frame += 1;
             match *frame {
                 30 => {
-                    let transform = track.single().unwrap();
+                    let mut tracks = tracks.iter();
+                    let master = |track: &(&VolumeTrack, _)| track.0.0 == Volume::Master;
+                    let (_, transform) = tracks.find(master).unwrap();
                     window
                         .bypass_change_detection()
                         .set_physical_cursor_position(Some(transform.translation.as_dvec2()));
@@ -423,70 +429,4 @@ fn volume_slider_window() {
     );
     app.run();
     std::fs::remove_file(path).unwrap();
-}
-
-#[allow(clippy::too_many_arguments)]
-fn adjust_music(
-    mouse: Res<ButtonInput<MouseButton>>,
-    keys: Res<ButtonInput<KeyCode>>,
-    mut settings: ResMut<AudioSettings>,
-    mut control: ResMut<VolumeControl>,
-    mut drag: ResMut<MusicDrag>,
-    tracks: Query<&RelativeCursorPosition, With<MusicTrack>>,
-    mut fills: Query<&mut Node, With<MusicFill>>,
-    mut labels: Query<&mut Text, With<MusicLabel>>,
-) {
-    for cursor in &tracks {
-        if cursor.cursor_over() && mouse.just_pressed(MouseButton::Left) {
-            drag.0 = true;
-        }
-
-        let mut value = settings.music;
-
-        if drag.0
-            && mouse.pressed(MouseButton::Left)
-            && let Some(position) = cursor.normalized
-        {
-            value = (position.x + 0.5).clamp(0.0, 1.0);
-        }
-
-        let keyboard = cursor.cursor_over()
-            && (keys.just_pressed(KeyCode::ArrowLeft) || keys.just_pressed(KeyCode::ArrowRight));
-
-        if keyboard {
-            value = (value
-                + if keys.just_pressed(KeyCode::ArrowRight) {
-                    0.05
-                } else {
-                    -0.05
-                })
-            .clamp(0.0, 1.0);
-        }
-
-        if value.is_finite() && value != settings.music {
-            settings.music = value;
-            control.dirty = true;
-        }
-
-        if (drag.0 && !mouse.pressed(MouseButton::Left)) || keyboard {
-            drag.0 = false;
-            persist(&mut control, &settings);
-        }
-    }
-
-    for mut fill in &mut fills {
-        fill.width = percent(settings.music * 100.);
-    }
-
-    for mut label in &mut labels {
-        label.0 = format!(
-            "Music volume  {:.0}%{}",
-            settings.music * 100.,
-            if control.error { " - Save failed" } else { "" }
-        );
-    }
-}
-
-fn reset_music_drag(mut drag: ResMut<MusicDrag>) {
-    drag.0 = false;
 }

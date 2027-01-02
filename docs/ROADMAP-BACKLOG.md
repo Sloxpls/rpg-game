@@ -130,12 +130,9 @@ Open ideas and checks from the numbered phases. Loose gameplay ideas are collect
 
 ### Audio foundation
 
-- [ ] **12.02** Play positional 3D sounds
-- [ ] **12.05** Control environmental volume
-- [ ] **12.06** Control effects volume
+- [ ] **12.05** Control environmental volume. Needs sounds of the surroundings first, see 12.08.
 - [ ] **12.07** Choose footsteps by surface
 - [ ] **12.08** Play area ambience
-- [ ] **12.09** Apply distance attenuation
 - [ ] **12.10** Crossfade audio between areas
 - [ ] **12.11** Test indoor and outdoor sound environments
 

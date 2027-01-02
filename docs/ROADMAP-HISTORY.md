@@ -178,6 +178,18 @@ Finished checkpoints and what was verified at the time. Open this only to look u
 
 ## Settings
 
+- [x] **12.06** Control the volume of effects with its own slider. The master volume now also covers the music, and older files keep their loudness.
+
+**12.06 verification.** Tests cover the sliders and older files. The menu fits all tested window sizes.
+
+- [x] **12.09** Fade sounds with distance, down to nothing at a chosen distance.
+
+**12.09 verification.** Checked with and without a sound device. Nobody has judged by ear how far away a machine should be heard.
+
+- [x] **12.02** Play sounds from a place in the world. Other players' snowmobiles use it. See [other players](SPITFIRE_AUDIO.md#other-players).
+
+**12.02 verification.** Tests calculate what the left and the right speaker play at 3, 40 and 200 m and after turning around. Nobody has listened to it in a session with two players.
+
 - [x] **13.03** Choose graphics, fullscreen and VSync under **Settings**. The keys have their own page now.
 
 **13.03 verification.** On Windows with an RTX 3060, a test with a real window switched to Ultra by mouse while the program ran. The program itself started from saved preferences in fullscreen at 3440 × 1440, with Low and without VSync, and closed normally. Switching fullscreen by hand in the menu and a second monitor were not tried. Single values, such as shadows alone, can still only be changed in `config/window.ron`.

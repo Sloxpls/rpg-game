@@ -62,7 +62,9 @@ fn update_music(
         }
 
         if let Some(mut sink) = sink {
-            sink.set_volume(Volume::Linear(settings.music * music.gain));
+            sink.set_volume(Volume::Linear(
+                settings.master * settings.music * music.gain,
+            ));
         }
 
         if !in_menu && music.gain <= 0.0 {
