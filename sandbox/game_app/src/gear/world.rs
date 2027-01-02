@@ -8,6 +8,7 @@ use super::{
     upkeep::Sled,
 };
 use bevy::prelude::*;
+use game_app::avatar::Outfit;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
@@ -21,6 +22,9 @@ pub struct Member {
     pub money: u32,
     #[serde(default)]
     pub line: Line,
+    /// Session appearance. Each player's preference is stored on their own computer.
+    #[serde(default)]
+    pub outfit: Outfit,
 }
 impl Member {
     /// Take a request once. It has failed until its module says otherwise.

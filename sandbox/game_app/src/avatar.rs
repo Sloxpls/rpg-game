@@ -7,7 +7,7 @@ mod outfit;
 mod rider;
 mod shape;
 mod sled;
-pub use outfit::{Garment, Headwear, Jacket, Outfit};
+pub use outfit::{Garment, Headwear, Jacket, Outfit, RemoteOutfit};
 pub use rider::RIDER_MODEL;
 pub use sled::{Imported, SledVisual};
 

@@ -1,4 +1,4 @@
-use super::{Figure, Gait, Garment, Joint, Outfit, sled};
+use super::{Figure, Gait, Garment, Joint, Outfit, RemoteOutfit, sled};
 use crate::SledKind;
 use bevy::{
     asset::LoadState,
@@ -166,6 +166,17 @@ pub(super) struct Clothing {
     garment: Garment,
 }
 
+type Wearers<'w, 's> =
+    Query<'w, 's, (Has<CameraTarget>, Option<&'static RemoteOutfit>), With<Player>>;
+
+fn worn_outfit(owner: Entity, local: Outfit, wearers: &Wearers) -> Outfit {
+    match wearers.get(owner) {
+        Ok((true, _)) => local,
+        Ok((false, Some(outfit))) => outfit.0,
+        _ => Outfit::default(),
+    }
+}
+
 fn garment_visibility(garment: Garment, outfit: Outfit) -> Visibility {
     if garment.worn(outfit) {
         Visibility::Inherited
@@ -176,16 +187,14 @@ fn garment_visibility(garment: Garment, outfit: Outfit) -> Visibility {
 
 pub(super) fn dress(
     outfit: Res<Outfit>,
-    locals: Query<(), With<CameraTarget>>,
+    wearers: Wearers,
     mut parts: Query<(&Clothing, &mut Visibility)>,
 ) {
     for (part, mut visible) in &mut parts {
-        let outfit = if locals.contains(part.owner) {
-            *outfit
-        } else {
-            Outfit::default()
-        };
-        visible.set_if_neq(garment_visibility(part.garment, outfit));
+        visible.set_if_neq(garment_visibility(
+            part.garment,
+            worn_outfit(part.owner, *outfit, &wearers),
+        ));
     }
 }
 
@@ -247,7 +256,7 @@ fn ready(
     bones: Query<(&Name, &ChildOf)>,
     fallback: Query<(), With<Joint>>,
     outfit: Res<Outfit>,
-    locals: Query<(), With<CameraTarget>>,
+    wearers: Wearers,
 ) {
     let scene = event.entity;
     let Ok(parent) = scenes.get(scene) else {
@@ -262,11 +271,7 @@ fn ready(
     };
     let descendants = || children.iter_descendants(scene);
     let owner = parent.parent();
-    let worn = if locals.contains(owner) {
-        *outfit
-    } else {
-        Outfit::default()
-    };
+    let worn = worn_outfit(owner, *outfit, &wearers);
     let mut players = descendants().filter(|entity| animators.contains(*entity));
     let animator = players.next().filter(|_| players.next().is_none());
     let find_bone = |name| {
@@ -494,6 +499,38 @@ fn aim_arm(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn each_rider_shows_only_their_own_garment_choices() {
+        let mut app = App::new();
+        let local = Outfit::default();
+        let remote = Garment::JACKETS[1].select(Garment::HEADWEAR[1].select(local));
+        app.insert_resource(local).add_systems(Update, dress);
+        let alice = app.world_mut().spawn((Player, CameraTarget)).id();
+        let bob = app.world_mut().spawn((Player, RemoteOutfit(remote))).id();
+        let mesh = |app: &mut App, owner, garment| {
+            app.world_mut()
+                .spawn((Clothing { owner, garment }, Visibility::Hidden))
+                .id()
+        };
+        let alice_helmet = mesh(&mut app, alice, Garment::HEADWEAR[0]);
+        let bob_ember = mesh(&mut app, bob, Garment::JACKETS[0]);
+        let bob_fjord = mesh(&mut app, bob, Garment::JACKETS[1]);
+        let bob_beanie = mesh(&mut app, bob, Garment::HEADWEAR[1]);
+        app.update();
+        let visible = |app: &App, entity| *app.world().get::<Visibility>(entity).unwrap();
+        assert_eq!(visible(&app, alice_helmet), Visibility::Inherited);
+        assert_eq!(visible(&app, bob_ember), Visibility::Hidden);
+        assert_eq!(visible(&app, bob_fjord), Visibility::Inherited);
+        assert_eq!(visible(&app, bob_beanie), Visibility::Inherited);
+        app.world_mut()
+            .entity_mut(bob)
+            .insert(RemoteOutfit(Garment::JACKETS[0].select(remote)));
+        app.update();
+        assert_eq!(visible(&app, bob_ember), Visibility::Inherited);
+        assert_eq!(visible(&app, bob_fjord), Visibility::Hidden);
+        assert_eq!(visible(&app, bob_beanie), Visibility::Inherited);
+    }
 
     #[test]
     fn classifies_walking_sprinting_and_crouch_transitions() {

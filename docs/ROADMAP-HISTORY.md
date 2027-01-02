@@ -563,6 +563,7 @@ Part of M7. Keep singleplayer offline and simulation on the local host. The prot
 - [x] **8.02** Load the rigged Ember GLB for Winter Valley players
 - [x] **8.03** Verify skinned joints and Spitfire hand steering
 - [x] **8.06** Open a local Wardrobe with O and mix jackets and headwear on the same live rig
+- [x] **8.25** Show outfit changes to other players and to late joiners. Verified with a headless host and two guests on a real local connection.
 - [x] **8.09** Select named animations from ground contact, speed and mount state
 - [x] **8.10** Crossfade locomotion and seated clips
 - [x] **8.11** Author a standing idle with breathing

@@ -153,6 +153,71 @@ fn connect_pair(mut host: App, mut guest: App) -> (App, App) {
     (host, guest)
 }
 
+#[test]
+fn wardrobe_swaps_reach_the_host_guest_and_late_joiners() {
+    use game_app::{
+        actors::NetworkPlay,
+        avatar::{Headwear, Jacket, Outfit, RemoteOutfit},
+    };
+    use game_network::HOST_ID;
+
+    fn remote_outfit(app: &mut App, player: u64) -> Option<Outfit> {
+        let world = app.world_mut();
+        world
+            .query_filtered::<(&SessionPlayer, &RemoteOutfit), With<RemotePlayer>>()
+            .iter(world)
+            .find_map(|(id, outfit)| (id.0 == player).then_some(outfit.0))
+    }
+
+    let (mut host, mut guest) = connect();
+    let guest_id = guest.world().resource::<NetworkPlay>().local_id;
+    let host_outfit = Outfit {
+        jacket: Jacket::Fjord,
+        headwear: Headwear::Helmet,
+    };
+    let guest_outfit = Outfit {
+        jacket: Jacket::Ember,
+        headwear: Headwear::Beanie,
+    };
+    host.insert_resource(host_outfit);
+    guest.insert_resource(guest_outfit);
+    until(&mut host, &mut guest, |host, guest| {
+        remote_outfit(host, guest_id) == Some(guest_outfit)
+            && remote_outfit(guest, HOST_ID) == Some(host_outfit)
+    });
+
+    let guest_outfit = Outfit {
+        jacket: Jacket::Fjord,
+        ..guest_outfit
+    };
+    guest.insert_resource(guest_outfit);
+    until(&mut host, &mut guest, |host, _| {
+        remote_outfit(host, guest_id) == Some(guest_outfit)
+    });
+
+    let code = host
+        .world()
+        .resource::<Selection>()
+        .session
+        .as_ref()
+        .unwrap()
+        .invite_code()
+        .unwrap();
+    let mut late = app();
+    {
+        let mut menu = late.world_mut().resource_mut::<Selection>();
+        menu.show(Screen::Join);
+        menu.join_code(&code);
+    }
+    until(&mut host, &mut late, |_, late| {
+        guest.update();
+        remote_outfit(late, HOST_ID) == Some(host_outfit)
+            && remote_outfit(late, guest_id) == Some(guest_outfit)
+    });
+    assert_eq!(*host.world().resource::<Outfit>(), host_outfit);
+    assert_eq!(*guest.world().resource::<Outfit>(), guest_outfit);
+}
+
 #[cfg(feature = "debug-tools")]
 #[test]
 fn time_changes_reach_the_host_existing_guests_and_late_guests() {

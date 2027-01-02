@@ -22,6 +22,9 @@ pub struct Outfit {
     pub headwear: Headwear,
 }
 
+#[derive(Component, Clone, Copy, PartialEq, Eq)]
+pub struct RemoteOutfit(pub Outfit);
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Garment {
     Jacket(Jacket),

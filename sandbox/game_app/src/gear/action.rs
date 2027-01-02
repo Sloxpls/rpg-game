@@ -5,6 +5,7 @@ use super::{
     items::{Item, Serial},
 };
 use bevy::prelude::Resource;
+use game_app::avatar::{Headwear, Jacket, Outfit};
 
 #[derive(Clone, Copy)]
 pub enum Action {
@@ -36,6 +37,7 @@ pub enum Action {
     Pickup(Serial),
     /// Sell every fish in the backpack.
     SellAll,
+    Wear(Outfit),
 }
 /// Low command bytes after the 144 that move items.
 pub const SERVICE: u8 = 152;
@@ -55,6 +57,25 @@ pub const SELECT_SLED: u8 = 165;
 pub const TRIAL: u8 = 166;
 pub const REPAIR_MOUNTED: u8 = 167;
 pub const REFUEL_MOUNTED: u8 = 168;
+const WEAR: u8 = 169;
+
+pub(super) fn requested_outfit(command: u64) -> Option<Outfit> {
+    let [WEAR, jacket, headwear, 0] = (command as u32).to_le_bytes() else {
+        return None;
+    };
+    Some(Outfit {
+        jacket: match jacket {
+            0 => Jacket::Ember,
+            1 => Jacket::Fjord,
+            _ => return None,
+        },
+        headwear: match headwear {
+            0 => Headwear::Helmet,
+            1 => Headwear::Beanie,
+            _ => return None,
+        },
+    })
+}
 
 pub fn mounted_service(op: u8) -> bool {
     matches!(op, REPAIR_MOUNTED | REFUEL_MOUNTED)
@@ -87,6 +108,12 @@ impl Action {
             Self::DropFish(id) => u64::from(DROP_FISH) | (u64::from(id) << 8),
             Self::Pickup(id) => u64::from(PICKUP) | (u64::from(id) << 8),
             Self::SellAll => u64::from(SELL_ALL),
+            Self::Wear(outfit) => u64::from(u32::from_le_bytes([
+                WEAR,
+                u8::from(outfit.jacket == Jacket::Fjord),
+                u8::from(outfit.headwear == Headwear::Beanie),
+                0,
+            ])),
             Self::Move(id, to, chest) => {
                 (u64::from(id) << 8) | (8 + u64::from(to) + if chest { 72 } else { 0 })
             }
@@ -106,9 +133,12 @@ pub enum Part {
     Upkeep,
     Dealer,
     Shop,
+    Wardrobe,
 }
 pub fn part(command: u64) -> Part {
-    if (REEL..=PICKUP).contains(&(command as u8)) {
+    if command as u8 == WEAR {
+        Part::Wardrobe
+    } else if (REEL..=PICKUP).contains(&(command as u8)) {
         Part::Catch
     } else if matches!(command as u8, SELECT_SLED | TRIAL) {
         Part::Dealer
@@ -171,11 +201,26 @@ mod tests {
             (Action::DropFish(last), Part::Catch),
             (Action::Pickup(last), Part::Catch),
             (Action::SellAll, Part::Shop),
+            (Action::Wear(Outfit::default()), Part::Wardrobe),
         ]);
         for (action, expected) in all {
             let command = action.request(u32::MAX);
             assert_eq!((command >> 32) as u32, u32::MAX);
             assert_eq!(part(command), expected);
+        }
+    }
+
+    #[test]
+    fn wardrobe_request_preserves_both_slots_and_rejects_unknown_garments() {
+        for jacket in [Jacket::Ember, Jacket::Fjord] {
+            for headwear in [Headwear::Helmet, Headwear::Beanie] {
+                let outfit = Outfit { jacket, headwear };
+                let request = Action::Wear(outfit).request(10);
+                assert_eq!(requested_outfit(request), Some(outfit));
+                assert!(requested_outfit(request | (2 << 8)).is_none());
+                assert!(requested_outfit(request | (2 << 16)).is_none());
+                assert!(requested_outfit(request | (1 << 24)).is_none());
+            }
         }
     }
 }

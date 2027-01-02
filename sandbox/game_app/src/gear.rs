@@ -90,6 +90,7 @@ impl Plugin for GearPlugin {
                 PostUpdate,
                 (
                     session::sync,
+                    session::dress_replicas,
                     dealer::equip,
                     dealer::view::draw,
                     camp::view::draw,

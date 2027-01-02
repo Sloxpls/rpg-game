@@ -2,7 +2,9 @@
 //! A guest sends its request and reads the answer.
 use super::{
     Panel,
-    action::{Part, Request, WORKSHOP, mounted_service, needs_wear, part},
+    action::{
+        Action, Part, Request, WORKSHOP, mounted_service, needs_wear, part, requested_outfit,
+    },
     camp, dealer, fishing,
     items::Catalog,
     save::{SaveFolder, Store, WorldFile},
@@ -11,7 +13,12 @@ use super::{
 };
 use crate::multiplayer::{EQUIPMENT, EquipmentCommands};
 use bevy::prelude::*;
-use game_app::actors::{NetworkPlay, SessionPlayer};
+use game_app::{
+    actors::{NetworkPlay, SessionPlayer},
+    avatar::{Outfit, RemoteOutfit},
+};
+use game_camera::CameraTarget;
+use game_core::Player;
 use game_network::HOST_ID;
 use game_player::Snowmobiles;
 
@@ -101,8 +108,8 @@ pub(super) fn sync(
     defs: Res<Catalog>,
     (mut request, mut panel, mut ledger): (ResMut<Request>, ResMut<Panel>, ResMut<Ledger>),
     (net, mut received): (Option<Res<NetworkPlay>>, ResMut<EquipmentCommands>),
-    (menu, time): (Res<crate::menu::Selection>, Res<Time>),
-    players: Query<(Entity, &Transform, Option<&SessionPlayer>), With<game_core::Player>>,
+    (menu, time, outfit): (Res<crate::menu::Selection>, Res<Time>, Res<Outfit>),
+    players: Query<(Entity, &Transform, Option<&SessionPlayer>), With<Player>>,
     (machines, mut garage, mut delivery): (Snowmobiles, upkeep::Garage, dealer::Delivery),
 ) {
     let local = net.as_ref().map_or(HOST_ID, |n| n.local_id);
@@ -110,8 +117,6 @@ pub(super) fn sync(
     let authoritative = net.as_ref().is_none_or(|n| n.authoritative);
     if !authoritative {
         let Some(session) = session else { return };
-        let needs_flush = !request.sent && needs_wear(request.command);
-        let reported = garage.report(session, time.delta_secs(), needs_flush);
         let raw = session.shared_state();
         if raw != ledger.cached
             && let Some(next) = decode(&raw, &defs)
@@ -119,6 +124,14 @@ pub(super) fn sync(
             *world = next;
             ledger.cached = raw;
         }
+        if request.command == 0
+            && let Some(member) = world.members.get(&local)
+            && member.outfit != *outfit
+        {
+            request.command = Action::Wear(*outfit).request(member.ack.saturating_add(1));
+        }
+        let needs_flush = !request.sent && needs_wear(request.command);
+        let reported = garage.report(session, time.delta_secs(), needs_flush);
         if request.command != 0 && !request.sent && (!needs_flush || reported) {
             let mut message = vec![EQUIPMENT];
             message.extend(request.command.to_le_bytes());
@@ -135,6 +148,13 @@ pub(super) fn sync(
         }
         let peers = session.map(|s| s.peer_identities()).unwrap_or_default();
         let mut changed = ledger.store.reconcile(&mut world, peers);
+        if session.is_some()
+            && let Some(member) = world.members.get_mut(&local)
+            && member.outfit != *outfit
+        {
+            member.outfit = *outfit;
+            changed = true;
+        }
         let owners = garage.owners(net.is_some());
         changed |= ledger
             .store
@@ -222,6 +242,16 @@ pub(super) fn sync(
                 Part::Shop => world.trade(&defs, id, at, command),
                 Part::Fishing => world.fish(&defs, id, at, command, now),
                 Part::Camp => world.carry(&defs, id, at, command),
+                Part::Wardrobe => {
+                    if let Some(member) = world.members.get_mut(&id)
+                        && member.accept(command)
+                        && let Some(outfit) = requested_outfit(command)
+                    {
+                        member.outfit = outfit;
+                        member.success = true;
+                    }
+                    false
+                }
             };
             ledger.store.dirty |= dirty;
         }
@@ -247,7 +277,9 @@ pub(super) fn sync(
         if !authoritative && m.success && matches!(part(request.command), Part::Upkeep) {
             garage.settle(&world);
         }
-        panel.notice = match part(request.command) {
+        let part = part(request.command);
+        *request = Request::default();
+        panel.notice = match part {
             Part::Dealer => dealer::reply(m, op),
             Part::Upkeep => {
                 let price = players
@@ -260,8 +292,36 @@ pub(super) fn sync(
             Part::Shop => shop::reply(&defs, m, op),
             Part::Fishing => fishing::reply(m).into(),
             Part::Camp => camp::reply(&world, &defs, m, op),
+            Part::Wardrobe => return,
         };
-        *request = Request::default();
+    }
+}
+
+pub(super) fn dress_replicas(
+    mut commands: Commands,
+    world: Res<WorldState>,
+    mut players: Query<
+        (Entity, &SessionPlayer, Option<&mut RemoteOutfit>),
+        (With<Player>, Without<CameraTarget>),
+    >,
+) {
+    for (actor, id, current) in &mut players {
+        let outfit = world
+            .members
+            .get(&id.0)
+            .map(|member| RemoteOutfit(member.outfit));
+        match (current, outfit) {
+            (Some(mut current), Some(outfit)) => {
+                current.set_if_neq(outfit);
+            }
+            (None, Some(outfit)) => {
+                commands.entity(actor).insert(outfit);
+            }
+            (Some(_), None) => {
+                commands.entity(actor).remove::<RemoteOutfit>();
+            }
+            (None, None) => {}
+        }
     }
 }
 

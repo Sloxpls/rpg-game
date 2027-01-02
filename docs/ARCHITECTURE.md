@@ -69,6 +69,8 @@ Shape, body and material descriptors are independent. An invisible collider need
 5. **PostUpdate.** The host publishes player poses to its worker. `PlaceSnowmobiles` joins riders and machines. A guest then samples its input and the host hands machines over and publishes them. Chase computes the desired camera position, the app checks `CheckSightLine`, then orbit resolves the obstruction. The avatar and sled rig read those poses. Camera and avatar work finish before transform propagation.
 
 The avatar selects an in-place clip from the resolved player pose, ground contact and mount state. On the Spitfire it follows the machine transform. After Bevy evaluates the clip, the avatar adjusts the shoulders and arms to follow the steering. The authored pose and hand adjustments affect the visible skeleton only.
+
+The local wardrobe reads the player's preferences. The host accepts a wardrobe request for its authenticated sender and includes the equipped jacket and headwear in the shared equipment state. Remote avatars use that state for mesh visibility, including when a guest joins an ongoing session.
 6. **Exit.** `DespawnOnExit` removes scoped area and player entities. Their visual children follow. Snowmobiles and their snow particles have their own exit markers. The network adapter clears `NetworkPlay` and guest samples. Returning to the menu drops the session, clears actions and unpauses virtual time. Re-entry uses the loaded area and opens the world save again.
 
 ### Input and camera ownership
