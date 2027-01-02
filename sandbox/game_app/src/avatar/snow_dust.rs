@@ -21,32 +21,16 @@ const TRACK_HALF_WIDTH: f32 = 0.28;
 const TRACK_RADIUS: f32 = 0.15;
 const TRACK_REAR_AXLE: f32 = 1.005;
 const TRACK_FRONT_AXLE: f32 = -0.245;
-const MAX_MOUNDS: usize = 96;
-const MW: usize = 7;
-const ML: usize = 7;
-const MV: usize = MW * ML;
 const REAR_LAMP: Vec3 = Vec3::new(0., 0.51, 1.12);
 
 #[derive(Component)]
 struct PowderCloud;
 
-#[derive(Component)]
-struct SnowMounds;
-
 #[derive(Resource, Default)]
 struct Powder {
     previous: HashMap<Entity, Vec3>,
     particles: Vec<Particle>,
-    mounds: Vec<Mound>,
     seed: u32,
-}
-
-struct Mound {
-    owner: Entity,
-    center: Vec3,
-    ground: [Vec3; MV],
-    height: f32,
-    age: f32,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -94,7 +78,6 @@ fn spawn(
     *state = Powder {
         seed: 0x931a_08e7,
         particles: Vec::with_capacity(MAX_PARTICLES),
-        mounds: Vec::with_capacity(MAX_MOUNDS),
         ..default()
     };
     let indices = (0..MAX_PARTICLES as u32)
@@ -125,31 +108,6 @@ fn spawn(
         NoFrustumCulling,
         NotShadowCaster,
     ));
-    let indices = (0..MAX_MOUNDS).flat_map(|m| {
-        (0..ML - 1).flat_map(move |z| {
-            (0..MW - 1).flat_map(move |x| {
-                let i = (m * MV + z * MW + x) as u32;
-                [i, i + MW as u32, i + 1,
-                 i + 1, i + MW as u32, i + MW as u32 + 1]
-            })
-        })
-    }).collect();
-    let mound_mesh = Mesh::new(PrimitiveTopology::TriangleList, RenderAssetUsages::all())
-        .with_inserted_indices(Indices::U32(indices))
-        .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, vec![[0.; 3]; MAX_MOUNDS * MV])
-        .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, vec![[0., 1., 0.]; MAX_MOUNDS * MV]);
-    commands.spawn((
-        SnowMounds, Name::new("Settling track snow"),
-        DespawnOnExit(Phase::Sandbox),
-        Mesh3d(meshes.add(mound_mesh)),
-        MeshMaterial3d(materials.add(StandardMaterial {
-            base_color: Color::srgb(0.91, 0.94, 0.97),
-            perceptual_roughness: 0.96,
-            cull_mode: None,
-            ..default()
-        })),
-        Transform::default(), Visibility::Hidden, NoFrustumCulling, NotShadowCaster,
-    ));
 }
 
 fn random(seed: &mut u32) -> f32 {
@@ -167,72 +125,6 @@ fn powder_mix(track_speed: f32, ground_speed: f32) -> f32 {
     let pulverized = smooth((track_speed.abs() - 2.2) / 10.3);
     let wake = smooth(ground_speed.abs() / 8.3);
     pulverized * (0.45 + 0.55 * wake)
-}
-
-// Center the mound behind the exit roller; follow the actual terrain at
-// each sampled point instead of attaching the pile to the moving machine.
-fn new_mound(
-    owner: Entity, center: Vec3, rear: Vec3, deep: f32, scene: &game_physics::SceneQuery,
-) -> Option<Mound> {
-    let rear = rear.with_y(0.).normalize_or_zero();
-    if rear.length_squared() < 0.5 { return None }
-    let right = Vec3::Y.cross(rear);
-    let mut ground = [Vec3::ZERO; MV];
-    let width = TRACK_HALF_WIDTH * (0.90 + 0.22 * deep);
-    let length = 0.30 + 0.10 * deep;
-    for z in 0..ML {
-        let v = z as f32 / (ML - 1) as f32 * 2. - 1.;
-        for x in 0..MW {
-            let u = x as f32 / (MW - 1) as f32 * 2. - 1.;
-            let at = center + right * u * width + rear * v * length;
-            let cast = at + Vec3::Y * 0.70;
-            let hit = scene.ray(cast, Dir3::NEG_Y, 1.50)?;
-            let floor = cast - Vec3::Y * hit.distance;
-            // Do not put an artificial bank over a cliff, hole or tall prop.
-            if (floor.y - center.y).abs() > 0.58 { return None }
-            ground[z * MW + x] = floor - Vec3::Y * 0.004;
-        }
-    }
-    Some(Mound { owner, center: ground[MV / 2], ground, height: 0., age: 0. })
-}
-
-fn bank_profile(x: usize, z: usize) -> f32 {
-    let u = x as f32 / (MW - 1) as f32 * 2. - 1.;
-    let v = z as f32 / (ML - 1) as f32 * 2. - 1.;
-    // Rounded crest, slightly steeper toward the sled, feathered edges.
-    let across = (1. - u * u).max(0.).powf(1.25);
-    let along = (1. - v.abs()).max(0.).powf(0.75) * (1. - 0.18 * v);
-    across * along * (0.93 + 0.07 * (x as f32 * 3.2 + z as f32 * 1.7).sin())
-}
-
-fn render_mounds(state: &Powder, mesh: &mut Mesh) {
-    let mut positions = vec![[0.; 3]; MAX_MOUNDS * MV];
-    let mut normals = vec![[0., 1., 0.]; MAX_MOUNDS * MV];
-    for (m, bank) in state.mounds.iter().enumerate() {
-        let mut points = bank.ground;
-        let height = bank.height * (1. - smooth((bank.age - 1.2) / 4.0));
-        for z in 0..ML {
-            for x in 0..MW {
-                let i = z * MW + x;
-                points[i].y += height * bank_profile(x, z);
-                positions[m * MV + i] = points[i].to_array();
-            }
-        }
-        for z in 0..ML {
-            for x in 0..MW {
-                let dx = points[z * MW + (x + 1).min(MW - 1)]
-                    - points[z * MW + x.saturating_sub(1)];
-                let dz = points[(z + 1).min(ML - 1) * MW + x]
-                    - points[z.saturating_sub(1) * MW + x];
-                let normal = dz.cross(dx).normalize_or_zero();
-                // Reversed track travel may reverse winding; normals still point up.
-                let normal = if normal.y < 0. { -normal } else { normal };
-                normals[m * MV + z * MW + x] = normal.to_array();
-            }
-        }
-    }
-    mesh.insert_attribute(Mesh::ATTRIBUTE_POSITION, positions);
-    mesh.insert_attribute(Mesh::ATTRIBUTE_NORMAL, normals);
 }
 
 impl Particle {
@@ -292,9 +184,7 @@ fn update(
     cameras: Query<(&GlobalTransform, Option<&AmbientLight>), With<Camera3d>>,
     directional: Query<(&DirectionalLight, &GlobalTransform)>,
     headlights: Query<(&SpotLight, &GlobalTransform)>,
-    mut cloud: Query<(&Mesh3d, &mut Visibility), (With<PowderCloud>, Without<SnowMounds>)>,
-    mut banks: Query<(&Mesh3d, &mut Visibility), (With<SnowMounds>, Without<PowderCloud>)>,
-    scene: game_physics::SceneQuery,
+    mut cloud: Query<(&Mesh3d, &mut Visibility), With<PowderCloud>>,
     mut meshes: ResMut<Assets<Mesh>>,
 ) {
     let Some((camera, ambient)) = cameras.iter().next() else { return };
@@ -308,8 +198,6 @@ fn update(
     }
     state.particles.retain(|p| p.age < p.life && p.position.distance_squared(origin) < 145. * 145.);
     state.previous.retain(|id, _| machines.get(*id).is_ok());
-    for bank in &mut state.mounds { bank.age += dt; }
-    state.mounds.retain(|b| b.age < 5.2 && b.center.distance_squared(origin) < 70. * 70.);
 
     // Tail lights are approximated as a short red light cone from the actual
     // rear lamp location of the procedural rig. Brake lights scatter more.
@@ -340,29 +228,6 @@ fn update(
         let fine_mix = powder_mix(track_speed, ground_speed);
         let coarse = 1. - fine_mix;
         let axle = if direction >= 0. { TRACK_REAR_AXLE } else { TRACK_FRONT_AXLE };
-        // At slow speed the rotating track pushes a compact bank into its own
-        // wake. More sink and belt slip produce a slightly higher bank.
-        let bank_drive = smooth((track_speed.abs() - 0.55) / 3.0)
-            * (1. - smooth((ground_speed.abs() - 2.) / 3.5))
-            * smooth((depth - 0.035) / 0.20);
-        if bank_drive > 0.025 {
-            let rear = rotation * Vec3::Z * direction;
-            let center = position + rotation * Vec3::new(0., 0., axle + direction * (TRACK_RADIUS + 0.28))
-                + Vec3::Y * depth;
-            let target_height = (0.045 + 0.16 * bank_drive)
-                * (0.8 + 0.2 * (sled.slip.abs() / 4.).clamp(0., 1.));
-            if let Some(bank) = state.mounds.iter_mut().rev().find(|b| {
-                b.owner == entity && b.center.with_y(center.y).distance_squared(center) < 0.55 * 0.55
-            }) {
-                bank.age = 0.;
-                bank.height += (target_height - bank.height).max(0.) * (1. - (-dt * 9.).exp());
-            } else if state.mounds.len() < MAX_MOUNDS {
-                if let Some(mut bank) = new_mound(entity, center, rear, deep, &scene) {
-                    bank.height = target_height * 0.30;
-                    state.mounds.push(bank);
-                }
-            }
-        }
         if count == 0 { continue }
         let previous = if previous.distance(position) > dt * 110. + 0.2 {
             position
@@ -448,14 +313,6 @@ fn update(
         }
     }
 
-    if let Ok((bank_handle, mut bank_visibility)) = banks.single_mut() {
-        bank_visibility.set_if_neq(if state.mounds.is_empty() { Visibility::Hidden } else { Visibility::Inherited });
-        if !state.mounds.is_empty() {
-            if let Some(mut bank_mesh) = meshes.get_mut(&bank_handle.0) {
-                render_mounds(state, &mut bank_mesh);
-            }
-        }
-    }
     let Some(mut mesh) = meshes.get_mut(&handle.0) else { return };
     visibility.set_if_neq(if state.particles.is_empty() {
         Visibility::Hidden
@@ -651,15 +508,3 @@ fn low_speed_snow_is_coarse_and_fast_snow_has_a_powder_wake() {
     assert_eq!(powder_mix(-20., -15.), 1.);
 }
 
-#[test]
-fn mound_has_a_low_crest_and_feathered_edges() {
-    assert!(bank_profile(MW / 2, ML / 2) > 0.8);
-    for x in 0..MW {
-        assert_eq!(bank_profile(x, 0), 0.);
-        assert_eq!(bank_profile(x, ML - 1), 0.);
-    }
-    for z in 0..ML {
-        assert_eq!(bank_profile(0, z), 0.);
-        assert_eq!(bank_profile(MW - 1, z), 0.);
-    }
-}
