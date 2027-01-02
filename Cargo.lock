@@ -3492,6 +3492,7 @@ name = "game_desktop"
 version = "0.1.0"
 dependencies = [
  "bevy",
+ "game_audio",
  "game_camera",
  "game_core",
  "game_physics",

@@ -8,4 +8,6 @@ Winter Valley uses only `CameraClearancePlugin`. Its startup adds streamed terra
 
 Sky, fog and keys stay in each game. They look alike in the prototypes today, but each game should be able to change them alone.
 
+M6.01 added sound heard from the camera and `Hud`, a corner text that both prototypes needed. What can be picked up, its reach and its effect stay in each game. The two rules are similar, but one counts stones and the other fills a tank, so nothing was extracted. The stone and the can exist only when nobody else can join, until M7.02 shares objects between players.
+
 The cost is one more package, and a third game that needs a different order of plugins must either extend `GameFiles` or start itself.

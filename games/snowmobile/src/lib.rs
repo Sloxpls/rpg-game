@@ -2,11 +2,32 @@
 use bevy::prelude::*;
 use game_core::{BodyKind, BoxSize, MotionRequest, Player, SteerPlayer, SurfaceMaterial};
 use game_physics::{ControllerPlugin, SimulationPlugin};
-use game_sessions::{Controls, RemoteControls, SessionPlugin, SessionProtocol};
+use game_sessions::{
+    Controls, LocalActor, RemoteControls, SessionPhase, SessionPlugin, SessionProtocol, alone,
+};
 
 const PROTOCOL: SessionProtocol = SessionProtocol::new("snowmobile-course/session/3");
 
+/// How close a player must be to pick up a fuel can, in metres.
+const REACH: f32 = 3.;
+/// How full the tank is at the start, and how much a can adds, from 0 to 1.
+const START: f32 = 0.4;
+const CAN: f32 = 0.5;
+
 pub struct CoursePlugin;
+
+/// A fuel can with a beeping beacon.
+#[derive(Component)]
+pub struct FuelCan;
+
+/// The fuel of the player. Only exists when playing alone, like the can itself.
+#[derive(Resource)]
+pub struct Tank {
+    /// From 0 to 1.
+    pub fuel: f32,
+    /// A can is close enough to pick up.
+    pub within_reach: bool,
+}
 
 #[derive(Component, Default)]
 struct DriveSpeed(f32);
@@ -19,7 +40,17 @@ impl Plugin for CoursePlugin {
         })
         .add_plugins((SimulationPlugin, ControllerPlugin))
         .add_systems(Startup, course)
-        .add_systems(Update, drive.in_set(SteerPlayer));
+        .add_systems(OnEnter(SessionPhase::Playing), place_can.run_if(alone))
+        .add_systems(OnExit(SessionPhase::Playing), |mut commands: Commands| {
+            commands.remove_resource::<Tank>()
+        })
+        .add_systems(
+            Update,
+            (
+                drive.in_set(SteerPlayer),
+                refuel.run_if(resource_exists::<Tank>),
+            ),
+        );
     }
 }
 
@@ -48,6 +79,45 @@ fn course(mut commands: Commands) {
             block([x, 0.62, z], [0.31, 1.24, 0.31], 0., "gate");
         }
     }
+}
+
+/// Off the marked course, so that the beacon helps to find it.
+fn place_can(mut commands: Commands) {
+    commands.insert_resource(Tank {
+        fuel: START,
+        within_reach: false,
+    });
+    commands.spawn((
+        FuelCan,
+        DespawnOnExit(SessionPhase::Playing),
+        Transform::from_xyz(13., 0.3, -16.).with_rotation(Quat::from_rotation_y(0.5)),
+        BoxSize(Vec3::new(0.45, 0.6, 0.25)),
+        SurfaceMaterial("sled".into()),
+        children![(
+            Transform::from_xyz(0.12, 0.35, 0.),
+            BoxSize(Vec3::splat(0.1)),
+            SurfaceMaterial("track".into()),
+        )],
+    ));
+}
+
+fn refuel(
+    mut commands: Commands,
+    controls: Res<Controls>,
+    mut tank: ResMut<Tank>,
+    player: Query<&Transform, With<LocalActor>>,
+    cans: Query<(Entity, &Transform), With<FuelCan>>,
+) {
+    let near = player.single().ok().and_then(|player| {
+        cans.iter()
+            .find(|(_, can)| can.translation.distance(player.translation) < REACH)
+    });
+    let take = near.filter(|_| controls.interact);
+    if let Some((can, _)) = take {
+        commands.entity(can).despawn();
+        tank.fuel = (tank.fuel + CAN).min(1.);
+    }
+    tank.within_reach = near.is_some() && take.is_none();
 }
 
 fn spawn_actor(world: &mut World, slot: usize) -> Entity {
@@ -114,6 +184,34 @@ fn drive(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_can_fills_the_tank_once_from_close_by() {
+        let mut app = App::new();
+        app.add_plugins((MinimalPlugins, TransformPlugin, CoursePlugin));
+        app.finish();
+        app.cleanup();
+        let use_it = |app: &mut App| {
+            app.world_mut().resource_mut::<Controls>().interact = true;
+            app.update();
+            app.world_mut().resource_mut::<Controls>().interact = false;
+            app.update();
+            let world = app.world_mut();
+            let left = world.query::<&FuelCan>().iter(world).count();
+            (world.resource::<Tank>().fuel, left)
+        };
+        for _ in 0..3 {
+            app.update();
+        }
+        assert_eq!(use_it(&mut app), (START, 1));
+        let world = app.world_mut();
+        let mut player = world.query_filtered::<&mut Transform, With<LocalActor>>();
+        player.single_mut(world).unwrap().translation = Vec3::new(11., 0.1, -15.);
+        app.update();
+        assert!(app.world().resource::<Tank>().within_reach);
+        assert_eq!(use_it(&mut app), (START + CAN, 0));
+        assert_eq!(use_it(&mut app), (START + CAN, 0));
+    }
+
     use super::*;
     use bevy::time::TimeUpdateStrategy;
     use game_core::GroundContact;

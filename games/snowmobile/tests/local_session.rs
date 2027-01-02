@@ -3,7 +3,7 @@ use game_core::{ExternalMotion, MotionRequest};
 use game_sessions::{
     Connectivity, Controls, LocalActor, RemoteControls, Room, SessionPhase, StartMode,
 };
-use game_snowmobile::CoursePlugin;
+use game_snowmobile::{CoursePlugin, FuelCan};
 use std::time::{Duration, Instant};
 
 fn app() -> App {
@@ -93,6 +93,11 @@ fn the_host_simulates_guest_input_and_the_guest_uses_authoritative_poses() {
             && local(guest).is_some_and(|(_, external, controller)| external && !controller)
             && peer(host).zip(peer(guest)).is_some()
     });
+    // Things to pick up are not shared yet, so nobody in a session sees any.
+    for app in [&mut host, &mut guest] {
+        let world = app.world_mut();
+        assert_eq!(world.query::<&FuelCan>().iter(world).count(), 0);
+    }
     let before = peer(&mut host).unwrap();
     guest.world_mut().resource_mut::<Controls>().drive = 1.;
     until(&mut host, &mut guest, |host, guest| {

@@ -56,6 +56,8 @@ pub struct Controls {
     pub sprint: bool,
     pub jump: bool,
     pub brake: bool,
+    /// Use what is within reach. Not sent to a host yet.
+    pub interact: bool,
 }
 
 #[derive(Component)]
@@ -119,6 +121,11 @@ impl Room {
         self.screen = StartMode::Menu;
         self.notice.clear();
     }
+}
+
+/// Whether nobody else can be in the game. For rules that are not shared with guests yet.
+pub fn alone(room: Res<Room>) -> bool {
+    room.session().is_none()
 }
 
 pub struct SessionPlugin {
@@ -293,6 +300,7 @@ fn sync_players(world: &mut World) {
                     sprint: input.sprint,
                     jump: input.jump_count != participant.last_jump,
                     brake: input.slow,
+                    interact: false,
                 };
                 participant.last_jump = input.jump_count;
             }

@@ -26,10 +26,10 @@ In the host window, copy the invitation. Open the **same game** as a guest, past
 
 | App | Launch from the workspace root | Controls |
 | --- | --- | --- |
-| RPG Courtyard | `cargo run --locked -p game_rpg` | W/S walk, A/D turn, Shift run, Space jump |
-| Snowmobile Test Course | `cargo run --locked -p game_snowmobile` | W/S accelerate or reverse, A/D steer, Space brake |
+| RPG Courtyard | `cargo run --locked -p game_rpg` | W/S walk, A/D turn, Shift run, Space jump, E pick up |
+| Snowmobile Test Course | `cargo run --locked -p game_snowmobile` | W/S accelerate or reverse, A/D steer, Space brake, E pick up |
 
-Each command opens its game's mode menu. Press Esc during play to return to the menu, or close the window to quit. The courtyard exercises walking and collision. The snowmobile course exercises throttle, braking and steering with the current kinematic capsule. See the [standalone verification commands](docs/DEVELOPMENT.md#standalone-apps).
+Each command opens its game's mode menu. Press Esc during play to return to the menu, or close the window to quit. The courtyard exercises walking and collision, and a humming rune stone to pick up. The snowmobile course exercises throttle, braking and steering with the current kinematic capsule, and a fuel can to find by its beeping. The stone and the can are only there in singleplayer. See the [standalone verification commands](docs/DEVELOPMENT.md#standalone-apps).
 
 ## Private multiplayer
 

@@ -2,11 +2,28 @@
 use bevy::prelude::*;
 use game_core::{BodyKind, BoxSize, MotionRequest, Player, SteerPlayer, SurfaceMaterial};
 use game_physics::{ControllerPlugin, SimulationPlugin};
-use game_sessions::{Controls, RemoteControls, SessionPlugin, SessionProtocol};
+use game_sessions::{
+    Controls, LocalActor, RemoteControls, SessionPhase, SessionPlugin, SessionProtocol, alone,
+};
 
 const PROTOCOL: SessionProtocol = SessionProtocol::new("rpg-courtyard/session/3");
 
+/// How close a player must be to pick up a rune stone, in metres.
+const REACH: f32 = 1.8;
+
 pub struct CourtyardPlugin;
+
+/// A stone that hums until someone picks it up.
+#[derive(Component)]
+pub struct Rune;
+
+/// What the player carries. Only exists when playing alone, like the stone itself.
+#[derive(Resource, Default)]
+pub struct Satchel {
+    pub runes: u32,
+    /// A stone is close enough to pick up.
+    pub within_reach: bool,
+}
 
 impl Plugin for CourtyardPlugin {
     fn build(&self, app: &mut App) {
@@ -16,7 +33,17 @@ impl Plugin for CourtyardPlugin {
         })
         .add_plugins((SimulationPlugin, ControllerPlugin))
         .add_systems(Startup, courtyard)
-        .add_systems(Update, walk.in_set(SteerPlayer));
+        .add_systems(OnEnter(SessionPhase::Playing), place_rune.run_if(alone))
+        .add_systems(OnExit(SessionPhase::Playing), |mut commands: Commands| {
+            commands.remove_resource::<Satchel>()
+        })
+        .add_systems(
+            Update,
+            (
+                walk.in_set(SteerPlayer),
+                pick_up.run_if(resource_exists::<Satchel>),
+            ),
+        );
     }
 }
 
@@ -44,6 +71,38 @@ fn courtyard(mut commands: Commands) {
     for x in [-5., 5.] {
         stone([x, 0.42, 0.], [2.4, 0.84, 2.4], "stone");
     }
+}
+
+/// On the low platform behind the gateway.
+fn place_rune(mut commands: Commands) {
+    commands.init_resource::<Satchel>();
+    commands.spawn((
+        Rune,
+        DespawnOnExit(SessionPhase::Playing),
+        Transform::from_xyz(0., 0.54, -9.).with_rotation(Quat::from_rotation_y(0.6)),
+        BoxSize(Vec3::new(0.3, 0.6, 0.18)),
+        SurfaceMaterial("rune".into()),
+    ));
+}
+
+fn pick_up(
+    mut commands: Commands,
+    controls: Res<Controls>,
+    mut satchel: ResMut<Satchel>,
+    player: Query<&Transform, With<LocalActor>>,
+    runes: Query<(Entity, &Transform), With<Rune>>,
+) {
+    let near = player.single().ok().and_then(|player| {
+        runes
+            .iter()
+            .find(|(_, rune)| rune.translation.distance(player.translation) < REACH)
+    });
+    let take = near.filter(|_| controls.interact);
+    if let Some((rune, _)) = take {
+        commands.entity(rune).despawn();
+        satchel.runes += 1;
+    }
+    satchel.within_reach = near.is_some() && take.is_none();
 }
 
 fn spawn_actor(world: &mut World, slot: usize) -> Entity {
@@ -89,6 +148,48 @@ fn walk(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_rune_is_taken_once_from_close_by_and_is_back_in_a_new_game() {
+        let mut app = App::new();
+        app.add_plugins((MinimalPlugins, TransformPlugin, CourtyardPlugin));
+        app.finish();
+        app.cleanup();
+        let use_it = |app: &mut App| {
+            app.world_mut().resource_mut::<Controls>().interact = true;
+            app.update();
+            app.world_mut().resource_mut::<Controls>().interact = false;
+            app.update();
+            let world = app.world_mut();
+            let left = world.query::<&Rune>().iter(world).count();
+            let satchel = world.resource::<Satchel>();
+            (satchel.runes, left, satchel.within_reach)
+        };
+        let go = |app: &mut App, z: f32| {
+            let world = app.world_mut();
+            let mut player = world.query_filtered::<&mut Transform, With<LocalActor>>();
+            player.single_mut(world).unwrap().translation = Vec3::new(0., 0.3, z);
+            app.update();
+        };
+        for _ in 0..3 {
+            app.update();
+        }
+        assert_eq!(use_it(&mut app), (0, 1, false));
+        go(&mut app, -7.8);
+        assert!(app.world().resource::<Satchel>().within_reach);
+        assert_eq!(use_it(&mut app), (1, 0, false));
+        assert_eq!(use_it(&mut app), (1, 0, false));
+        for phase in [SessionPhase::Menu, SessionPhase::Playing] {
+            let gone = phase == SessionPhase::Menu;
+            app.world_mut()
+                .resource_mut::<NextState<SessionPhase>>()
+                .set(phase);
+            app.update();
+            app.update();
+            assert_eq!(app.world().contains_resource::<Satchel>(), !gone);
+        }
+        assert_eq!(use_it(&mut app), (0, 1, false));
+    }
+
     use super::*;
     use bevy::time::TimeUpdateStrategy;
     use game_core::GroundContact;

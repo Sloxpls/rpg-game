@@ -2,6 +2,12 @@
 
 Finished checkpoints and what was verified at the time. Open this only to look up an old ID or an earlier measurement. Current work is in the [roadmap](ROADMAP.md) and open ideas are in the [backlog](ROADMAP-BACKLOG.md).
 
+## M6 presentation and shared gameplay
+
+- [x] **M6.01** Exercise common input, rendering and positional audio in both prototypes, with one thing to pick up in each. The rules stay in the games, see [decision 030](decisions/030-shared-desktop-startup.md).
+
+**M6.01 verification.** On Windows, headless tests cover that the rune stone and the fuel can are taken once and only from close by, that the stone is back in a new game, and that nobody in a real local session has either. In hidden windows with real sound output, both games reacted to E, their sound got louder from close by and ended with the pickup, and the text was readable. Nobody has listened to the sounds. Fuel is not used up by driving.
+
 ## Living villages
 
 Approved by the owner on 2027-01-02. See [decision 033](decisions/033-rumours.md).

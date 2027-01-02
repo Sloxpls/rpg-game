@@ -8,6 +8,7 @@ publish = false
 bevy = { workspace = true, features = ["3d", "keyboard"] }
 game_core.workspace = true
 game_sessions = { workspace = true, features = ["desktop"] }
+game_audio = { path = "../../engine/game_audio" }
 game_camera = { path = "../../engine/game_camera" }
 game_physics = { path = "../../engine/game_physics" }
 game_rendering = { path = "../../engine/game_rendering" }

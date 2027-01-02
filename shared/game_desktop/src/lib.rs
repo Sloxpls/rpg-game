@@ -1,12 +1,16 @@
-//! Starts a desktop game on the engine: window, camera, looks, lobby and private sessions.
+//! Starts a desktop game on the engine: window, camera, looks, sound, lobby and private sessions.
 //! The game adds its own rules, scene and keys. See docs/NEW_GAME.md.
-use bevy::prelude::*;
+use bevy::{prelude::*, winit::WinitPlugin};
 use game_camera::{CameraTarget, CheckSightLine, OrbitPlugin, SightLine};
-use game_core::SpawnPlayer;
+use game_core::{MainCamera, SpawnPlayer};
 use game_rendering::{PresentationPlugin, display::DisplayPlugin};
 use game_sessions::{LobbyMenuPlugin, LocalActor, StartMode};
 
+mod hud;
+
+pub use game_audio::{Emitter, clip};
 pub use game_rendering::Environment;
+pub use hud::Hud;
 
 /// Where a game keeps its files, as absolute paths.
 #[derive(Clone, Copy)]
@@ -61,19 +65,39 @@ impl GameFiles {
 
     /// The game's app with a lobby under `title`. Reads the start mode from the command line.
     pub fn app(&self, title: &'static str, game: impl Plugin) -> Result<App, String> {
+        let start = StartMode::parse(std::env::args_os().skip(1))?;
+        self.start(title, game, start, true)
+    }
+
+    /// The same app for a test: in singleplayer, without showing its window.
+    pub fn hidden_app(&self, title: &'static str, game: impl Plugin) -> Result<App, String> {
+        self.start(title, game, StartMode::Singleplayer, false)
+    }
+
+    fn start(
+        &self,
+        title: &'static str,
+        game: impl Plugin,
+        start: StartMode,
+        visible: bool,
+    ) -> Result<App, String> {
         let (orbit, display) = (self.orbit()?, self.display()?);
         // The renderer replaces broken materials, so the game can start anyway.
         for problem in self.problems() {
             eprintln!("{problem}");
         }
         let mut app = App::new();
-        app.insert_resource(StartMode::parse(std::env::args_os().skip(1))?);
+        app.insert_resource(start);
         let presentation = self.presentation(&mut app);
         app.add_plugins(
             DefaultPlugins
                 .set(self.asset_plugin())
-                .set(display.window(true))
-                .set(display.image_plugin()),
+                .set(display.window(visible))
+                .set(display.image_plugin())
+                .set(WinitPlugin {
+                    // Tests do not run on the main thread.
+                    run_on_any_thread: !visible,
+                }),
         )
         .add_plugins((
             display,
@@ -82,8 +106,10 @@ impl GameFiles {
             orbit,
             presentation,
             CameraClearancePlugin,
+            game_audio::AudioEnginePlugin,
+            hud::plugin,
         ))
-        .add_systems(Update, follow_local_actor.after(SpawnPlayer));
+        .add_systems(Update, (follow_local_actor.after(SpawnPlayer), listen));
         Ok(app)
     }
 }
@@ -102,6 +128,13 @@ pub fn run(app: Result<App, String>) -> AppExit {
 fn follow_local_actor(mut commands: Commands, actors: Query<Entity, Added<LocalActor>>) {
     for entity in &actors {
         commands.entity(entity).insert(CameraTarget);
+    }
+}
+
+/// Sounds with a place are heard from the camera.
+fn listen(mut commands: Commands, cameras: Query<Entity, Added<MainCamera>>) {
+    for camera in &cameras {
+        commands.entity(camera).insert(game_audio::ears());
     }
 }
 

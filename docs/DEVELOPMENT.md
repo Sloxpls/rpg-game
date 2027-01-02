@@ -100,7 +100,7 @@ Run `cargo test --locked --test local_session -p game_rpg -p game_snowmobile --n
 
 ## Standalone apps
 
-Launch each application separately and choose **Singleplayer**. In the RPG, walk through the courtyard gateway, jump and approach the end wall. On the snowmobile course, accelerate, steer and brake. Close either window to exit.
+Launch each application separately and choose **Singleplayer**. In the RPG, walk through the courtyard gateway, jump, pick up the rune stone with E and approach the end wall. On the snowmobile course, accelerate, steer, brake and find the fuel can. Close either window to exit.
 
 ```powershell
 cargo run --locked -p game_rpg

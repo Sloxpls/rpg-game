@@ -16,10 +16,10 @@ Run it with `cargo run --locked -p game_<name>` and test it with `cargo test --l
 
 | Need | Package |
 | --- | --- |
-| Window, chase camera, looks and lobby in one call | `shared/game_desktop` |
+| Window, chase camera, looks, sound, lobby and a line of text in one call | `shared/game_desktop` |
 | Walking, boxes, triggers, moving platforms, tracked vehicles | `engine/game_physics` |
 | Materials, sky, graphics settings | `engine/game_rendering` |
-| Sound loops and mixing | `engine/game_audio` |
+| Sound loops, mixing, sounds with a place or made in code | `engine/game_audio` |
 | Save files that survive crashes | `engine/game_storage` |
 | Stick dead zone and input order | `engine/game_input` |
 | Square map chunks, common markers, RON files | `engine/game_core` |
