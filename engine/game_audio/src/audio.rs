@@ -73,40 +73,6 @@ pub fn play_loop_handle(
         .id()
 }
 
-/// Spawn a looping audio source.
-/// Starts silently until the mixer sets its volume.
-pub fn play_loop(
-    commands: &mut Commands,
-    assets: &AssetServer,
-    path: impl Into<String>,
-    channel: impl Into<String>,
-) -> Entity {
-    let path: String = path.into();
-
-    play_loop_handle(commands, assets.load(path), channel)
-}
-
-/// Play a sound once and despawn it when playback finishes.
-pub fn play_once(
-    commands: &mut Commands,
-    assets: &AssetServer,
-    path: impl Into<String>,
-    volume: f32,
-) -> Entity {
-    let path: String = path.into();
-
-    commands
-        .spawn((
-            AudioPlayer::new(assets.load(path)),
-            PlaybackSettings {
-                volume: Volume::Linear(volume.clamp(0.0, 1.0)),
-                ..PlaybackSettings::DESPAWN
-            },
-            ManagedAudio,
-        ))
-        .id()
-}
-
 /// Apply channel volume and pitch to active audio sources.
 pub fn sync_audio(
     mixer: Res<AudioMixer>,

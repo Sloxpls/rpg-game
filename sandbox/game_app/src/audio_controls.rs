@@ -26,14 +26,13 @@ pub(super) fn load_settings() -> Result<AudioSettings, String> {
 }
 
 fn apply_volumes(settings: &mut AudioSettings, path: &str) {
-    if std::path::Path::new(path).exists() {
-        match AudioSettings::load(path) {
-            Ok(local) => {
-                settings.master = local.master;
-                settings.music = local.music;
-            }
-            Err(error) => warn!("Ignoring invalid volume settings in {path}: {error}"),
+    match AudioSettings::load_own(path.as_ref()) {
+        Ok(Some(own)) => {
+            settings.master = own.master;
+            settings.music = own.music;
         }
+        Ok(None) => {}
+        Err(error) => warn!("Ignoring volume settings in {path}: {error}"),
     }
 }
 
@@ -269,7 +268,9 @@ mod tests {
     }
     #[test]
     fn local_volume_preserves_shared_engine_gains() {
-        let path = std::env::temp_dir().join(format!("volume-override-{}.ron", std::process::id()));
+        let folder = std::env::temp_dir().join(format!("volume-override-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).unwrap();
+        let path = folder.join("audio.ron");
         let mut settings = AudioSettings::default();
         let local = AudioSettings {
             master: 0.1,
@@ -279,8 +280,21 @@ mod tests {
         };
         local.save(&path).unwrap();
         apply_volumes(&mut settings, path.to_str().unwrap());
-        std::fs::remove_file(path).unwrap();
         assert_eq!((settings.master, settings.music), (0.1, 0.2));
+        // A damaged copy falls back to the one before it, and then to the shared volumes.
+        let newer = AudioSettings {
+            master: 0.5,
+            ..local.clone()
+        };
+        newer.save(&path).unwrap();
+        for expected in [0.1, 0.8] {
+            std::fs::write(&path, "(master: 7.)").unwrap();
+            let mut settings = AudioSettings::default();
+            apply_volumes(&mut settings, path.to_str().unwrap());
+            assert_eq!(settings.master, expected);
+            std::fs::write(folder.join("audio.ron.bak"), "(").unwrap();
+        }
+        std::fs::remove_dir_all(folder).unwrap();
         assert_eq!(settings.idle, AudioSettings::default().idle);
         assert_eq!(
             VolumeControl::default().path,

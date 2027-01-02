@@ -4,6 +4,10 @@ Finished checkpoints and what was verified at the time. Open this only to look u
 
 ## Engine separation
 
+- [x] **M1.22** Save audio settings through `game_storage` and remove two unused sound functions. Requested by the owner.
+
+**M1.22 verification.** On Windows, the workspace tests, lint, architecture, headless and no-debug checks passed. A damaged volume file now falls back to the previous one and is kept under another name. A search through all packages found no unused dependency and no other unused public function.
+
 - [x] **M1.21** Move GPU and memory readings to `game_rendering`, playback of remote machines to `game_sessions`, and the snow and slate materials, their textures and the reindeer model to `assets/shared`. Requested by the owner.
 
 **M1.21 verification.** On Windows, the workspace tests, lint, architecture, headless and no-debug checks and the winter drive passed, and its pictures show the moved snow texture. The code moved without changes in behavior. The snowmobile models stay with Winter Valley. The reindeer was not looked at in the game after the move.

@@ -3,7 +3,9 @@ use game_audio::{AudioMixer, PlaybackFinished, play_loop_handle, play_tracked_on
 use game_camera::CameraTarget;
 use game_core::ExternalMotion;
 use game_player::Snowmobile;
+use game_storage::{OnDamage, Reject, SaveFile};
 use serde::{Deserialize, Serialize};
+use std::path::Path;
 
 const CHANNELS: [&str; 4] = [
     "snowmobile_idle",
@@ -37,22 +39,32 @@ impl Default for AudioSettings {
 }
 
 impl AudioSettings {
-    pub fn save(&self, path: &std::path::Path) -> Result<(), String> {
-        use std::io::Write;
+    /// Write this computer's own copy.
+    pub fn save(&self, path: &Path) -> Result<(), String> {
         self.validate()?;
         let text = ron::ser::to_string_pretty(self, ron::ser::PrettyConfig::default())
             .map_err(|error| error.to_string())?;
-        let temp = path.with_extension(format!("ron.{}.tmp", std::process::id()));
+        Self::file(path)
+            .write(text.as_bytes())
+            .map_err(|error| error.to_string())
+    }
 
-        let write = || -> std::io::Result<()> {
-            let mut file = std::fs::File::create(&temp)?;
-            file.write_all(text.as_bytes())?;
-            file.sync_all()?;
-            drop(file);
-            std::fs::rename(&temp, path)
-        };
+    /// This computer's own copy, or none before the first change. Damage never stops the game.
+    pub fn load_own(path: &Path) -> Result<Option<Self>, String> {
+        let loaded = Self::file(path).load(|bytes| {
+            let settings: Self =
+                ron::de::from_bytes(bytes).map_err(|e| Reject::Damaged(e.to_string()))?;
+            settings.validate().map_err(Reject::Damaged)?;
+            Ok(settings)
+        })?;
+        for aside in loaded.aside {
+            warn!("Moved damaged volume settings to {}", aside.display());
+        }
+        Ok(loaded.value)
+    }
 
-        write().map_err(|error| error.to_string())
+    fn file(path: &Path) -> SaveFile {
+        SaveFile::new(path, OnDamage::StartOver)
     }
 
     pub fn load(path: &str) -> Result<Self, String> {
