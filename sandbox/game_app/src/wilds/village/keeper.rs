@@ -142,6 +142,7 @@ pub(in crate::wilds) fn furnish(
                         ],
                     ),
                     beard: village.roll(8) < 0.5,
+                    apron: true,
                 },
                 Transform::from_translation(pose * house::KEEPER).with_rotation(rest),
             ));

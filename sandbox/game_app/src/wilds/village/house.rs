@@ -140,6 +140,35 @@ impl House {
         Vec3::Y * (self.half.y * 2. - 0.55)
     }
 
+    /// Turn a place in the plan of the house into a place in the world.
+    pub fn place(&self, local: Vec2) -> Vec2 {
+        self.at + (Quat::from_rotation_y(self.turn) * local.extend(0.).xzy()).xz()
+    }
+
+    /// A place in the world in the plan of the house.
+    pub fn local(&self, at: Vec2) -> Vec2 {
+        (Quat::from_rotation_y(-self.turn) * (at - self.at).extend(0.).xzy()).xz()
+    }
+
+    /// Some homes are mirrored.
+    fn side(&self) -> f32 {
+        if (self.seed * 53.) % 1. < 0.5 {
+            -1.
+        } else {
+            1.
+        }
+    }
+
+    /// How someone lies in the bed of a home, seen from its floor.
+    pub fn bed(&self) -> Transform {
+        let Vec3 { x, z, .. } = self.half;
+        // On their back, with the feet towards the door.
+        Transform::from_xyz((x - 0.85) * self.side(), 0.74, -z + 2.26).with_rotation(
+            Quat::from_rotation_x(-std::f32::consts::FRAC_PI_2)
+                * Quat::from_rotation_y(std::f32::consts::PI),
+        )
+    }
+
     /// The top of the chimney.
     pub fn chimney(&self) -> Vec3 {
         let Vec3 { x, y, z } = self.half;
@@ -324,12 +353,7 @@ impl House {
 
     fn home(&self, g: &mut Geometry, pose: Transform, solid: bool) {
         let Vec3 { x, y, z } = self.half;
-        // Some homes are mirrored.
-        let side = if (self.seed * 53.) % 1. < 0.5 {
-            -1.
-        } else {
-            1.
-        };
+        let side = self.side();
         let at = |right: f32, up: f32, out: f32| Vec3::new(right * side, up, out);
         let stove = at(-x + 0.75, 0.55, -z + 0.72);
         g.block(pose, stove, Vec3::new(0.38, 0.55, 0.34), DARK);

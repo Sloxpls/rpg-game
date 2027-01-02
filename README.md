@@ -94,7 +94,7 @@ Dark green **Dense** areas on the map are thick spruce woods. Watch for low snow
 
 The first village lies 1.1 km north of the start, past the first lake. More villages are spread over the wilderness, usually one to two kilometres apart. The map (**M**) marks the three closest in purple and shows their names, distances and directions. Red X signs mark a packed snowmobile trail that starts at the edge of the first village and leads on to others.
 
-Smoke rises from the chimneys. Lamps and windows light up towards the evening, and most homes go dark late at night.
+Smoke rises from the chimneys. Lamps and windows light up towards the evening, and most homes go dark late at night. A few people live in each village. They walk about by day, go home in a blizzard and sleep at night.
 
 Every house has an open door and can be entered. The shop is the yellow house with a fish on its sign. Walk in, stand at the counter and press **E** (**F** if a sled is within reach) to trade with the shopkeeper.
 

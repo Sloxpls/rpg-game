@@ -6,6 +6,10 @@ Finished checkpoints and what was verified at the time. Open this only to look u
 
 Approved by the owner on 2027-01-02.
 
+- [x] **V0.1.22** Let three to five people live in each village. They walk between the shop, the square and their homes by day, stop and look at a player who comes close, go home in a blizzard and sleep at night.
+
+**V0.1.22 verification.** On Windows with an RTX 3060, pictures of a village at noon and of someone asleep were looked at. Tests cover that every route avoids houses, lamps and the workshop, that people are home at night and in storms, and that they stop for a player. Each computer moves them by itself from the shared clock. In a test, someone who arrived later found them within 3 m of where others saw them in at least 80 % of cases. Two real computers were not compared. They can be walked through.
+
 - [x] **V0.1.21** Light windows, homes and street lamps in the evening, each home at its own time. Most go dark late at night. They follow the shared clock, so all players see the same.
 
 **V0.1.21 verification.** On Windows with an RTX 3060, pictures from noon, 18:00, 20:00 and 02:00 were looked at. Tests cover the hours and that the clock reads the hour that was set. A second player was not tested.

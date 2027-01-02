@@ -59,6 +59,7 @@ impl Plugin for WildsPlugin {
                 carve.after(share::exchange),
                 village::greet,
                 village::light_up,
+                (village::gather, village::live).chain(),
             )
                 .run_if(in_state(Phase::Sandbox)),
         )

@@ -92,6 +92,7 @@ pub struct Figure {
     pub hat: Color,
     pub hair: Color,
     pub beard: bool,
+    pub apron: bool,
 }
 
 #[derive(Component)]
@@ -165,9 +166,12 @@ fn avatar(
                 ([0.06, 0.07, 0.07], 0.03, [0., 0.77, -0.17], &skin),
                 ([0.035, 0.045, 0.02], 0.01, [-0.065, 0.82, -0.152], &glass),
                 ([0.035, 0.045, 0.02], 0.01, [0.065, 0.82, -0.152], &glass),
-                ([0.40, 0.62, 0.03], 0.01, [0., 0.20, -0.175], &apron),
             ] {
                 part(torso, size.into(), round, at.into(), mat);
+            }
+            if figure.apron {
+                let size = Vec3::new(0.40, 0.62, 0.03);
+                part(torso, size, 0.01, Vec3::new(0., 0.20, -0.175), &apron);
             }
             if figure.beard {
                 let size = Vec3::new(0.25, 0.17, 0.12);

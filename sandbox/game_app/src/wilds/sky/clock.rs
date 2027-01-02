@@ -27,6 +27,28 @@ impl SkyClock {
         hour_of(self.elapsed(self.now(real, game)))
     }
 
+    /// Seconds since sunrise, below the length of one day and night.
+    pub(in crate::wilds) fn seconds(&self, real: &Time<Real>, game: &Time<Virtual>) -> f64 {
+        self.elapsed(self.now(real, game)).as_secs_f64() % CYCLE.as_secs_f64()
+    }
+
+    /// The hour this many seconds after a sunrise.
+    pub(in crate::wilds) fn hour_at(seconds: f64) -> f32 {
+        hour_of(Duration::from_secs_f64(
+            seconds.rem_euclid(CYCLE.as_secs_f64()),
+        ))
+    }
+
+    #[cfg(test)]
+    pub(in crate::wilds) fn started(seconds: f64) -> Self {
+        Self {
+            anchor: Duration::ZERO,
+            phase: Duration::from_secs_f64(seconds),
+            networked: false,
+            revision: 0,
+        }
+    }
+
     fn set(&mut self, now: Duration, phase: Duration) {
         self.anchor = now;
         self.phase = phase;

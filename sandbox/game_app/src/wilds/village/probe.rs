@@ -20,6 +20,13 @@ fn village_window() {
     run(direct);
 }
 
+/// Villagers from close by, and someone asleep.
+#[test]
+#[ignore = "requires a desktop GPU"]
+fn villagers_window() {
+    run(villagers);
+}
+
 /// Smoke and lamps at different hours, and smoke in a storm.
 #[test]
 #[ignore = "requires a desktop GPU"]
@@ -60,6 +67,72 @@ fn run(script: fn(&mut World, Local<u32>)) {
         .before(VisibilitySystems::UpdateFrusta),
     );
     assert_eq!(app.run(), AppExit::Success);
+}
+
+fn villagers(world: &mut World, mut frame: Local<u32>) {
+    *frame += 1;
+    let village = home(DEFAULT_SEED);
+    let stand = |at: Vec2, up| at.extend(height(DEFAULT_SEED, at) + up).xzy();
+    let press = |world: &mut World, key, down| {
+        let mut keys = world.resource_mut::<ButtonInput<KeyCode>>();
+        if down {
+            keys.press(key)
+        } else {
+            keys.release(key)
+        }
+    };
+    match *frame {
+        7 | 8 => press(world, KeyCode::Enter, *frame == 7),
+        60 | 61 => press(world, KeyCode::KeyE, *frame == 60),
+        70 => {
+            world
+                .query_filtered::<&mut Transform, With<Player>>()
+                .single_mut(world)
+                .unwrap()
+                .translation = stand(village.place(Vec2::new(2., 4.)), 0.1);
+            world.resource_mut::<View>().0 = Some([
+                stand(village.place(Vec2::new(3., 30.)), 7.),
+                stand(village.place(Vec2::new(0., 0.)), 1.),
+            ]);
+            assert!(sky::request_hour(world, 12).unwrap());
+        }
+        // Look at each of them in turn from the front.
+        240..700 if *frame % 60 == 0 => {
+            let mut folk = world.query_filtered::<&Transform, With<folk::Villager>>();
+            let all: Vec<_> = folk.iter(world).copied().collect();
+            let who = all[(*frame as usize / 60) % all.len()];
+            world.resource_mut::<View>().0 = Some([
+                who.translation + who.rotation * Vec3::new(1.2, 1.9, -3.6),
+                who.translation + Vec3::Y * 1.,
+            ]);
+        }
+        700 => {
+            let house = &village.houses()[1];
+            let pose = Transform::from_translation(stand(house.at, 0.))
+                .with_rotation(Quat::from_rotation_y(house.turn));
+            world.resource_mut::<View>().0 =
+                Some([Vec3::new(0., 2.3, 2.2), Vec3::new(0., 0.6, -1.5)].map(|at| pose * at));
+            assert!(sky::request_hour(world, 23).unwrap());
+            // Midnight passes quickly for this picture.
+            for (mut villager, _) in world
+                .query::<(&mut folk::Villager, &Transform)>()
+                .iter_mut(world)
+            {
+                villager.rush_home();
+            }
+            assert!(sky::request_hour(world, 3).unwrap());
+        }
+        235 | 295 | 355 | 415 | 475 | 535 | 790 => {
+            let name = format!("target/village-folk-{}.png", *frame);
+            world
+                .spawn(Screenshot::primary_window())
+                .observe(save_to_disk(name));
+        }
+        810 => {
+            world.write_message(AppExit::Success);
+        }
+        _ => {}
+    }
 }
 
 fn evening(world: &mut World, mut frame: Local<u32>) {

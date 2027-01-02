@@ -195,6 +195,7 @@ fn spawn_pursuer(
                 hat: Color::srgb(0.12, 0.12, 0.14),
                 hair: Color::srgb(0.25, 0.18, 0.12),
                 beard: true,
+                apron: true,
             },
             Transform::default(),
         ))
