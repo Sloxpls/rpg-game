@@ -4,6 +4,7 @@
 //! into a request from `action`, and `session` lets the host decide it. See `docs/MODULES.md`.
 pub(crate) mod action;
 mod camp;
+mod catch;
 pub(crate) mod fishing;
 mod grid;
 mod hint;

@@ -125,7 +125,7 @@ pub(super) fn draw(
                     let cm = fish.length_cm(u.grams);
                     let value = defs.worth(u).unwrap_or(0);
                     let controls = if n < SLOTS {
-                        "  |  RMB hold/stow  Shift+RMB release"
+                        "  |  RMB hold/stow  Shift+RMB delete"
                     } else {
                         ""
                     };
@@ -279,7 +279,7 @@ pub(super) fn draw(
         } else if layout.chest {
             "Drag to swap   Shift+click moves one   I / Esc close"
         } else {
-            "Drag to arrange    1-9 select    I / Esc close"
+            "Drag fish outside slots to drop    1-9 select    I / Esc close"
         };
         let msg = if !notice.is_empty() && notice != "Item moved" {
             notice.as_str()

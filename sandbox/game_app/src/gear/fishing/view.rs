@@ -23,8 +23,9 @@ pub(in crate::gear) fn spawn(
     let mesh = meshes.add(Cylinder::new(1., 1.));
     let dark = mats.add(Color::srgb(0.04, 0.07, 0.09));
     let red = mats.add(Color::srgb(1., 0.19, 0.02));
+    let wood = mats.add(Color::srgb(0.65, 0.35, 0.13));
     for slot in 0..game_network::CAPACITY {
-        for (i, mat) in [&dark, &red, &dark].into_iter().enumerate() {
+        for (i, mat) in [&dark, &red, &dark, &wood].into_iter().enumerate() {
             commands.spawn((
                 DespawnOnExit(Phase::Sandbox),
                 Segment(slot, i),
@@ -48,15 +49,37 @@ pub(in crate::gear) fn spawn(
 pub(in crate::gear) fn rods(
     world: Res<WorldState>,
     time: Res<Time>,
+    mut swings: Local<[(u8, f32); game_network::CAPACITY]>,
     players: Query<(&Transform, Option<&SessionPlayer>), With<Player>>,
     mut parts: Query<(&Segment, &mut Transform, &mut Visibility), Without<Player>>,
 ) {
+    let mut sticks = [None; game_network::CAPACITY];
     let mut rods = [None; game_network::CAPACITY];
     for (slot, (pose, player)) in players.iter().take(rods.len()).enumerate() {
         let id = player.map_or(HOST_ID, |p| p.0);
         let Some(m) = world.members.get(&id) else {
             continue;
         };
+        if let Line::Caught(_, g, left) = m.line {
+            let (last, start) = &mut swings[slot];
+            let t = time.elapsed_secs();
+            if *last != left {
+                *start = if left < crate::gear::catch::hits(g) {
+                    t
+                } else {
+                    t - 1.
+                };
+                *last = left;
+            }
+            let phase = ((t - *start) / 0.28).clamp(0., 1.);
+            if left > 0 || phase < 1. {
+                let grip = pose.translation + pose.rotation * Vec3::new(-0.39, 0.8, -0.10);
+                let angle = 2.18 - 2.24 * (phase * std::f32::consts::PI).sin();
+                let end = grip + pose.rotation * Vec3::new(angle.cos(), angle.sin(), 0.) * 0.91;
+                sticks[slot] = Some((grip, end));
+            }
+            continue;
+        }
         let Some((i, ..)) = m.line.active() else {
             continue;
         };
@@ -69,6 +92,9 @@ pub(in crate::gear) fn rods(
         let t = time.elapsed_secs();
         let lift = match m.line {
             Line::Bite(..) => -0.24 + 0.07 * (t * 27.).sin(),
+            Line::Reeling(_, _, _, left) => {
+                0.22 + 0.12 * (t * 12.).sin() + 0.12 * f32::from(left % 2)
+            }
             Line::Jigged(..) => 0.12 + 0.13 * (t * 9.).sin(),
             _ => 0.08,
         };
@@ -77,12 +103,16 @@ pub(in crate::gear) fn rods(
         rods[slot] = Some([hand, hand.lerp(tip, 0.7), tip, hole]);
     }
     for (Segment(slot, i), mut transform, mut visibility) in &mut parts {
-        let Some(points) = rods[*slot] else {
+        let segment = if *i == 3 {
+            sticks[*slot]
+        } else {
+            rods[*slot].map(|p| (p[*i], p[*i + 1]))
+        };
+        let Some((a, b)) = segment else {
             visibility.set_if_neq(Visibility::Hidden);
             continue;
         };
-        let (a, b) = (points[*i], points[*i + 1]);
-        let radius = [0.022, 0.017, 0.007][*i];
+        let radius = [0.022, 0.017, 0.007, 0.035][*i];
         *transform = Transform::from_translation((a + b) * 0.5)
             .with_rotation(Quat::from_rotation_arc(
                 Vec3::Y,

@@ -1,5 +1,10 @@
 //! A held catch uses the same item on both peers. Pool the parts like the rods.
-use super::{fishing::Line, items::Catalog, world::WorldState, *};
+use super::{
+    fishing::Line,
+    items::{Catalog, Instance},
+    world::WorldState,
+    *,
+};
 use game_core::Player;
 use game_network::HOST_ID;
 
@@ -16,7 +21,7 @@ pub(super) fn spawn(
     let back = mats.add(Color::srgb(0.17, 0.36, 0.34));
     let fin = mats.add(Color::srgb(0.83, 0.35, 0.12));
     let black = mats.add(Color::srgb(0.02, 0.03, 0.04));
-    for slot in 0..game_network::CAPACITY {
+    for slot in 0..game_network::CAPACITY + super::catch::LIMIT {
         // Normalized to one metre from tail to nose, suspended below the hand.
         for (mat, x, y, z, sx, sy, sz, tilt) in [
             (&silver, 0., -0.31, 0., 0.12, 0.40, 0.085, 0.),
@@ -47,17 +52,16 @@ pub(super) fn draw(
     players: Query<(&Transform, Option<&SessionPlayer>), With<Player>>,
     mut parts: Query<(&Part, &mut Transform, &mut Visibility), Without<Player>>,
 ) {
-    let mut hands = [None; game_network::CAPACITY];
+    let mut hands = [None; game_network::CAPACITY + super::catch::LIMIT];
     for (hand, (pose, player)) in hands.iter_mut().zip(&players) {
         let id = player.map_or(HOST_ID, |p| p.0);
         let Some(m) = camp.members.get(&id) else {
             continue;
         };
-        let Line::Holding(serial) = m.line else {
-            continue;
-        };
-        let Some(u) = m.pack.0.get(&serial) else {
-            continue;
+        let u = match m.line {
+            Line::Holding(serial) => m.pack.0[&serial],
+            Line::Caught(kind, g, _) => Instance::new(kind, g),
+            _ => continue,
         };
         let Some(fish) = &defs.0[&u.kind].fish else {
             continue;
@@ -65,10 +69,24 @@ pub(super) fn draw(
         let length = fish.length_cm(u.grams) * 0.01;
         *hand = Some(
             Transform::from_translation(
-                pose.translation + pose.rotation * Vec3::new(0.38, 0.78, -0.19),
+                pose.translation + pose.rotation * Vec3::new(0.49, 0.78, -0.10),
             )
-            .with_rotation(pose.rotation)
+            .with_rotation(pose.rotation * Quat::from_rotation_z(0.35))
             .with_scale(Vec3::splat(length)),
+        );
+    }
+    for (slot, (&serial, d)) in camp.ground_fish.iter().enumerate() {
+        let Some(fish) = &defs.0[&d.unit.kind].fish else {
+            continue;
+        };
+        let length = fish.length_cm(d.unit.grams) * 0.01;
+        hands[game_network::CAPACITY + slot] = Some(
+            Transform::from_translation(Vec3::from(d.point) + Vec3::Y * (0.025 + length * 0.085))
+                .with_rotation(
+                    Quat::from_rotation_y(serial as f32 * 2.4)
+                        * Quat::from_rotation_x(std::f32::consts::FRAC_PI_2),
+                )
+                .with_scale(Vec3::splat(length)),
         );
     }
     for (Part(slot, local), mut pose, mut visible) in &mut parts {

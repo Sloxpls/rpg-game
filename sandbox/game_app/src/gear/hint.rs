@@ -57,6 +57,10 @@ pub(super) fn draw(
             u.kind,
             fishing::AUGER | fishing::ROD | fishing::JIG | fishing::CARBON | fishing::GLOW
         ) && !machines.carries(player)
+            && !matches!(
+                me.line,
+                fishing::Line::Caught(..) | fishing::Line::Reeling(..)
+            )
         {
             line.push_str("   LMB  Use");
         }
@@ -95,6 +99,16 @@ pub(super) fn draw(
         && let Some(hint) = fishing::hint(&world, &defs, me, pose.translation)
     {
         let _ = write!(line, "\n{hint}");
+    }
+    if !panel.open
+        && !machines.carries(player)
+        && let Some((_, u)) = world.nearby_fish(pose.translation)
+    {
+        let _ = write!(
+            line,
+            "\nB   Pick up {}   {} g",
+            defs.0[&u.kind].name, u.grams
+        );
     }
     if !panel.open && !panel.notice.is_empty() && panel.notice != "Item moved" {
         let _ = write!(line, "\n{}", panel.notice);

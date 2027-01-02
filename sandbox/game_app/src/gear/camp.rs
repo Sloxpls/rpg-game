@@ -69,11 +69,11 @@ impl WorldState {
                     false
                 } else if op as u8 == RELEASE {
                     m.pack.0.remove(&id);
-                    if m.line == Line::Holding(id) || matches!(m.line, Line::Landed(..)) {
+                    if m.line == Line::Holding(id) {
                         m.line = Line::Idle;
                     }
                     true
-                } else if m.line.active().is_some() {
+                } else if m.line.active().is_some() || matches!(m.line, Line::Caught(..)) {
                     false
                 } else {
                     m.line = if m.line == Line::Holding(id) {
@@ -121,7 +121,7 @@ impl WorldState {
 pub fn reply(world: &WorldState, defs: &Catalog, m: &Member, op: u32) -> String {
     if matches!(op as u8, HOLD | RELEASE) {
         return match (m.success, op as u8, m.line) {
-            (true, RELEASE, _) => "Fish released",
+            (true, RELEASE, _) => "Fish deleted",
             (true, _, Line::Holding(_)) => "Holding fish",
             (true, _, _) => "Fish put away",
             (false, HOLD, line) if line.active().is_some() => "Finish fishing first",

@@ -166,6 +166,7 @@ pub(super) fn sync(
             ledger.store.dirty = true;
         }
         let now = time.elapsed_secs_f64();
+        changed |= world.expire(now);
         let WorldState {
             members,
             holes,
@@ -185,6 +186,7 @@ pub(super) fn sync(
                     let machine = garage.nearest(at);
                     world.repair(&garage.tuning, id, at, command, machine)
                 }
+                Part::Catch => world.handle_catch(&defs, id, at, command, now),
                 Part::Shop => world.trade(&defs, id, at, command),
                 Part::Fishing => world.fish(&defs, id, at, command, now),
                 Part::Camp => world.carry(&defs, id, at, command),
@@ -212,6 +214,7 @@ pub(super) fn sync(
         let op = request.command as u32;
         panel.notice = match part(request.command) {
             Part::Upkeep => upkeep::reply(m, op as u8).into(),
+            Part::Catch => super::catch::reply(m, op as u8).into(),
             Part::Shop => shop::reply(&defs, m, op),
             Part::Fishing => fishing::reply(m).into(),
             Part::Camp => camp::reply(&world, &defs, m, op),

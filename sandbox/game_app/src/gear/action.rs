@@ -21,6 +21,11 @@ pub enum Action {
     Sell(Serial),
     Hold(Serial),
     Release(Serial),
+    Reel,
+    Whack,
+    Keep,
+    DropFish(Serial),
+    Pickup(Serial),
     /// Sell every fish in the backpack.
     SellAll,
 }
@@ -32,6 +37,11 @@ pub const SELL: u8 = 155;
 pub const SELL_ALL: u8 = 156;
 pub const HOLD: u8 = 157;
 pub const RELEASE: u8 = 158;
+pub const REEL: u8 = 159;
+pub const WHACK: u8 = 160;
+pub const KEEP: u8 = 161;
+pub const DROP_FISH: u8 = 162;
+pub const PICKUP: u8 = 163;
 impl Action {
     pub fn request(self, seq: u32) -> u64 {
         let op = match self {
@@ -43,6 +53,11 @@ impl Action {
             Self::Sell(id) => u64::from(SELL) | (u64::from(id) << 8),
             Self::Hold(id) => u64::from(HOLD) | (u64::from(id) << 8),
             Self::Release(id) => u64::from(RELEASE) | (u64::from(id) << 8),
+            Self::Reel => REEL.into(),
+            Self::Whack => WHACK.into(),
+            Self::Keep => KEEP.into(),
+            Self::DropFish(id) => u64::from(DROP_FISH) | (u64::from(id) << 8),
+            Self::Pickup(id) => u64::from(PICKUP) | (u64::from(id) << 8),
             Self::SellAll => u64::from(SELL_ALL),
             Self::Move(id, to, chest) => {
                 (u64::from(id) << 8) | (8 + u64::from(to) + if chest { 72 } else { 0 })
@@ -59,11 +74,14 @@ impl Action {
 pub enum Part {
     Camp,
     Fishing,
+    Catch,
     Upkeep,
     Shop,
 }
 pub fn part(command: u64) -> Part {
-    if matches!(command as u8, SERVICE | USE) {
+    if (REEL..=PICKUP).contains(&(command as u8)) {
+        Part::Catch
+    } else if matches!(command as u8, SERVICE | USE) {
         Part::Upkeep
     } else if (BUY..=SELL_ALL).contains(&(command as u8)) {
         Part::Shop
@@ -102,6 +120,11 @@ mod tests {
             (Action::Sell(last), Part::Shop),
             (Action::Hold(last), Part::Camp),
             (Action::Release(last), Part::Camp),
+            (Action::Reel, Part::Catch),
+            (Action::Whack, Part::Catch),
+            (Action::Keep, Part::Catch),
+            (Action::DropFish(last), Part::Catch),
+            (Action::Pickup(last), Part::Catch),
             (Action::SellAll, Part::Shop),
         ]);
         for (action, expected) in all {

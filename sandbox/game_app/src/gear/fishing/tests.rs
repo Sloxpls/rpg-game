@@ -2,6 +2,22 @@ use super::*;
 use crate::gear::{action::Action, places::LOCKER};
 use game_network::HOST_ID as ID;
 const AT: Vec3 = Vec3::new(72., -4., -86.);
+fn finish(c: &mut WorldState, defs: &Catalog, at: Vec3, seq: &mut u32) {
+    assert!(matches!(c.members[&ID].line, Line::Reeling(..)));
+    for _ in 0..12 {
+        let action = match c.members[&ID].line {
+            Line::Reeling(..) => Action::Reel,
+            Line::Caught(_, _, 0) => return,
+            Line::Caught(..) => Action::Whack,
+            _ => panic!("lost fish"),
+        };
+        *seq += 1;
+        c.handle_catch(defs, ID, at, action.request(*seq), 0.);
+        assert!(c.members[&ID].success);
+    }
+    panic!("catch did not finish")
+}
+
 #[test]
 fn drill_again_after_landing_and_changing_lakes() {
     let defs = Catalog::load("../../content/items.ron").unwrap();
@@ -36,7 +52,9 @@ fn drill_again_after_landing_and_changing_lakes() {
             assert!(c.members[&ID].success);
         }
         assert_eq!(c.holes.len(), index + 1);
-        assert!(matches!(c.members[&ID].line, Line::Landed(..)));
+        finish(&mut c, &defs, at, &mut seq);
+        seq += 1;
+        assert!(c.handle_catch(&defs, ID, at, Action::Keep.request(seq), now + 62.));
     }
 }
 #[test]
@@ -72,11 +90,17 @@ fn host_checks_ice_gear_distance_time_and_capacity() {
     assert_eq!(c.members[&ID].line, Line::Missed);
     send(&mut c, Input::Lower, 12, AT, 66.);
     tick(&mut c, AT, 126.);
-    assert!(send(&mut c, Input::Strike, 13, AT, 126.1));
     assert!(!send(&mut c, Input::Strike, 13, AT, 126.1));
+    assert!(c.members[&ID].success);
+    let hooked = c.members[&ID].line;
+    assert!(!send(&mut c, Input::Strike, 13, AT, 126.1));
+    assert_eq!(c.members[&ID].line, hooked);
+    let mut seq = 13;
+    finish(&mut c, &defs, AT, &mut seq);
+    assert!(c.handle_catch(&defs, ID, AT, Action::Keep.request(seq + 1), 126.9));
     assert_eq!(c.next, 16);
     let caught = c.members[&ID].pack.0[&15];
-    assert_eq!(c.members[&ID].line, Line::Landed(caught.kind, caught.grams));
+    assert_eq!(c.members[&ID].line, Line::Idle);
     assert!(defs.worth(caught).is_some());
     c.members
         .get_mut(&ID)
@@ -86,10 +110,13 @@ fn host_checks_ice_gear_distance_time_and_capacity() {
         .get_mut(&15)
         .unwrap()
         .grams = PACK - 5165;
-    send(&mut c, Input::Lower, 14, AT, 127.);
+    send(&mut c, Input::Lower, 30, AT, 127.);
     tick(&mut c, AT, 187.);
-    assert!(!send(&mut c, Input::Strike, 15, AT, 187.1));
-    assert_eq!(c.members[&ID].line, Line::Full);
+    send(&mut c, Input::Strike, 31, AT, 187.1);
+    let mut seq = 31;
+    finish(&mut c, &defs, AT, &mut seq);
+    assert!(!c.handle_catch(&defs, ID, AT, Action::Keep.request(seq + 1), 189.));
+    assert!(matches!(c.members[&ID].line, Line::Caught(_, _, 0)));
     assert_eq!(c.next, 16);
     assert!(c.valid(&defs));
 }
@@ -220,7 +247,7 @@ fn upgraded_tackle_and_lake_affinity_change_the_catch() {
         );
         let m = c.members.get_mut(&ID).unwrap();
         let (_, jigged, _) = m.line.active().unwrap();
-        assert!(jigged >= now + 20. && jigged <= t);
+        assert!((now + 1. ..=now + 40.).contains(&jigged) && jigged < t);
         assert!(!advance(m, &c.holes, AT, jigged - 0.01, &defs));
         assert!(advance(m, &c.holes, AT, jigged, &defs));
         let (_, end, _) = m.line.active().unwrap();

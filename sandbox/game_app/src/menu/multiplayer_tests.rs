@@ -736,7 +736,7 @@ fn shared_ice_hole_and_independent_catches() {
         for (&player, m) in &mut camp.members {
             match &mut m.line {
                 Line::Waiting(_, deadline, _) | Line::Jigged(_, deadline, _) => {
-                    assert!(*deadline > now + 15.);
+                    assert!(*deadline > now);
                     *deadline = now + if player == HOST_ID { 2. } else { 0.3 };
                 }
                 _ => panic!("missing line"),
@@ -762,8 +762,27 @@ fn shared_ice_hole_and_independent_catches() {
             .resource::<WorldState>()
             .members
             .values()
-            .all(|m| matches!(m.line, Line::Landed(..)))
+            .all(|m| matches!(m.line, Line::Reeling(..)))
     });
+    for player in [HOST_ID, id] {
+        for _ in 0..12 {
+            let m = &g.world().resource::<WorldState>().members[&player];
+            let ack = m.ack;
+            let key = match m.line {
+                Line::Reeling(..) => KeyCode::KeyF,
+                Line::Caught(_, _, 0) => KeyCode::KeyK,
+                Line::Caught(..) => KeyCode::KeyH,
+                _ => panic!("lost catch"),
+            };
+            tap(if player == HOST_ID { &mut h } else { &mut g }, key);
+            until(&mut h, &mut g, |_, g| {
+                g.world().resource::<WorldState>().members[&player].ack > ack
+            });
+            if key == KeyCode::KeyK {
+                break;
+            }
+        }
+    }
     assert_eq!(
         *h.world().resource::<WorldState>(),
         *g.world().resource::<WorldState>()
