@@ -2,6 +2,8 @@
 use super::village::{EDGE, VILLAGE, YARD};
 use bevy::prelude::*;
 
+mod regions;
+
 pub const SIDE: i32 = 48;
 pub const STEP: i32 = 3;
 pub const ICE: f32 = -4.0;
@@ -63,7 +65,7 @@ fn wilderness(seed: u32, p: Vec2) -> f32 {
     let lake = ((p - Vec2::new(72., -86.)) * Vec2::new(1.05, 0.76)).length();
     let shore = lake + 9. * (seeded_noise(seed, p / 26., 4) - 0.5);
     let basin = (shore - 42.) * 0.24 + ICE;
-    let terrain = hills.min(basin);
+    let terrain = hills.min(basin) + regions::relief(seed, p);
     terrain * smooth((p.length() - 14.) / 115.)
 }
 
@@ -83,7 +85,7 @@ pub fn loose_snow(seed: u32, p: Vec2, h: f32) -> f32 {
     }
     let drift = seeded_noise(seed, p / 48., 6) * 0.65 + seeded_noise(seed, p / 15., 7) * 0.35;
     let sheltered = match biome(seed, p, h) {
-        Biome::Fell | Biome::Lake => 0.,
+        Biome::Fell | Biome::Highland | Biome::Lake => 0.,
         _ => 0.16,
     };
     let windy = smooth((h - 5.) / 22.) * 0.22;
@@ -114,6 +116,7 @@ pub fn ground(seed: u32, point: Vec3) -> game_physics::Ground {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Biome {
     Fell,
+    Highland,
     Spruce,
     Pine,
     Birch,
@@ -122,6 +125,7 @@ pub enum Biome {
 impl Biome {
     pub fn name(self) -> &'static str {
         match self {
+            Self::Highland => "High mountains",
             Self::Fell => "Open fell",
             Self::Spruce => "Spruce valley",
             Self::Pine => "Pine ridge",
@@ -135,32 +139,7 @@ pub fn biome(seed: u32, p: Vec2, h: f32) -> Biome {
     if h <= ICE {
         return Biome::Lake;
     }
-    // One irregular woodland patch per region. Lowlands can flood a patch.
-    let region = (p + Vec2::splat(160.)) / 320.;
-    let key = region.floor().as_ivec2();
-    let origin = key.as_vec2() * 320.;
-    let centre = if key == IVec2::ZERO {
-        Vec2::new(-65., -80.)
-    } else {
-        origin
-            + Vec2::new(
-                seeded_random(seed, key, 12) - 0.5,
-                seeded_random(seed, key, 13) - 0.5,
-            ) * 104.
-    };
-    let radius =
-        57. + seeded_random(seed, key, 14) * 27. + (seeded_noise(seed, p / 34., 5) - 0.5) * 30.;
-    if p.distance_squared(centre) > radius * radius {
-        return Biome::Fell;
-    }
-    if key == IVec2::ZERO {
-        return Biome::Spruce;
-    }
-    match seeded_random(seed, key, 15) {
-        v if v < 0.44 => Biome::Spruce,
-        v if v < 0.78 => Biome::Pine,
-        _ => Biome::Birch,
-    }
+    regions::land_kind(seed, p)
 }
 
 #[derive(Clone, Copy)]
@@ -191,7 +170,7 @@ pub fn feature(seed: u32, cell: IVec2) -> Option<Feature> {
     let variant = seeded_random(seed, cell, 23);
     let (tree, size) = if chance < 0.038 {
         (None, 0.42 + seeded_random(seed, cell, 24).powi(2) * 1.62)
-    } else if kind != Biome::Fell && chance < 0.61 {
+    } else if matches!(kind, Biome::Spruce | Biome::Pine | Biome::Birch) && chance < 0.27 {
         (Some(kind), 0.72 + seeded_random(seed, cell, 24) * 0.63)
     } else {
         return None;

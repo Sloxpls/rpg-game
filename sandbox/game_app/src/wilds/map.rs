@@ -11,6 +11,7 @@ use game_world::Phase;
 
 const WIDTH: i32 = 256;
 const METRES: f32 = 3.;
+const HIGH: [u8; 3] = [150, 154, 179];
 const SPRUCE: [u8; 3] = [37, 100, 92];
 const PINE: [u8; 3] = [112, 147, 86];
 const BIRCH: [u8; 3] = [214, 171, 89];
@@ -107,6 +108,7 @@ fn open(commands: &mut Commands, atlas: &mut Atlas, images: &mut Assets<Image>) 
                             ("Spruce", SPRUCE),
                             ("Pine", PINE),
                             ("Birch", BIRCH),
+                            ("Peaks", HIGH),
                             ("Ice", WATER),
                             ("Village", HOUSES),
                         ] {
@@ -142,6 +144,7 @@ fn chart(seed: u32, centre: Vec2) -> Vec<u8> {
             let p = centre + Vec2::new((x - WIDTH / 2) as f32, (z - WIDTH / 2) as f32) * METRES;
             let h = height(seed, p);
             let tint = match biome(seed, p, h) {
+                Biome::Highland => HIGH,
                 Biome::Fell => [214, 225, 222],
                 Biome::Spruce => SPRUCE,
                 Biome::Pine => PINE,
