@@ -7,7 +7,9 @@ use game_app::AudioSettings;
 use game_world::Phase;
 use std::path::PathBuf;
 
-const LOCAL_AUDIO: &str = "saves/audio.ron";
+const LOCAL_AUDIO: &str = "preferences/audio.ron";
+/// Where older versions kept it, between the saved worlds. Read until there is a new one.
+const OLD_AUDIO: &str = "saves/audio.ron";
 
 /// The tracked defaults, unless this computer has its own untracked copy of them.
 fn shared_gains(folder: &str) -> String {
@@ -21,8 +23,17 @@ fn shared_gains(folder: &str) -> String {
 
 pub(super) fn load_settings() -> Result<AudioSettings, String> {
     let mut settings = AudioSettings::load(&shared_gains("config"))?;
-    apply_volumes(&mut settings, LOCAL_AUDIO);
+    apply_volumes(&mut settings, newest(LOCAL_AUDIO, OLD_AUDIO));
     Ok(settings)
+}
+
+fn newest<'a>(path: &'a str, old: &'a str) -> &'a str {
+    let missing = |path: &str| !std::path::Path::new(path).exists();
+    if missing(path) && !missing(old) {
+        old
+    } else {
+        path
+    }
 }
 
 fn apply_volumes(settings: &mut AudioSettings, path: &str) {
@@ -169,7 +180,7 @@ fn open(mut commands: Commands) {
             });
 
             root.spawn((
-                Text::new("Drag to adjust · hover + Left / Right"),
+                Text::new("Drag, or hover + Left / Right"),
                 TextFont {
                     font_size: FontSize::Px(12.),
                     ..default()
@@ -180,11 +191,7 @@ fn open(mut commands: Commands) {
 }
 fn persist(control: &mut VolumeControl, settings: &AudioSettings) {
     if control.dirty {
-        let result =
-            std::fs::create_dir_all(control.path.parent().unwrap_or(std::path::Path::new(".")))
-                .map_err(|error| error.to_string())
-                .and_then(|_| settings.save(&control.path));
-        match result {
+        match settings.save(&control.path) {
             Ok(()) => {
                 control.dirty = false;
                 control.error = false;
@@ -248,7 +255,7 @@ fn adjust(
         label.0 = format!(
             "Master volume  {:.0}%{}",
             settings.master * 100.,
-            if control.error { " · Save failed" } else { "" }
+            if control.error { " - Save failed" } else { "" }
         );
     }
 }
@@ -298,8 +305,22 @@ mod tests {
         assert_eq!(settings.idle, AudioSettings::default().idle);
         assert_eq!(
             VolumeControl::default().path,
-            PathBuf::from("saves/audio.ron")
+            std::path::Path::new(game_app::preferences::FOLDER).join("audio.ron")
         );
+    }
+    #[test]
+    fn volumes_of_older_versions_count_until_the_first_change() {
+        let folder = std::env::temp_dir().join(format!("old-volumes-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).unwrap();
+        let [new, old] = ["new.ron", "old.ron"].map(|name| folder.join(name));
+        let (new, old) = (new.to_str().unwrap(), old.to_str().unwrap());
+        assert_eq!(newest(new, old), new);
+        AudioSettings::default().save(old.as_ref()).unwrap();
+        assert_eq!(newest(new, old), old);
+        AudioSettings::default().save(new.as_ref()).unwrap();
+        assert_eq!(newest(new, old), new);
+        assert!(std::path::Path::new(old).exists());
+        std::fs::remove_dir_all(folder).unwrap();
     }
     #[test]
     fn slider_drags_clamps_and_persists_all_gains() {

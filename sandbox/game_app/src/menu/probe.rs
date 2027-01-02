@@ -394,3 +394,77 @@ fn pause_window() {
     });
     assert_eq!(app.run(), AppExit::Success);
 }
+
+#[test]
+#[ignore = "requires desktop GPU and workspace working directory"]
+fn settings_window() {
+    use bevy::render::view::screenshot::{Screenshot, save_to_disk};
+    std::env::set_current_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/../..")).unwrap();
+    let mut app = crate::build_app(false).unwrap();
+    let drive = |mut frame: Local<u32>,
+                 mut window: Single<&mut Window>,
+                 mut mouse: ResMut<ButtonInput<MouseButton>>,
+                 mut keys: ResMut<ButtonInput<KeyCode>>,
+                 scale: Res<UiScale>,
+                 selection: Res<Selection>,
+                 buttons: Query<(
+        &Choice,
+        &bevy::ui::UiGlobalTransform,
+        &bevy::ui::ComputedNode,
+    )>,
+                 texts: Query<(&view::MenuText, &Text, &bevy::ui::ComputedNode)>,
+                 mut commands: Commands,
+                 mut exit: MessageWriter<AppExit>| {
+        *frame += 1;
+        // Settings, then the size twice, then the key for riding.
+        for (at, line) in [(10, 3), (20, 0), (30, 0), (40, 9)] {
+            if *frame == at {
+                let (_, place, _) = buttons.iter().find(|(c, ..)| c.0 == line).unwrap();
+                window
+                    .bypass_change_detection()
+                    .set_physical_cursor_position(Some(place.translation.as_dvec2()));
+                mouse.press(MouseButton::Left);
+            } else if *frame == at + 1 {
+                mouse.release(MouseButton::Left);
+            }
+        }
+        match *frame {
+            18 | 38 | 60 => {
+                assert!(selection.screen == Screen::Settings);
+                assert_eq!(scale.0, if *frame == 18 { 1. } else { 1.125 });
+                // Every line lies inside the window, also at the largest size.
+                let height = window.physical_height() as f32;
+                let lines = buttons.iter().filter(|(.., node)| node.size().y > 0.);
+                let mut count = 0;
+                for (_, place, node) in lines {
+                    count += 1;
+                    let (middle, half) = (place.translation.y, node.size().y / 2.);
+                    assert!(middle - half > 60. && middle + half < height - 30.);
+                }
+                assert_eq!(count, Line::COUNT);
+                for (role, text, node) in &texts {
+                    // Wrapped text would be twice as high.
+                    let one_line = node.size().y < 25. * scale.0;
+                    let button = matches!(role, view::MenuText::Button(_));
+                    assert!(one_line || !button, "wraps: {}", text.0);
+                }
+                commands
+                    .spawn(Screenshot::primary_window())
+                    .observe(save_to_disk(format!("target/settings-{}.png", *frame)));
+            }
+            50 => keys.press(KeyCode::KeyT),
+            51 => keys.release(KeyCode::KeyT),
+            80 => {
+                exit.write(AppExit::Success);
+            }
+            _ => {}
+        }
+    };
+    app.add_systems(
+        PreUpdate,
+        drive
+            .after(bevy::input::InputSystems)
+            .before(bevy::ui::UiSystems::Focus),
+    );
+    assert_eq!(app.run(), AppExit::Success);
+}

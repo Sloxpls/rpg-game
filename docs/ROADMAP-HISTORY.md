@@ -68,6 +68,20 @@ Finished checkpoints and what was verified at the time. Open this only to look u
 
 **7.14 verification.** On Windows, it reported two files added for a trial and nothing else. The five older sounds in `assets/audio/processed` (20 MB) are not used by anything and are kept until the owner decides.
 
+## Settings
+
+- [x] **14.12** Keep volumes, keys and interface size in `preferences/`, apart from the worlds in `saves/`. Volumes of older versions are still read.
+
+**14.12 verification.** On Windows, all workspace checks passed. In a copy of the game files the program started with a damaged preference file, kept it under another name and left `saves/` alone.
+
+- [x] **13.06** Change 11 controls under **Settings** in the main menu. A taken key swaps, and keys with a fixed use are refused. Only differences from the shipped keys are saved.
+
+**13.06 verification.** On Windows, all workspace checks passed, and a test with a real window changed a key by mouse and keyboard. The program read a changed key from its file. Nobody drove with changed keys. Keys of the backpack, map and fishing stay fixed, and a gamepad cannot be rebound.
+
+- [x] **13.12** Choose an interface size of 80 to 150 % under **Settings** in the main menu. Small windows limit it so that every screen fits.
+
+**13.12 verification.** On Windows, all workspace checks passed. In a window of 1280 × 720 the settings screen and the backpack were looked at and used at the largest size that fits, 113 %. The map, the shop and the driving displays were not looked at enlarged, and no larger window was tried.
+
 ## Version 0.1
 
 The goal was a complete loop for two players over the internet. Each drives to the same lake, drills, catches fish, brings them to a village, sells them, buys equipment and can continue later from a save. See [Game design](GAME_DESIGN.md).

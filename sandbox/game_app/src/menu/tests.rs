@@ -104,6 +104,78 @@ fn menu_routes_and_recreates_one_player() {
 }
 
 #[test]
+fn settings_change_the_size_and_the_next_key_goes_to_the_chosen_control() {
+    use bevy::state::app::StatesPlugin;
+    use game_app::controls::Control;
+    let mut app = App::new();
+    app.add_plugins((MinimalPlugins, StatesPlugin))
+        .init_resource::<ButtonInput<KeyCode>>()
+        .init_resource::<ButtonInput<MouseButton>>()
+        .init_resource::<Actions>()
+        .init_resource::<RideActions>()
+        .add_plugins(MenuPlugin);
+    let mut window = Window::default();
+    window.resolution.set(1920., 1080.);
+    app.world_mut().spawn((window, bevy::window::PrimaryWindow));
+    app.update();
+    let tap = |app: &mut App, keys: &[KeyCode]| {
+        for &key in keys {
+            app.world_mut()
+                .resource_mut::<ButtonInput<KeyCode>>()
+                .press(key);
+            app.update();
+            app.world_mut()
+                .resource_mut::<ButtonInput<KeyCode>>()
+                .reset_all();
+            app.update();
+        }
+    };
+    let shown = |app: &mut App| {
+        let world = app.world_mut();
+        let mut lines = world.query::<(&Choice, &Node, &Children)>();
+        let lines: Vec<_> = lines
+            .iter(world)
+            .filter(|(_, node, _)| node.display == Display::Flex)
+            .map(|(_, _, children)| world.get::<Text>(children[0]).unwrap().0.clone())
+            .collect();
+        lines
+    };
+    use KeyCode::*;
+    assert_eq!(shown(&mut app), lobby::OPTIONS);
+    tap(&mut app, &[ArrowDown, ArrowDown, ArrowDown, Enter]);
+    assert!(app.world().resource::<Selection>().screen == Screen::Settings);
+    assert_eq!(shown(&mut app).len(), Line::COUNT);
+    tap(&mut app, &[Enter]);
+    assert_eq!(app.world().resource::<UiScale>().0, 1.25);
+    assert!(shown(&mut app)[0].ends_with("125 %"));
+    // Arrows and Enter are ordinary keys while a control waits for one.
+    tap(&mut app, &[ArrowDown, Enter, ArrowUp]);
+    let keys = |app: &App, control| {
+        let bindings = app.world().resource::<Bindings>();
+        bindings.keys(control).to_vec()
+    };
+    assert_eq!(keys(&app, Control::Forward), [ArrowUp]);
+    assert!(shown(&mut app)[1].ends_with("Up arrow"));
+    tap(&mut app, &[Enter, Enter]);
+    assert_eq!(keys(&app, Control::Forward), [ArrowUp]);
+    let notice = app.world().resource::<Selection>().notice.clone();
+    assert!(notice.contains("fixed use"), "{notice}");
+    // Esc first cancels the choice and then leaves the screen. Back does the same.
+    tap(&mut app, &[Enter, Escape]);
+    assert!(app.world().resource::<Selection>().screen == Screen::Settings);
+    tap(&mut app, &[Escape]);
+    assert_eq!(shown(&mut app), lobby::OPTIONS);
+    tap(
+        &mut app,
+        &[ArrowUp, ArrowUp, Enter, ArrowUp, ArrowUp, Enter],
+    );
+    assert_eq!(keys(&app, Control::Forward), [KeyW]);
+    tap(&mut app, &[ArrowDown, Enter]);
+    assert!(app.world().resource::<Selection>().screen == Screen::Main);
+    assert_eq!(app.should_exit(), None);
+}
+
+#[test]
 fn no_input_reaches_the_game_behind_the_question() {
     use bevy::state::app::StatesPlugin;
     #[derive(Resource, Default)]

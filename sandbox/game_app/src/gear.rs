@@ -26,6 +26,7 @@ pub(crate) use save::{SaveFolder, WorldFile};
 
 use bevy::prelude::*;
 use game_app::actors::SessionPlayer;
+use game_app::controls::Bindings;
 use game_camera::CameraTarget;
 use game_world::Phase;
 
@@ -36,6 +37,8 @@ impl Plugin for GearPlugin {
             app.insert_resource(SaveFolder("saves".into()));
         }
         app.init_resource::<grid::Icons>()
+            .init_resource::<UiScale>()
+            .init_resource::<Bindings>()
             .init_resource::<upkeep::Tuning>()
             .init_resource::<upkeep::Meters>()
             .add_systems(

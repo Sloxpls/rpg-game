@@ -23,7 +23,7 @@ recording boundaries. Short-source repetition and hardware underruns remain sepa
 listening concerns.
 
 Keep the shared gains in validated `config/audio.default.ron`. The menu's master and
-music sliders save to the Git-ignored `saves/audio.ron` on release and display
+music sliders save to the Git-ignored `preferences/audio.ron` (`saves/audio.ron` until 14.12) on release and display
 persistence failures. Generic audio contains no
 snowmobile rules, and the sandbox only reads vehicle telemetry. No physics, session
 formats or simulation timing changes are part of this decision.

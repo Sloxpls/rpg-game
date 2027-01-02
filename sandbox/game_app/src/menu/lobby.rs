@@ -4,7 +4,8 @@ use game_network::{PathKind, SessionProtocol};
 
 /// Winter Valley's session format. Change the version when older builds can no longer join.
 pub(super) const PROTOCOL: SessionProtocol = SessionProtocol::new("rpg-game/session/22");
-pub(super) const OPTIONS: [&str; 4] = ["Singleplayer", "Host Game", "Join Game", "Quit"];
+pub(super) const OPTIONS: [&str; 5] =
+    ["Singleplayer", "Host Game", "Join Game", "Settings", "Quit"];
 pub(super) const HELP: &str = "Select with arrows or mouse. Enter to confirm.";
 
 #[derive(Clone, Copy, PartialEq, Eq, Default)]
@@ -13,14 +14,24 @@ pub(super) enum Screen {
     Main,
     Host,
     Join,
+    Settings,
 }
 
 impl Screen {
+    /// The choices, except for the settings, which change with their values.
     pub(super) fn options(self) -> &'static [&'static str] {
         match self {
             Self::Main => &OPTIONS,
             Self::Host => &["Copy Invite", "Start Game", "Stop Hosting"],
             Self::Join => &["Paste & Connect", "Back / Disconnect"],
+            Self::Settings => &[],
+        }
+    }
+
+    pub(super) fn count(self) -> usize {
+        match self {
+            Self::Settings => Line::COUNT,
+            _ => self.options().len(),
         }
     }
 
@@ -29,6 +40,7 @@ impl Screen {
             Self::Main => "Winter Valley",
             Self::Host => "Host Game",
             Self::Join => "Join Game",
+            Self::Settings => "Settings",
         }
     }
 }
@@ -149,6 +161,7 @@ impl Selection {
         let state = self.session.as_ref().map(NetworkSession::state);
         let message = match (self.screen, state) {
             (Screen::Main, _) => HELP.into(),
+            (Screen::Settings, _) => "Enter or click to change. Esc goes back.".into(),
             (Screen::Host, Some(NetworkState::Starting)) => "Starting private session. Checking relay connectivity...".into(),
             (Screen::Host, Some(NetworkState::Hosting { relay_ready: true })) => "Share privately. Copy again after the code rotates every 15 minutes.\nSelect Start Game when ready.".into(),
             (Screen::Host, Some(NetworkState::Hosting { relay_ready: false })) => "Hosting (direct addresses only). Relay is unavailable.\nCopy the invitation to test LAN/direct connectivity.".into(),

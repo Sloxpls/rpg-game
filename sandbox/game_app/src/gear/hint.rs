@@ -1,9 +1,10 @@
-//! The hint in the lower left corner: the held item, what E does here and the latest message.
+//! The hint in the lower left corner: the held item, what the use key does here and the latest message.
 use super::{
     LocalWalker, Panel, fishing, items::Catalog, places::*, session::Ledger, upkeep,
     world::WorldState,
 };
 use bevy::{prelude::*, text::FontSize};
+use game_app::controls::{Bindings, Control, key_name};
 use game_network::HOST_ID;
 use game_player::Snowmobiles;
 use game_world::Phase;
@@ -35,7 +36,7 @@ pub(super) fn spawn(mut commands: Commands) {
 pub(super) fn draw(
     world: Res<WorldState>,
     defs: Res<Catalog>,
-    (panel, ledger): (Res<Panel>, Res<Ledger>),
+    (panel, ledger, bindings): (Res<Panel>, Res<Ledger>, Res<Bindings>),
     players: LocalWalker,
     (machines, garage): (Snowmobiles, upkeep::Garage),
     mut hud: Query<(&mut Text, &mut BackgroundColor), With<Hint>>,
@@ -82,9 +83,9 @@ pub(super) fn draw(
         }
     }
     let key = if machines.can_mount(player, pose.translation) {
-        "F"
+        "F".into()
     } else {
-        "E"
+        key_name(bindings.keys(Control::Ride)[0])
     };
     match at {
         Some(Target::Wood) if world.logs > 0 => {

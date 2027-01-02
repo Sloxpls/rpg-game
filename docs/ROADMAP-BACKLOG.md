@@ -171,13 +171,11 @@ Open ideas and checks from the numbered phases. Loose gameplay ideas are collect
 
 - [ ] **13.03** Expose graphics settings
 - [ ] **13.05** Expose control settings
-- [ ] **13.06** Edit and persist keybindings
 - [ ] **13.07** Expose camera settings
 - [ ] **13.08** Display loading progress
 - [ ] **13.09** Connect interaction prompts to the HUD
 - [ ] **13.10** Test resolution-independent layouts
 - [ ] **13.11** Verify ultrawide menus and HUD
-- [ ] **13.12** Expose UI scaling
 - [ ] **13.13** Add accessibility settings
 - [ ] **13.14** Test palettes for deuteranopia
 - [ ] **13.15** Pair important colors with icons or text
@@ -194,7 +192,6 @@ Open ideas and checks from the numbered phases. Loose gameplay ideas are collect
 - [ ] **14.05** Persist world modifications
 - [ ] **14.06** Allow modules to own their save data
 - [ ] **14.07** Support multiple save slots
-- [ ] **14.12** Store user preferences separately from gameplay saves
 
 ## Phase 15
 

@@ -4,6 +4,7 @@ pub mod avatar;
 pub mod controls;
 #[cfg(feature = "debug-tools")]
 pub mod debug_input;
+pub mod preferences;
 mod riding;
 mod sled_kind;
 pub use riding::RidingPlugin;

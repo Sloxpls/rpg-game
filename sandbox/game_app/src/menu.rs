@@ -1,12 +1,13 @@
 //! The main menu: routes between its screens, the lobby and the game.
 use bevy::{clipboard::Clipboard, prelude::*, ui::RelativeCursorPosition};
-use game_app::actors::NetworkPlay;
+use game_app::{actors::NetworkPlay, controls::Bindings};
 use game_core::{Actions, ReadActions};
 use game_network::{Connectivity, NetworkSession, NetworkState};
 use game_player::RideActions;
 use game_sessions::StartMode;
 use game_world::Phase;
 use lobby::Screen;
+use settings::{Line, Settings};
 use view::Choice;
 
 mod lobby;
@@ -15,6 +16,7 @@ mod multiplayer_tests;
 mod pause;
 #[cfg(all(test, feature = "debug-tools"))]
 mod probe;
+mod settings;
 #[cfg(test)]
 mod tests;
 mod view;
@@ -24,6 +26,8 @@ pub(super) use lobby::Selection;
 pub(super) use pause::Pause;
 #[cfg(all(test, feature = "debug-tools"))]
 pub(super) use probe::add_pointer_test;
+#[cfg(all(test, feature = "debug-tools"))]
+pub(super) use settings::Settings as MenuSettings;
 
 pub(super) struct MenuPlugin;
 
@@ -34,6 +38,8 @@ impl Plugin for MenuPlugin {
             .init_resource::<Selection>()
             .init_resource::<Pause>()
             .insert_resource(StartMode::Menu)
+            .init_resource::<Bindings>()
+            .init_resource::<UiScale>()
             .init_resource::<Clipboard>()
             .configure_sets(
                 PreUpdate,
@@ -56,11 +62,19 @@ impl Plugin for MenuPlugin {
             .add_systems(
                 Update,
                 (
-                    (navigate, view::draw).chain().run_if(in_state(Phase::Menu)),
+                    (navigate, settings::resize, view::draw)
+                        .chain()
+                        .run_if(in_state(Phase::Menu)),
+                    settings::resize.run_if(in_state(Phase::Sandbox)),
                     view::ask.run_if(in_state(Phase::Sandbox)),
                 ),
             )
             .add_systems(OnExit(Phase::Sandbox), pause::close);
+        // Tests use the shipped settings, whatever the person at this computer prefers.
+        let folder = (!cfg!(test)).then_some(game_app::preferences::FOLDER.as_ref());
+        let mut bindings = app.world_mut().resource_mut::<Bindings>();
+        let settings = Settings::open(folder, &mut bindings);
+        app.insert_resource(settings);
     }
 }
 
@@ -137,10 +151,17 @@ fn navigate(
     mut clipboard: ResMut<Clipboard>,
     mut next: ResMut<NextState<Phase>>,
     (mut exit, mut commands): (MessageWriter<AppExit>, Commands),
+    (mut settings, mut bindings): (ResMut<Settings>, ResMut<Bindings>),
     buttons: Query<(&Choice, &RelativeCursorPosition)>,
 ) {
-    let count = selection.screen.options().len();
+    let count = selection.screen.count();
     let s = &mut *selection;
+    if settings.waiting.is_some() {
+        if let Some(&key) = keys.get_just_pressed().next() {
+            s.notice = settings.press(key, &mut bindings);
+        }
+        return;
+    }
     let chosen = point(&keys, &mouse, &buttons, count, &mut s.index, &mut s.hover);
     if keys.just_pressed(KeyCode::Escape) {
         s.back();
@@ -154,6 +175,7 @@ fn navigate(
             (Screen::Main, 0) => next.set(Phase::Sandbox),
             (Screen::Main, 1) => s.host(),
             (Screen::Main, 2) => s.show(Screen::Join),
+            (Screen::Main, 3) => s.show(Screen::Settings),
             (Screen::Main, _) => {
                 exit.write(AppExit::Success);
             }
@@ -171,6 +193,10 @@ fn navigate(
                     }
                 }
             }
+            (Screen::Settings, line) => match settings.choose(Line::at(line), &mut bindings) {
+                Some(message) => s.notice = message,
+                None => s.back(),
+            },
             (Screen::Join, 0) => s.paste_join(&mut clipboard),
             _ => s.back(),
         }

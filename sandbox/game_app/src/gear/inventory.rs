@@ -137,6 +137,7 @@ pub(super) type Devices<'w, 's> = (
     Query<'w, 's, &'static Window, With<PrimaryWindow>>,
     Res<'w, ButtonInput<MouseButton>>,
     ResMut<'w, game_core::Actions>,
+    Res<'w, UiScale>,
 );
 
 pub(super) fn read(
@@ -149,7 +150,7 @@ pub(super) fn read(
     let chest = other.is_some();
     let none = Bag::default();
     let other = other.unwrap_or(&none);
-    let (windows, mouse, mut actions) = devices;
+    let (windows, mouse, mut actions, scale) = devices;
     let ui = &mut panel.ui;
     let numbers = [
         KeyCode::Digit1,
@@ -185,8 +186,11 @@ pub(super) fn read(
         && w.focused
         && let Some(p) = w.cursor_position()
     {
+        // The layout counts in interface pixels.
+        let p = p / scale.0;
+        let layout = Layout::new(w.size() / scale.0, true, chest);
         ui.pointer = Some(p);
-        ui.hover = Layout::new(w.size(), true, chest).hit(p);
+        ui.hover = layout.hit(p);
         let shift = keys.pressed(KeyCode::ShiftLeft) || keys.pressed(KeyCode::ShiftRight);
         if mouse.just_pressed(MouseButton::Right) && ui.drag.is_none() {
             let (id, _) = me.pack.first(ui.hover.filter(|&slot| slot < SLOTS)?)?;
@@ -197,7 +201,6 @@ pub(super) fn read(
             });
         }
         // A gap inside a slot grid isn't a drop zone.
-        let layout = Layout::new(w.size(), true, chest);
         if mouse.just_released(MouseButton::Left)
             && ui.hover.is_none()
             && (0..layout.count()).any(|n| {

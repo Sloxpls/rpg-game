@@ -7,7 +7,7 @@ use game_core::{Actions, ReadActions};
 use game_player::RideActions;
 
 mod bindings;
-pub use bindings::Bindings;
+pub use bindings::{Bindings, Control, key_name};
 pub struct DesktopInputPlugin;
 
 impl Plugin for DesktopInputPlugin {

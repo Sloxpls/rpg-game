@@ -5,6 +5,9 @@ use lobby::{HELP, OPTIONS};
 
 #[derive(Component)]
 pub(super) struct Choice(pub(super) usize);
+/// Holds the lines of the menu, closer together on a long screen.
+#[derive(Component)]
+pub(super) struct Page;
 #[derive(Component)]
 pub(super) enum MenuText {
     Heading,
@@ -50,6 +53,7 @@ pub(super) fn open(mut commands: Commands) {
     commands
         .spawn((
             DespawnOnExit(Phase::Menu),
+            Page,
             Node {
                 width: percent(100),
                 height: percent(100),
@@ -71,8 +75,8 @@ pub(super) fn open(mut commands: Commands) {
                     ..default()
                 },
             ));
-            for (i, name) in OPTIONS.iter().enumerate() {
-                root.spawn(button(i, name));
+            for i in 0..OPTIONS.len().max(Line::COUNT) {
+                root.spawn(button(i, ""));
             }
             root.spawn((
                 MenuText::Hint,
@@ -87,16 +91,35 @@ pub(super) fn open(mut commands: Commands) {
 }
 
 pub(super) fn draw(
-    mut labels: Query<(&MenuText, &mut Text)>,
-    selection: Res<Selection>,
+    mut labels: Query<(&MenuText, &mut Text, &mut TextFont)>,
+    (selection, settings, bindings): (Res<Selection>, Res<Settings>, Res<Bindings>),
+    scale: Res<UiScale>,
     mut buttons: Query<(&Choice, &mut BackgroundColor, &mut BorderColor, &mut Node)>,
+    mut page: Query<&mut Node, (With<Page>, Without<Choice>)>,
 ) {
     let s = &*selection;
     let status = s.status();
     let options = s.screen.options();
-    for (role, mut text) in &mut labels {
+    let long = s.screen == Screen::Settings;
+    let (gap, height, width, letters) = if long {
+        (px(4), px(30), px(420), FontSize::Px(16.))
+    } else {
+        (px(10), px(48), px(340), FontSize::Px(20.))
+    };
+    for mut page in &mut page {
+        if page.row_gap != gap {
+            page.row_gap = gap;
+        }
+    }
+    for (role, mut text, mut font) in &mut labels {
+        if matches!(role, MenuText::Button(_)) && font.font_size != letters {
+            font.font_size = letters;
+        }
         let value = match role {
             MenuText::Heading => s.screen.title(),
+            MenuText::Button(index) if long && *index < Line::COUNT => {
+                &settings.label(Line::at(*index), &bindings, scale.0)
+            }
             MenuText::Button(index) => options.get(*index).copied().unwrap_or(""),
             MenuText::Hint => &status,
         };
@@ -105,13 +128,17 @@ pub(super) fn draw(
         }
     }
     for (choice, mut bg, mut border, mut node) in &mut buttons {
-        let display = if choice.0 < options.len() {
+        let display = if choice.0 < s.screen.count() {
             Display::Flex
         } else {
             Display::None
         };
         if node.display != display {
             node.display = display;
+        }
+        if node.height != height {
+            node.height = height;
+            node.width = width;
         }
         mark(choice.0 == s.index, &mut bg, &mut border);
     }

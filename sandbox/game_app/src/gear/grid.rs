@@ -74,13 +74,14 @@ type Scene<'w, 's> = (
     LocalWalker<'w, 's>,
     Snowmobiles<'w, 's>,
     Query<'w, 's, &'static Window, With<PrimaryWindow>>,
+    Res<'w, UiScale>,
 );
 pub(super) fn draw(
     mut commands: Commands,
     mut panel: ResMut<Panel>,
     (world, defs): (Res<WorldState>, Res<Catalog>),
     icons: Res<Icons>,
-    (players, machines, windows): Scene,
+    (players, machines, windows, scale): Scene,
     mut ghost: Query<&mut Node, With<Ghost>>,
     #[cfg(feature = "debug-tools")] debug: Option<Res<game_app::debug_input::DebugControls>>,
 ) {
@@ -93,7 +94,7 @@ pub(super) fn draw(
     };
     let at = nearby(world.seed, pose, machines.carries(player));
     let other = beside(at, &world, &defs);
-    let layout = Layout::new(window.size(), panel.open, other.is_some());
+    let layout = Layout::new(window.size() / scale.0, panel.open, other.is_some());
     let market = match at {
         Some(Target::Shop(village)) => Some(Market::new(&defs, village)),
         _ => None,
@@ -444,6 +445,7 @@ fn hotbar_hides_while_the_f5_console_is_open() {
     world.members.insert(HOST_ID, default());
     let mut app = App::new();
     app.add_plugins(DebugInputPlugin)
+        .init_resource::<UiScale>()
         .init_resource::<ButtonInput<KeyCode>>()
         .init_resource::<game_core::Actions>()
         .init_resource::<game_player::RideActions>()

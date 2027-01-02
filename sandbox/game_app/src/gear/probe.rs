@@ -193,9 +193,22 @@ fn ice_fishing_window() {
 #[test]
 #[ignore = "requires a desktop GPU"]
 fn inventory_window() {
+    move_items(100, "inventory");
+}
+
+#[test]
+#[ignore = "requires a desktop GPU"]
+fn enlarged_inventory_window() {
+    move_items(150, "inventory-large");
+}
+
+fn move_items(size: u32, name: &'static str) {
     use bevy::render::view::screenshot::{Screenshot, save_to_disk};
     std::env::set_current_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/../..")).unwrap();
     let mut app = crate::build_app(false).unwrap();
+    app.world_mut()
+        .resource_mut::<crate::menu::MenuSettings>()
+        .set_size(size);
     crate::menu::add_pointer_test(&mut app);
     app.insert_resource(bevy::time::TimeUpdateStrategy::ManualDuration(
         std::time::Duration::from_secs_f64(1. / 60.),
@@ -207,6 +220,7 @@ fn inventory_window() {
           mut mouse: ResMut<ButtonInput<MouseButton>>,
           mut scroll: ResMut<bevy::input::mouse::AccumulatedMouseScroll>,
           mut players: Query<&mut Transform, With<game_core::Player>>,
+          scale: Res<UiScale>,
           mut w: Single<&mut Window>| {
             *frame += 1;
             if (135..140).contains(&*frame) {
@@ -216,7 +230,7 @@ fn inventory_window() {
             if *frame >= 70 {
                 let w = w.bypass_change_detection();
                 w.focused = true;
-                let grid = inventory::Layout::new(w.size(), true, true);
+                let grid = inventory::Layout::new(w.size() / scale.0, true, true);
                 let slot = match *frame {
                     85..=90 => 36,
                     91..=95 => 0,
@@ -226,7 +240,8 @@ fn inventory_window() {
                     111..=114 => 11,
                     _ => 1,
                 };
-                w.set_cursor_position(Some(grid.pos(slot) + Vec2::splat(grid.cell / 2.)));
+                let at = grid.pos(slot) + Vec2::splat(grid.cell / 2.);
+                w.set_cursor_position(Some(at * scale.0));
             }
             match *frame {
                 60 => {
@@ -273,19 +288,19 @@ fn inventory_window() {
     );
     app.add_systems(
         Last,
-        |mut frame: Local<u32>,
-         world: Option<Res<WorldState>>,
-         panel: Option<Res<Panel>>,
-         camera: Query<&Transform, With<game_core::MainCamera>>,
-         labels: Query<&Text>,
-         mut height: Local<f32>,
-         mut commands: Commands,
-         mut exit: MessageWriter<AppExit>| {
+        move |mut frame: Local<u32>,
+              world: Option<Res<WorldState>>,
+              panel: Option<Res<Panel>>,
+              camera: Query<&Transform, With<game_core::MainCamera>>,
+              labels: Query<&Text>,
+              mut height: Local<f32>,
+              mut commands: Commands,
+              mut exit: MessageWriter<AppExit>| {
             *frame += 1;
             if *frame == 120 {
                 commands
                     .spawn(Screenshot::primary_window())
-                    .observe(save_to_disk("target/inventory.png"));
+                    .observe(save_to_disk(format!("target/{name}.png")));
                 let c = world.unwrap();
                 let bag = &c.members[&HOST_ID].pack;
                 assert_eq!(bag.first(0).unwrap().1.kind, 2);

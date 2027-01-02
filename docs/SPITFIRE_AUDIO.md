@@ -90,7 +90,7 @@ intended output device.
 
 ## Adjusting the sound
 
-Master and music sliders save to the Git-ignored `saves/audio.ron`, with the previous version beside it. Only these
+Master and music sliders save to the Git-ignored `preferences/audio.ron`, with the previous version beside it. Only these
 two gains override the shared defaults on startup. Drag a slider or hover
 and press Left/Right. Changes apply immediately and save on release; save failures
 are shown beside the value. The other gains can be edited in `config/audio.default.ron`
