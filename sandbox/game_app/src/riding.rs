@@ -64,12 +64,15 @@ fn control(
 ) {
     for (entity, sled, mut control) in &mut machines {
         let waiting = gate.as_ref().is_some_and(|gate| {
-            sled.rider.is_some_and(|rider| {
-                local.contains(rider) && gate.0 != Some((entity, rider))
-            })
+            sled.rider
+                .is_some_and(|rider| local.contains(rider) && gate.0 != Some((entity, rider)))
         });
         *control = VehicleControl {
-            throttle: if waiting { 0.0 } else { sled.throttle * (1.0 - sled.weakness) },
+            throttle: if waiting {
+                0.0
+            } else {
+                sled.throttle * (1.0 - sled.weakness)
+            },
             brake: waiting || sled.brake,
             steer: sled.ski_angle,
             lean: sled.lean,

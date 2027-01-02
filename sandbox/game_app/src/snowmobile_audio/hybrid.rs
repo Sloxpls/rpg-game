@@ -446,13 +446,13 @@ fn update(
         EnginePhase::Starting(e) => {
             live.startup_elapsed += time.delta_secs().min(0.1);
 
-            let playing = voices.get(e).ok()
+            let playing = voices
+                .get(e)
+                .ok()
                 .and_then(|(_, sink)| sink)
                 .is_some_and(|sink| !sink.empty());
 
-            if !finished.contains(e)
-                && (live.startup_elapsed < 8.0 || playing)
-            {
+            if !finished.contains(e) && (live.startup_elapsed < 8.0 || playing) {
                 return;
             }
             commands.entity(e).despawn();

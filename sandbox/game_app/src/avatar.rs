@@ -2,11 +2,11 @@ use bevy::{app::AnimationSystems, prelude::*};
 use game_core::{GroundContact, Locomotion, Player};
 use game_player::{PlaceSnowmobiles, Snowmobile};
 
+mod exhaust;
 mod outfit;
 mod rider;
 mod shape;
 mod sled;
-mod exhaust;
 pub use outfit::{Garment, Headwear, Jacket, Outfit};
 pub use rider::RIDER_MODEL;
 pub use sled::{Imported, SledVisual};
