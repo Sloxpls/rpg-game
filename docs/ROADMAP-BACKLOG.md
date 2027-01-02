@@ -197,21 +197,13 @@ Open ideas and checks from the numbered phases. Loose gameplay ideas are collect
 
 ### Performance and scalability
 
-- [ ] **15.01** Record an optimized-build baseline on a repeatable route
-- [ ] **15.02** Measure frustum culling
 - [ ] **15.03** Evaluate occlusion culling
-- [ ] **15.04** Measure mesh instancing
 - [ ] **15.05** Measure texture compression
 - [ ] **15.06** Tune mesh and terrain detail distances
 - [ ] **15.07** Measure asynchronous loading stalls
 - [ ] **15.08** Release unused assets and verify memory recovery
-- [ ] **15.09** Verify physics sleeping
 - [ ] **15.10** Profile spatial partitioning
-- [ ] **15.12** Automate performance comparisons
 - [ ] **15.14** Record FPS and frame-time percentiles at 3440 × 1440
-- [ ] **15.15** Record peak VRAM and RAM
-- [ ] **15.16** Measure initial loading time
-- [ ] **15.17** Verify simulation frequency under load
 
 ## Phase 16
 

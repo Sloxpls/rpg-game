@@ -306,7 +306,7 @@ Only builds with the `debug-tools` feature include the panel. Bevy samples the p
 
 Run `cargo run --release --locked -p game_app --features profile-systems` from the workspace root. Use Winter Valley at 1280 x 720 and let startup settle. Compare a stationary window with sustained driving, then repeat with F1, F2 and F4 separately. Keep the same build profile and resolution across comparisons.
 
-For a comparison that is the same every time, run the recorded drive. It loads the default world, stands still for 300 frames and drives for 1,500 at full throttle, with VSync off and fixed game steps. It prints frame times and the slowest systems for each part. Pictures and sound take part, so run nothing else meanwhile.
+For the slowest systems on a drive that is the same every time, run the [measured drive](PERFORMANCE.md#the-drive) with system timings. It prints them for the loading, standing and driving part. Pictures and sound take part, so run nothing else meanwhile. The timings themselves make frames slower, so compare frame times with [check-performance.ps1](PERFORMANCE.md#compare-a-change) instead.
 
 ```powershell
 cargo test --release --locked -p game_app --bin game_app --features profile-systems drive_profile -- --ignored --nocapture

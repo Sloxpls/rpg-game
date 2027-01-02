@@ -141,75 +141,22 @@ mod tests {
     use bevy::log::{tracing, tracing_subscriber::prelude::*};
     use bevy_ecs::system::RunSystemOnce;
 
-    /// Frames to load the world, to stand still and to drive.
-    const PARTS: [usize; 3] = [240, 300, 1500];
-
-    /// The same drive every time, in the default world at full throttle. Each game frame is a
-    /// fixed step, and the clock on the wall measures how long it took.
+    /// The measured drive with the time of every system. This makes the frames slower.
     #[test]
     #[ignore = "requires a desktop GPU and a release build"]
     fn drive_profile() {
         std::env::set_current_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/../..")).unwrap();
+        let started = Instant::now();
         let mut app = crate::build_app(false).unwrap();
-        crate::menu::add_pointer_test(&mut app);
-        // Waiting for the monitor would hide how long a frame takes.
-        app.add_systems(Startup, |world: &mut World| {
-            crate::display::Settings::change(world, &["vsync", "off"]).unwrap();
+        app.insert_resource(Interval(Duration::MAX));
+        crate::smoke::performance::route(&mut app, started, |world, name| {
+            let sled = crate::smoke::performance::sled(world);
+            println!("== {name}: sled {sled:?}");
+            let report = world.resource::<Profile>().report();
+            for line in report.lines().take(22) {
+                println!("{line}");
+            }
         });
-        app.insert_resource(Interval(Duration::MAX))
-            .insert_resource(bevy::time::TimeUpdateStrategy::ManualDuration(
-                Duration::from_secs_f64(1. / 60.),
-            ));
-        app.add_systems(
-            PreUpdate,
-            (|mut frame: Local<usize>, mut keys: ResMut<ButtonInput<KeyCode>>| {
-                *frame += 1;
-                if *frame == PARTS[0] + PARTS[1] {
-                    keys.press(KeyCode::KeyW);
-                }
-            })
-            .after(bevy::input::InputSystems)
-            .before(game_core::ReadActions),
-        );
-        app.add_systems(
-            First,
-            |world: &mut World, mut times: Local<Vec<f32>>, mut last: Local<Option<Instant>>| {
-                let now = Instant::now();
-                if let Some(last) = last.replace(now) {
-                    times.push((now - last).as_secs_f32() * 1000.);
-                }
-                let (mut start, mut name) = (0, "");
-                for (part, label) in PARTS.into_iter().zip(["loading", "standing", "driving"]) {
-                    if times.len() == start + part {
-                        name = label;
-                        break;
-                    }
-                    start += part;
-                }
-                if name.is_empty() {
-                    return;
-                }
-                let mut part = times[start..].to_vec();
-                part.sort_by(f32::total_cmp);
-                let at = |share: f32| part[((part.len() - 1) as f32 * share) as usize];
-                let machine = world
-                    .query::<(&game_player::Snowmobile, &Transform)>()
-                    .iter(world)
-                    .next()
-                    .map(|(sled, pose)| (sled.speed, pose.translation));
-                println!(
-                    "== {name}: ms per frame median {:.2}, 95 % {:.2}, 99 % {:.2}, worst {:.2}, {machine:?}",
-                    at(0.5), at(0.95), at(0.99), at(1.)
-                );
-                let report = world.resource::<Profile>().report();
-                for line in report.lines().take(22) {
-                    println!("{line}");
-                }
-                if times.len() == PARTS.iter().sum::<usize>() {
-                    world.write_message(AppExit::Success);
-                }
-            },
-        );
         assert_eq!(app.run(), AppExit::Success);
     }
 

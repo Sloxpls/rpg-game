@@ -2,6 +2,40 @@
 
 Finished checkpoints and what was verified at the time. Open this only to look up an old ID or an earlier measurement. Current work is in the [roadmap](ROADMAP.md) and open ideas are in the [backlog](ROADMAP-BACKLOG.md).
 
+## Performance
+
+- [x] **15.01** Record a baseline of the optimized build on a drive that is the same every time. See [performance](PERFORMANCE.md).
+
+**15.01 verification.** On Windows with a Ryzen 9 7900X and RTX 3060, driving took 3.2 ms per frame at 3440 × 1440 (median) and 4.5 ms (99 %). Two sets of three runs differed by at most 0.02 ms in the median.
+
+- [x] **15.12** Compare the speed before and after a change with `tools/check-performance.ps1`. See [compare a change](PERFORMANCE.md#compare-a-change).
+
+**15.12 verification.** On Windows with a Ryzen 9 7900X and RTX 3060, an unchanged game passed, and switching culling or instancing off was reported as worse. It needs a graphics card, so CI does not run it.
+
+- [x] **15.15** Record the most memory used on the measured drive.
+
+**15.15 verification.** On Windows with a Ryzen 9 7900X and RTX 3060, the game used 540 MiB of RAM and 394 MiB of graphics memory at 3440 × 1440, with 768 MiB reserved. Long sessions and multiplayer were not measured.
+
+- [x] **15.16** Measure the loading time.
+
+**15.16 verification.** On Windows with a Ryzen 9 7900X and RTX 3060, the menu appeared after 0.7 s and the first picture of the world after 0.26 s. The whole view was there after 2.8 s. This is a release build whose files had been read before. A first start after turning on the computer was not measured.
+
+- [x] **15.17** Check that the simulation keeps its speed under load. See [simulation under load](PERFORMANCE.md#simulation-under-load).
+
+**15.17 verification.** On Windows with a Ryzen 9 7900X and RTX 3060, the game did 60 physics steps per second from 180 down to 5 FPS. A test without a window covers frames of 5 to 500 ms.
+
+- [x] **15.04** Measure mesh instancing. See [culling and instancing](PERFORMANCE.md#culling-and-instancing).
+
+**15.04 verification.** On Windows with a Ryzen 9 7900X and RTX 3060, a frame took 10.2 ms without it and 3.2 ms with it, and the main view went from 438 draw calls to 9.
+
+- [x] **15.02** Measure frustum culling. See [culling and instancing](PERFORMANCE.md#culling-and-instancing).
+
+**15.02 verification.** On Windows with a Ryzen 9 7900X and RTX 3060, at 3440 × 1440, culling saved 0.5 ms per frame and 57 % of the triangles on the measured drive.
+
+- [x] **15.09** Check that resting physics objects sleep and wake. See [resting boxes](PHYSICS_BASELINE.md#resting-boxes).
+
+**15.09 verification.** On Windows with a Ryzen 9 7900X and RTX 3060, 1,000 resting boxes cost 0.20 ms per step asleep and 1.69 ms awake. Tests cover a thrown box, a machine and removed ground. Winter Valley has hardly any loose objects yet, so it gains little today.
+
 ## Engine separation
 
 - [x] **15.13** Open and close the world 12 times and check that nothing stays behind. See [memory after repeated loads](DEVELOPMENT.md#memory-after-repeated-loads).

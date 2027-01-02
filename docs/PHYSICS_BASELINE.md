@@ -24,6 +24,17 @@ Run it alone: `cargo test --release --locked -p game_physics --test baseline tic
 
 A step at 60 Hz may take 16.7 ms. The high values come from the boxes while they fall on each other. Compare only on the same computer, and treat changes below 10 % as noise.
 
+## Resting boxes
+
+A box that lies still for half a second falls asleep and is left out of the calculation. [sleeping.rs](../engine/game_physics/tests/sleeping.rs) checks that 100 boxes in 50 stacks all sleep, that a thrown box wakes only the stack it hits, that a machine pushes a sleeping box, and that boxes fall when the ground below them is removed. Machines never sleep.
+
+| Boxes at rest | Kept awake | Asleep |
+| --- | --- | --- |
+| 100 | 0.45 ms | 0.17 ms |
+| 1,000 | 1.69 ms | 0.20 ms |
+
+An empty scene takes 0.13 ms. Measured on the same computer and date: `cargo test --release --locked -p game_physics --test sleeping sleeping_cost -- --ignored --nocapture`.
+
 ## Forces against formulas
 
 [forces.rs](../engine/game_physics/tests/forces.rs) measures two seconds with six substeps.

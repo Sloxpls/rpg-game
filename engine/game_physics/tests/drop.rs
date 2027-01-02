@@ -114,3 +114,31 @@ fn casts_report_nearest_solid_and_respect_clearance() {
         })
         .unwrap();
 }
+
+#[test]
+fn slow_frames_keep_the_simulation_at_full_speed_up_to_a_quarter_second() {
+    for (frame_ms, expected) in [(5, 60), (40, 60), (100, 60), (250, 60), (500, 30)] {
+        let mut app = App::new();
+        app.add_plugins((
+            MinimalPlugins,
+            TransformPlugin,
+            game_physics::PhysicsSettings::load("fixtures/physics.ron").unwrap(),
+            SimulationPlugin,
+        ));
+        app.finish();
+        app.cleanup();
+        app.insert_resource(TimeUpdateStrategy::ManualDuration(Duration::ZERO));
+        app.update();
+        let frame = Duration::from_millis(frame_ms);
+        app.insert_resource(TimeUpdateStrategy::ManualDuration(frame));
+        for _ in 0..2000 / frame_ms {
+            app.update();
+        }
+        let simulated = app.world().resource::<Time<Fixed>>().elapsed_secs() / 2.;
+        let rate = simulated * 60.;
+        assert!(
+            (rate - expected as f32).abs() <= 1.,
+            "{frame_ms} ms: {rate}"
+        );
+    }
+}

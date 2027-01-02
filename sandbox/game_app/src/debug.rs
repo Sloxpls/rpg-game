@@ -220,6 +220,14 @@ fn stats(
     sample.frames = 0;
 }
 
+/// Measurements read the graphics timer themselves. The overlay switches it off while hidden.
+#[cfg(test)]
+pub(crate) fn without_overlay(app: &mut App) {
+    let policy = bevy::ecs::schedule::ScheduleCleanupPolicy::RemoveSystemsOnly;
+    let removed = app.remove_systems_in_set(PostUpdate, stats, policy);
+    assert_eq!(removed.unwrap(), 1);
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

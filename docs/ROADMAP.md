@@ -89,4 +89,4 @@ Use an optimized build on the Ryzen 9 7900X, RTX 3060 12 GB and 32 GB RAM at 344
 | Initial map load | Under 5 seconds |
 | Physics | 60 Hz |
 
-These are goals. The debug overlay alone cannot verify them.
+These are goals. [Performance](PERFORMANCE.md) has the measured values, which all meet them in Winter Valley.
