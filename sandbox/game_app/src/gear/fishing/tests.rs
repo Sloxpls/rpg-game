@@ -330,3 +330,35 @@ fn invalid_fish_settings_fail_loading() {
     }
     std::fs::remove_file(path).unwrap();
 }
+
+#[test]
+fn fish_are_longer_and_heavier_in_a_lake_that_people_tell_of() {
+    let defs = Catalog::load("../../content/items.ron").unwrap();
+    for fish in defs.0.values().filter_map(|d| d.fish.as_ref()) {
+        let grams: [Vec<f32>; 2] = [false, true].map(|famous| {
+            (0..1000)
+                .map(|n| {
+                    fish.min_g as f32
+                        + (fish.max_g - fish.min_g) as f32 * size(n as f32 / 1000., famous)
+                })
+                .collect()
+        });
+        let mean = |all: &[f32]| all.iter().sum::<f32>() / all.len() as f32;
+        let length = |all: &[f32]| {
+            mean(
+                &all.iter()
+                    .map(|&g| fish.length_cm(g as u32))
+                    .collect::<Vec<_>>(),
+            )
+        };
+        let [usual, famous] = &grams;
+        let heavier = mean(famous) / mean(usual);
+        let longer = length(famous) / length(usual);
+        assert!((1.5..2.2).contains(&heavier), "{heavier}");
+        assert!((1.15..1.5).contains(&longer), "{longer}");
+        // The one that people tell of stays far ahead.
+        assert!(famous.iter().all(|&g| g < fish.max_g as f32 * 1.26));
+        // Luck still decides.
+        assert!(famous.iter().zip(usual).all(|(a, b)| a >= b) && famous[20] < mean(usual));
+    }
+}

@@ -6,6 +6,10 @@ Finished checkpoints and what was verified at the time. Open this only to look u
 
 Approved by the owner on 2027-01-02. See [decision 033](decisions/033-rumours.md).
 
+- [x] **V0.1.25** Tie the rumours of a village to one lake close by, where all fish tend to be longer and heavier while the rumour lasts. Requested by the owner.
+
+**V0.1.25 verification.** On Windows, tests cover that villages in three worlds have such a lake, that every rumour of a village is about the same one, and that the host gives clearly heavier fish there and nowhere else. Nobody has judged by hand whether the bonus feels right.
+
 - [x] **V0.1.24** Let one person in each village tell of a huge fish that really lives in a lake nearby, mark it on the map and keep it in the save.
 
 **V0.1.24 verification.** On Windows, tests cover that the fish bites in about 10 % of 1,000 drops in its own lake and never elsewhere, that two players can hook it but only one lands it, that a new rumour follows, and saving and older saves. All screens fit every window with the extra line on the map. Nobody has caught one by hand, and two real computers were not tried.

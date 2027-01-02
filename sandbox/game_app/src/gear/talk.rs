@@ -106,7 +106,7 @@ fn rumour(world: &WorldState, defs: &Catalog, person: &Person) -> Option<String>
     let kind = defs.0.get(&giant.kind)?.name.to_lowercase();
     let way = bearing(person.village.at, giant.at.into());
     Some(format!(
-        "They say a huge {kind} lives in the lake {way} of here.\nIt rarely bites. I put the place on your map."
+        "Fish grow big in the lake {way} of here.\nA huge {kind} lives there too. I put it on your map."
     ))
 }
 

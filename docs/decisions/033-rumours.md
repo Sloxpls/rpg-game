@@ -11,8 +11,10 @@
 ## Rumours
 
 - The [host](../../sandbox/game_app/src/gear/rumour.rs) makes up a rumour when someone asks in a village that has none. A player has to be on foot in the village. Everyone in the session then sees the mark on the map.
-- A rumour names a kind of fish and a place between 180 m and 1.1 km away whose depth that kind likes. The fish weighs 1.8 to 2.2 times the usual maximum and sells at the normal price for a kilo.
-- It takes the jig in 10 % of the drops at a depth it likes and in 4 % elsewhere, anywhere in that lake and nowhere else. A missed strike does not scare it away.
+- A rumour names a kind of fish and a place whose depth that kind likes, in the lake of that village. The fish weighs 1.8 to 2.2 times the usual maximum and sells at the normal price for a kilo.
+- Each village has one lake, the closest that is at least 2.5 m deep somewhere near the shore. All its rumours are about that lake. Around 49 places in the default world it was 75 to 255 m from the village. The owner asked for a certain lake close by on 2027-01-02. Before that, lakes up to 1.1 km away were possible.
+- While a rumour is told, every fish in its lake is likely to be bigger. On average fish weigh about twice as much as elsewhere and are about a quarter longer, and the largest weigh 25 % more than the usual maximum. Small ones still bite. This ends when the huge fish is landed and starts again with the next rumour. Requested by the owner.
+- The huge fish takes the jig in 10 % of the drops at a depth it likes and in 4 % elsewhere, anywhere in that lake and nowhere else. A missed strike does not scare it away.
 - The first player to land it has it. Anyone else who has it on the line at that moment pulls up nothing. The village then has a new rumour for the next one who asks.
 - At most 64 villages in a world have a rumour.
 

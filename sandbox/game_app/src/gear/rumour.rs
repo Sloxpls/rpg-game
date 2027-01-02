@@ -1,5 +1,5 @@
-//! Rumours about a huge fish. The host makes them up, and the fish is really there: it bites
-//! rarely, only in its own lake, and belongs to whoever lands it first.
+//! Rumours about the lake beside a village. While one is told, all fish there tend to be longer and
+//! heavier. One huge fish bites rarely, only in that lake, and belongs to whoever lands it first.
 use super::{fishing, items::*, world::*};
 use crate::wilds::{lakes, village};
 use bevy::prelude::*;
@@ -7,8 +7,12 @@ use serde::{Deserialize, Serialize};
 
 /// Villages with a story in one world.
 const LIMIT: usize = 64;
-/// Distance from the village to the lake, in metres.
-const AWAY: [f32; 2] = [180., 1100.];
+/// How far from a village its lake can be, in metres. Nearly all are within 260 m.
+const AWAY: i32 = 600;
+/// A lake has to be this deep somewhere near the shore, which leaves out ponds.
+const DEEP: f32 = 2.5;
+/// How far from that place the huge fish can be.
+const AROUND: f32 = 150.;
 /// Compared with the largest usual fish of its kind.
 const SIZE: [f32; 2] = [1.8, 2.2];
 /// How often it takes the jig, at the depth it likes and elsewhere.
@@ -46,7 +50,26 @@ pub(super) fn valid(tales: &Tales, defs: &Catalog) -> bool {
         })
 }
 
-/// A fish in a lake near this village, different after every landed one.
+/// A place in the closest proper lake, which is the same for every rumour of a village.
+fn water(seed: u32, village: &village::Village) -> Option<Vec2> {
+    (4..=AWAY / 15).find_map(|ring| {
+        (0..72)
+            .map(|turn| Vec2::from_angle(turn as f32 / 72. * std::f32::consts::TAU))
+            .map(|way| village.at + way * (ring * 15) as f32)
+            .find(|&at| lakes::fits(seed, at) && lakes::depth(seed, at) >= DEEP)
+    })
+}
+
+/// Whether one can walk straight over the ice, so that both places are in the same lake.
+fn same_ice(seed: u32, from: Vec2, to: Vec2) -> bool {
+    let steps = (from.distance(to) / 2.).ceil().max(1.);
+    (0..=steps as i32).all(|step| {
+        let at = from.lerp(to, step as f32 / steps);
+        lakes::spot(seed, lakes::surface(at)).is_some()
+    })
+}
+
+/// A fish in the lake of this village, different after every landed one.
 fn invent(defs: &Catalog, seed: u32, village: &village::Village, landed: u32) -> Option<Giant> {
     let [x, z] = village.key().map(|part| part as u32);
     let roll = |n: u32| fishing::chance([seed ^ 0x6b1d, x, z ^ landed.rotate_left(16), n]);
@@ -55,16 +78,19 @@ fn invent(defs: &Catalog, seed: u32, village: &village::Village, landed: u32) ->
         .iter()
         .filter_map(|(&kind, def)| Some((kind, def.fish.as_ref()?)))
         .collect();
+    let shore = water(seed, village)?;
     let first = (roll(0) * kinds.len() as f32) as usize;
     let size = SIZE[0] + (SIZE[1] - SIZE[0]) * roll(1);
-    // Not every kind finds water it likes nearby.
+    // Not every kind finds water it likes in this lake.
     (0..kinds.len()).find_map(|next| {
         let (kind, fish) = kinds[(first + next) % kinds.len()];
         let at = (0..300).find_map(|n| {
             let way = Vec2::from_angle(roll(10 + 2 * n) * std::f32::consts::TAU);
-            let far = AWAY[0] + (AWAY[1] - AWAY[0]) * roll(11 + 2 * n);
-            let at = village.at + way * far;
-            (lakes::fits(seed, at) && fish.likes(lakes::depth(seed, at))).then_some(at)
+            let at = shore + way * AROUND * roll(11 + 2 * n);
+            let good = lakes::fits(seed, at)
+                && fish.likes(lakes::depth(seed, at))
+                && same_ice(seed, shore, at);
+            good.then_some(at)
         })?;
         Some(Giant {
             kind,
@@ -105,6 +131,14 @@ impl WorldState {
             self.tales.insert(village.key(), tale);
         }
         member.success
+    }
+
+    /// Whether people tell of this lake now.
+    pub(super) fn famous(tales: &Tales, lake: Option<[i32; 2]>) -> bool {
+        lake.is_some()
+            && tales
+                .values()
+                .any(|tale| tale.giant.is_some_and(|giant| giant.lake == lake))
     }
 
     /// The village whose giant takes a jig that is lowered here, if one does.
@@ -230,12 +264,81 @@ mod tests {
                 assert!((1.79..2.21).contains(&size), "{size}");
                 let at = Vec2::from(giant.at);
                 assert!(fish.likes(lakes::depth(c.seed, at)) && lakes::fits(c.seed, at));
-                assert!((180.0..=1101.).contains(&at.distance(village.at)));
+                assert!(at.distance(village.at) < 450., "{at}");
+                // Every rumour of a village is about one lake.
+                let lake = |at| {
+                    let mut lakes = lakes::Lakes::default();
+                    (0..5000).find_map(|_| lakes.survey(c.seed, at)).unwrap()
+                };
+                assert_eq!(lake(at), lake(giants[0].at.into()));
                 kinds.insert(giant.kind);
             }
             assert!(giants.iter().any(|giant| giant.at != giants[0].at));
         }
         assert!(kinds.len() >= 3, "{kinds:?}");
+    }
+
+    #[test]
+    fn every_village_has_its_lake_close_by() {
+        for seed in [crate::wilds::DEFAULT_SEED, 1, 77] {
+            for x in -4..=4 {
+                for z in -4..=4 {
+                    let village = village::closest(seed, Vec2::new(x as f32, z as f32) * 1500.)[0];
+                    let lake = water(seed, &village);
+                    assert!(lake.is_some(), "{seed} {}", village.name());
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn the_host_gives_bigger_fish_only_in_the_lake_of_the_rumour() {
+        let (defs, mut c, at) = world();
+        for kind in [fishing::ROD, fishing::JIG] {
+            let unit = Instance::new(kind, defs.0[&kind].grams);
+            let pack = &mut c.members.get_mut(&ID).unwrap().pack;
+            assert!(pack.insert(&defs, PACK, c.next, unit));
+            c.next += 1;
+        }
+        assert!(c.ask(&defs, ID, at, Action::Ask.request(1)));
+        let giant = c.tales.values_mut().next().unwrap().giant.as_mut().unwrap();
+        giant.lake = Some([5, 5]);
+        let spot = lakes::surface(giant.at.into());
+        c.holes.push(fishing::Hole {
+            point: giant.at,
+            lake: None,
+        });
+        let mut seq = 1;
+        let mut mean = |lake| {
+            c.holes[0].lake = Some(lake);
+            let mut share = vec![];
+            for _ in 0..600 {
+                c.members.get_mut(&ID).unwrap().line = Line::Idle;
+                c.fish(
+                    &defs,
+                    ID,
+                    spot,
+                    Action::Fish(Input::Lower).request(seq + 1),
+                    0.,
+                );
+                let m = c.members.get_mut(&ID).unwrap();
+                let (_, bite, _) = m.line.active().unwrap();
+                fishing::advance(m, &c.holes, spot, bite, &defs);
+                let strike = Action::Fish(Input::Strike).request(seq + 2);
+                c.fish(&defs, ID, spot, strike, bite + 0.1);
+                seq += 2;
+                let m = &c.members[&ID];
+                let Line::Reeling(_, kind, g, _) = m.line else {
+                    panic!("no fish");
+                };
+                if m.giant.is_none() {
+                    share.push(g as f32 / defs.0[&kind].fish.as_ref().unwrap().max_g() as f32);
+                }
+            }
+            share.iter().sum::<f32>() / share.len() as f32
+        };
+        let (usual, famous) = (mean([6, 5]), mean([5, 5]));
+        assert!((1.5..2.2).contains(&(famous / usual)), "{usual} {famous}");
     }
 
     /// Two players fish in the lake of the rumour. The first to land it has it.

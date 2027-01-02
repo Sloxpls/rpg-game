@@ -96,7 +96,7 @@ The first village lies 1.1 km north of the start, past the first lake. More vill
 
 Smoke rises from the chimneys. Lamps and windows light up towards the evening, and most homes go dark late at night. A few people live in each village. They walk about by day, go home in a blizzard and sleep at night.
 
-Press **F** beside someone to talk (**E** works too, away from a sled). One person in each village knows the rumours, and the others tell you who. They name a lake with a huge fish, about twice the usual largest size, and mark it on your map with a yellow diamond. The fish is really there. It bites rarely and only in that lake, and the first player to land it has it. Then ask again for a new rumour.
+Press **F** beside someone to talk (**E** works too, away from a sled). One person in each village knows the rumours, and the others tell you who. Each village tells of its own lake, a short ride away, and marks it on your map with a yellow diamond. While the rumour lasts, fish in that lake tend to be longer and heavier, and holes there say **Big fish**. One huge fish lives there too, about twice the usual largest size. It bites rarely, and the first player to land it has it. Then ask again for a new rumour.
 
 Every house has an open door and can be entered. The shop is the yellow house with a fish on its sign. Walk in, stand at the counter and press **E** (**F** if a sled is within reach) to trade with the shopkeeper.
 

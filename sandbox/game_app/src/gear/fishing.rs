@@ -112,6 +112,16 @@ fn species(defs: &Catalog, depth: f32, roll: f32, local: Option<Item>, glow: boo
     last
 }
 
+/// Where a fish lies between the smallest (0) and the largest usual one (1). In a lake that people
+/// tell of, big ones are common and some are larger than usual.
+fn size(roll: f32, famous: bool) -> f32 {
+    if famous {
+        roll.powf(0.8) * 1.25
+    } else {
+        roll.powi(2)
+    }
+}
+
 /// A number from 0 to 1 that the host can derive again for the same event.
 pub(super) fn chance(event: [u32; 4]) -> f32 {
     let mut roll = 0_u32;
@@ -381,8 +391,9 @@ impl WorldState {
                     return false;
                 };
                 // Most fish are small, and a big one is worth remembering.
-                let size = roll(i, 3).powi(2);
+                let size = size(roll(i, 3), Self::famous(&self.tales, self.holes[i].lake));
                 let g = rules.min_g + ((rules.max_g - rules.min_g) as f32 * size).round() as u32;
+                let g = g.min(PACK);
                 // Someone else may have landed the giant meanwhile.
                 let giant = m.giant.and_then(|key| self.tales.get(&key)?.giant);
                 if giant.is_none() {
@@ -439,7 +450,12 @@ pub fn hint(c: &WorldState, defs: &Catalog, m: &Member, at: Vec3) -> Option<Stri
                 .0
                 .get(&favourite(c.seed, [x, z]))
                 .map_or("", |d| d.name.as_str());
-            format!("Lake {x}/{z}  {name}")
+            let big = if WorldState::famous(&c.tales, hole.lake) {
+                "  /  Big fish"
+            } else {
+                ""
+            };
+            format!("Lake {x}/{z}  {name}{big}")
         },
     );
     let depth = lakes::depth(c.seed, hole.point.into());
