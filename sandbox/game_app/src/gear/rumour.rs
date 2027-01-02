@@ -7,8 +7,8 @@ use serde::{Deserialize, Serialize};
 
 /// Villages with a story in one world.
 const LIMIT: usize = 64;
-/// How far from a village its lake can be, in metres. Nearly all are within 260 m.
-const AWAY: i32 = 600;
+/// How far from a village its lake can be, in metres. Finding it should take a little effort.
+const AWAY: [f32; 2] = [400., 1100.];
 /// A lake has to be this deep somewhere near the shore, which leaves out ponds.
 const DEEP: f32 = 2.5;
 /// How far from that place the huge fish can be.
@@ -26,7 +26,7 @@ pub struct Giant {
     /// A good place in its lake.
     pub at: [f32; 2],
     /// Which lake that is, once the host has found out.
-    pub(super) lake: Option<[i32; 2]>,
+    pub lake: Option<[i32; 2]>,
 }
 
 /// What one village tells.
@@ -50,14 +50,16 @@ pub(super) fn valid(tales: &Tales, defs: &Catalog) -> bool {
         })
 }
 
-/// A place in the closest proper lake, which is the same for every rumour of a village.
+/// A place in the lake of a village, which is the same for all its rumours.
 fn water(seed: u32, village: &village::Village) -> Option<Vec2> {
-    (4..=AWAY / 15).find_map(|ring| {
-        (0..72)
-            .map(|turn| Vec2::from_angle(turn as f32 / 72. * std::f32::consts::TAU))
-            .map(|way| village.at + way * (ring * 15) as f32)
-            .find(|&at| lakes::fits(seed, at) && lakes::depth(seed, at) >= DEEP)
-    })
+    let [x, z] = village.key().map(|part| part as u32);
+    let roll = |n: u32| fishing::chance([seed ^ 0x1a4e, x, z, n]);
+    (0..2000)
+        .map(|n| {
+            let way = Vec2::from_angle(roll(2 * n) * std::f32::consts::TAU);
+            village.at + way * (AWAY[0] + (AWAY[1] - AWAY[0]) * roll(2 * n + 1))
+        })
+        .find(|&at| lakes::fits(seed, at) && lakes::depth(seed, at) >= DEEP)
 }
 
 /// Whether one can walk straight over the ice, so that both places are in the same lake.
@@ -264,7 +266,7 @@ mod tests {
                 assert!((1.79..2.21).contains(&size), "{size}");
                 let at = Vec2::from(giant.at);
                 assert!(fish.likes(lakes::depth(c.seed, at)) && lakes::fits(c.seed, at));
-                assert!(at.distance(village.at) < 450., "{at}");
+                assert!((250.0..1250.).contains(&at.distance(village.at)), "{at}");
                 // Every rumour of a village is about one lake.
                 let lake = |at| {
                     let mut lakes = lakes::Lakes::default();
@@ -279,7 +281,7 @@ mod tests {
     }
 
     #[test]
-    fn every_village_has_its_lake_close_by() {
+    fn every_village_has_its_own_lake() {
         for seed in [crate::wilds::DEFAULT_SEED, 1, 77] {
             for x in -4..=4 {
                 for z in -4..=4 {

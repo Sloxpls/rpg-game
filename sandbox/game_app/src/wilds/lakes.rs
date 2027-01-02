@@ -1,5 +1,5 @@
 //! Fishable area follows the terrain mesh. Depth uses the basin before the ice clamp.
-use super::land::{ICE, STEP, bottom, height};
+use super::land::{ICE, STEP, bottom, height, seeded_random};
 use bevy::prelude::*;
 use std::collections::HashSet;
 
@@ -48,6 +48,25 @@ pub(crate) fn depth(seed: u32, p: Vec2) -> f32 {
 }
 pub(crate) fn surface(p: Vec2) -> Vec3 {
     Vec3::new(p.x, ICE, p.y)
+}
+
+/// What people call a lake. It follows from the seed, so it is the same on every computer.
+pub(crate) fn name(seed: u32, lake: [i32; 2]) -> String {
+    let pick = |channel, all: &[&'static str]| {
+        all[(seeded_random(seed, lake.into(), channel) * all.len() as f32) as usize]
+    };
+    let first = pick(
+        2000,
+        &[
+            "Svart", "Kvit", "Blank", "Djup", "Lang", "Stor", "Lille", "Krok", "Rund", "Bred",
+            "Stille", "Skodde", "Natt", "Sol", "Maane", "Stjerne", "Storm", "Vind", "Jern",
+            "Kobber", "Solv", "Trolls", "Hulder", "Nokke", "Bever", "Oter", "Rev", "Gaupe", "Hare",
+            "Rype", "Trane", "Lom", "Myr", "Furu", "Selje", "Older", "Lyng", "Mose", "Hest",
+            "Kongs",
+        ],
+    );
+    let last = pick(2001, &["vatnet", "tjernet", "vannet", "putten", "loken"]);
+    format!("{first}{last}")
 }
 
 // The minimum grid coordinate identifies a connected basin within this world.
@@ -111,6 +130,17 @@ mod tests {
         }
         panic!("no drillable triangle found by the starting shore");
     }
+    #[test]
+    fn lakes_have_lasting_names_that_rarely_repeat() {
+        let all: Vec<_> = (0..200)
+            .map(|x| name(SEED, [x * 31 - 900, x * 17]))
+            .collect();
+        assert_eq!(all[3], name(SEED, [93 - 900, 51]));
+        assert!(all.iter().collect::<HashSet<_>>().len() > 110);
+        // Places next to each other do not share a part by pattern.
+        assert!(all.windows(2).filter(|pair| pair[0] == pair[1]).count() < 5);
+    }
+
     #[test]
     fn same_basin_independent_of_visit_order() {
         let p = Vec2::new(72., -86.);

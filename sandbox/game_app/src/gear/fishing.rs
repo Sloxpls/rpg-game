@@ -445,17 +445,17 @@ pub fn hint(c: &WorldState, defs: &Catalog, m: &Member, at: Vec3) -> Option<Stri
     let hole = c.holes[i];
     let lake = hole.lake.map_or_else(
         || "Surveying lake...".into(),
-        |[x, z]| {
+        |lake| {
             let name = defs
                 .0
-                .get(&favourite(c.seed, [x, z]))
+                .get(&favourite(c.seed, lake))
                 .map_or("", |d| d.name.as_str());
             let big = if WorldState::famous(&c.tales, hole.lake) {
                 "  /  Big fish"
             } else {
                 ""
             };
-            format!("Lake {x}/{z}  {name}{big}")
+            format!("{}  /  {name}{big}", lakes::name(c.seed, lake))
         },
     );
     let depth = lakes::depth(c.seed, hole.point.into());

@@ -6,6 +6,10 @@ Finished checkpoints and what was verified at the time. Open this only to look u
 
 Approved by the owner on 2027-01-02. See [decision 033](decisions/033-rumours.md).
 
+- [x] **V0.1.26** Give every lake a name, and let each village tell of one lake by its name, 400 m to 1.1 km away. Requested by the owner.
+
+**V0.1.26 verification.** On Windows, a test in the real game heard the rumour with the lake's name and showed it on the map. Tests cover that names last and rarely repeat, and that villages in three worlds have such a lake. Nobody has searched for one by hand.
+
 - [x] **V0.1.25** Tie the rumours of a village to one lake close by, where all fish tend to be longer and heavier while the rumour lasts. Requested by the owner.
 
 **V0.1.25 verification.** On Windows, tests cover that villages in three worlds have such a lake, that every rumour of a village is about the same one, and that the host gives clearly heavier fish there and nowhere else. Nobody has judged by hand whether the bonus feels right.

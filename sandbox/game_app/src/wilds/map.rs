@@ -255,7 +255,13 @@ fn rumour(world: &WorldState, defs: &Catalog, here: Vec2) -> Option<String> {
     let far = |at: [f32; 2]| here.distance(at.into());
     let giant = giants.min_by(|a, b| far(a.at).total_cmp(&far(b.at)))?;
     let name = defs.0.get(&giant.kind)?.name.to_lowercase();
-    Some(format!("\nHuge {name} {}", bearing(here, giant.at.into())))
+    let lake = giant.lake.map_or(String::new(), |lake| {
+        format!(" in {}", super::lakes::name(world.seed, lake))
+    });
+    Some(format!(
+        "\nHuge {name}{lake} {}",
+        bearing(here, giant.at.into())
+    ))
 }
 
 /// Names, distances and compass directions of the closest villages.

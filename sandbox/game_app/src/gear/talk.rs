@@ -10,7 +10,7 @@ use super::{
     world::WorldState,
 };
 use crate::wilds::{
-    bearing,
+    bearing, lakes,
     village::{People, Person},
 };
 use bevy::prelude::*;
@@ -52,8 +52,11 @@ pub(super) fn talk(
             .as_mut()
             .filter(|speech| speech.text.is_empty())
     {
-        speech.text = rumour(&world, &defs, &person)
-            .unwrap_or_else(|| "It has been quiet on the lakes lately.".into());
+        speech.text = match world.tales.get(&person.village.key()).and_then(|t| t.giant) {
+            // The host still finds out which lake it is, and then the name follows.
+            Some(_) => rumour(&world, &defs, &person).unwrap_or_default(),
+            None => "It has been quiet on the lakes lately.".into(),
+        };
     }
     #[cfg(feature = "debug-tools")]
     if debug.is_some_and(|d| d.console || d.flying) {
@@ -88,7 +91,8 @@ pub(super) fn talk(
         let all = small_talk(&person, &people, &defs);
         all[(*count + person.index) % all.len()].clone()
     };
-    if text.is_empty() {
+    let told = world.tales.get(&person.village.key());
+    if text.is_empty() && told.is_none_or(|tale| tale.giant.is_none()) {
         if request.command != 0 {
             return;
         }
@@ -105,8 +109,9 @@ fn rumour(world: &WorldState, defs: &Catalog, person: &Person) -> Option<String>
     let giant = world.tales.get(&person.village.key())?.giant?;
     let kind = defs.0.get(&giant.kind)?.name.to_lowercase();
     let way = bearing(person.village.at, giant.at.into());
+    let lake = lakes::name(world.seed, giant.lake?);
     Some(format!(
-        "Fish grow big in the lake {way} of here.\nA huge {kind} lives there too. I put it on your map."
+        "Fish grow big in {lake}, {way} of here.\nA huge {kind} lives there too. I put it on your map."
     ))
 }
 

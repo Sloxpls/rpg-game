@@ -186,7 +186,10 @@ fn rumour(world: &mut World, mut frame: Local<u32>, mut who: Local<Option<Entity
         480 => assert!(world.resource::<WorldState>().tales.is_empty()),
         619 => {
             let tales = &world.resource::<WorldState>().tales;
-            assert!(tales[&village.key()].giant.is_some());
+            let giant = tales[&village.key()].giant.unwrap();
+            let lake = super::super::lakes::name(DEFAULT_SEED, giant.lake.unwrap());
+            let mut texts = world.query::<&Text>();
+            assert!(texts.iter(world).any(|text| text.contains(&lake)), "{lake}");
         }
         470 | 610 | 680 => {
             let name = format!("target/village-talk-{}.png", *frame);
