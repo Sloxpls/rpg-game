@@ -1,6 +1,6 @@
 # Development
 
-Start at the workspace root. [Setup](#setup) · [Required checks](#full-verification) · [Package move](#package-move-verification) · [Winter drive](#winter-drive-smoke-test) · [Network](#network-verification) · [Desktop probes](#desktop-regression-checks)
+Start at the workspace root. [Setup](#setup) · [Required checks](#full-verification) · [Winter drive](#winter-drive-smoke-test) · [Network](#network-verification) · [Desktop probes](#desktop-regression-checks)
 
 ## Shared Git workflow
 
@@ -45,7 +45,7 @@ On Windows install Visual Studio Build Tools with Desktop development with C++ a
 
 If dependencies were fetched into target/cargo-home on Windows, set `$env:CARGO_HOME="$PWD\target\cargo-home"` in each new PowerShell session before running Cargo. Cleaning target also removes this local cache.
 
-Run `cargo fetch --locked` and `cargo tree --locked -d` from the root. Keep `Cargo.lock` tracked. See [Toolchain](TECH_STACK.md) for version and feature ownership. Start the sandbox with `cargo run --release --locked -p game_app`. The current desktop entry point loads Winter Valley.
+Run `cargo fetch --locked` and `cargo tree --locked -d` from the root. Keep `Cargo.lock` tracked. See [Toolchain](TECH_STACK.md) for version and feature ownership. Start the sandbox with `cargo run --release --locked -p game_app`.
 
 Run `cargo test -p game_physics --test drop` to simulate three seconds without opening a window. The test checks that the cube falls and remains within 0.05 units of its expected resting height during the final half second.
 
@@ -73,7 +73,7 @@ cargo test --locked --workspace
 
 Also run the [boundary checks](#checking-module-boundaries). Use `cargo nextest run --locked --workspace` when available for faster feedback. Keep the full Cargo run for verification. The default test runs skip desktop GPU probes and the forced-relay diagnostic. Record what you ran, failures and skipped checks. Historical test counts and screenshots describe earlier builds.
 
-For visible changes, exercise the affected path using the [controls](../README.md#winter-course) and applicable desktop probes. Check held A/D, W/S with mouse steering, camera-relative stick walking, sprint, pointer release and recapture after Alt+Tab. Check F1 metrics, F2 outlines and grid, F4 free flight and return to chase, then quit. Use the meadow probes for grass and camera comparisons.
+For visible changes, exercise the affected path using the [controls](../README.md#playing-winter-valley) and applicable desktop probes. Check held A/D, W/S with mouse steering, camera-relative stick walking, sprint, pointer release and recapture after Alt+Tab. Check F1 metrics, F2 outlines and grid, F4 free flight and return to chase, then quit. Use the meadow probes for grass and camera comparisons.
 
 ## Checking module boundaries
 
@@ -110,21 +110,15 @@ cargo test --locked -p game_snowmobile --no-default-features
 
 The headless tests supply input to the same gameplay systems as the desktop apps. They exercise RPG walking, jumping and wall collision plus snowmobile acceleration, braking and steering in reverse. The desktop builds resolve their bundled cameras and materials from their package paths, so launching from a different working directory also works within the checkout.
 
-## Package move verification
+## Moving packages
 
-Use the [M1.01 package map](../ENGINE_MIGRATION_PLAN.md#step-2-package-move) as a reference for future moves. Compare the same revision before and after relocation. Keep the build profile, driver, resolution, settings and capture names consistent. Preserve the first captures separately before the second run overwrites them.
+Every package under `engine/`, `sandbox/`, `games/` and `shared/` sits two levels below the root. The binary resolves `config/`, `content/` and `assets/` from the working directory. Cargo runs package tests from their package directories. Several tests use `../../` and hidden-window probes set the working directory relative to `CARGO_MANIFEST_DIR`. Keep both directory depths intact. The launchers, CI exclusions and profiler also rely on package names.
 
-| Check | Expected result |
-| --- | --- |
-| `cargo metadata --no-deps --locked --format-version 1` | Same nine package names, 14 local edges, targets and features. Only package paths and path-based IDs change. |
-| `git diff --cached --find-renames=100% --summary` after staging | Rust sources, tests and examples are exact renames. Review both changed manifests, docs and any unexpected edits separately. |
-| Workspace, headless and feature checks | Same test coverage. Also run `cargo check --locked -p game_app --features profile-systems` and `cargo test --locked -p game_rendering --features gpu-timing`. |
-| [Winter drive](#winter-drive-smoke-test), [framing](#camera-framing) and [desktop checks](#desktop-regression-checks) | Same menu, driving, parking, recovery, camera views, debug overlays and launch behavior. |
-| [Private sessions](#network-verification) | Local direct connection, independent cameras, host and guest views, shutdown and return to the menu. Record MP.04 separately. |
-
-Every package under `engine/` and `sandbox/` sits two levels below the root. The binary resolves `config/`, `content/` and `assets/` from the working directory. Cargo runs package tests from their package directories. Several tests use `../../` and hidden-window probes set the working directory relative to `CARGO_MANIFEST_DIR`. Keep both directory depths intact. The launchers, CI exclusions and profiler also rely on package names.
+## Village and snowmobile shop probes
 
 After changes to villages, houses, the shop or the map, run `cargo test --locked -p game_app --bin game_app village_window -- --ignored` and inspect `target/village-*.png`.
+
+After changes to the snowmobile models, the workshop shop or the F5 console, run `cargo test --locked -p game_app --bin game_app showroom_probe -- --ignored` and inspect `target/sled-*.png`.
 
 ## Graphics quality probes
 
@@ -309,7 +303,7 @@ Only builds with the `debug-tools` feature include the panel. Bevy samples the p
 
 ## CPU profiling
 
-Run `cargo run --release --locked -p game_app --features profile-systems` from the workspace root. Use the winter course at 1280 x 720 and let startup settle. Compare a stationary window with sustained driving, then repeat with F1, F2 and F4 separately. Keep the same build profile and resolution across comparisons.
+Run `cargo run --release --locked -p game_app --features profile-systems` from the workspace root. Use Winter Valley at 1280 x 720 and let startup settle. Compare a stationary window with sustained driving, then repeat with F1, F2 and F4 separately. Keep the same build profile and resolution across comparisons.
 
 Every two seconds the terminal lists completed game system calls in descending order of total elapsed time. Total is in milliseconds. Mean and peak are microseconds per call. Identical full system names share a row. The first window may include startup work. Use the reported window length when comparing totals.
 
@@ -373,4 +367,4 @@ The headless tests cover driving, a refused jump, stepping off at speed, two pla
 
 The desktop smoke starts a direct private lobby and shows a guest driving its snowmobile on the host. Inspect `target/multiplayer-lobby.png` and `target/multiplayer-world.png` for the connected roster and two mounted riders. The guest desktop probe joins a running session and receives changing poses from a headless host; inspect `target/multiplayer-guest.png` for the local camera and the host driving beside a walking guest. Use the actual host and join menus across two devices for public internet verification. While hosting, copy the invite before starting if you want to send it to a late joiner. Stop hosting to revoke the invite.
 
-**Previous network results at `28cfc59`.** Host, guest and winter desktop probes passed on Windows with an RTX 3060 and Vulkan at 1280 × 720. The forced public-relay diagnostic failed with `Failed(NoAddress)`. Four default public relay DNS lookups failed from that environment. Keep MP.04 open pending the OS clipboard and direct and relayed tests between separate networks.
+**Open network check.** The forced public-relay test passes with both processes on one computer. MP.04 stays open until the clipboard and the direct and relayed paths are recorded between two separate networks.

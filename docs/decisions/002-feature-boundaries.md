@@ -1,6 +1,6 @@
 # 002 · Feature crates and independently registered visual plugins
 
-Accepted. Refines decision 001 by replacing the shared Block with BoxSize, BodyKind and SurfaceMaterial.
+Accepted. Replaces decision 001, where physics and rendering shared one `Block` component. They now use `BoxSize`, `BodyKind` and `SurfaceMaterial`.
 
 The meadow controller used to live inside world loading, input accumulated camera angles, and physics tests supplied a dummy material. Those dependencies made common changes span several responsibilities.
 

@@ -2,7 +2,7 @@
 
 The generic mixer, playback helpers and backend completion observation live in
 `engine/game_audio`. `sandbox/game_app/src/snowmobile_audio.rs` owns local rider
-selection, the engine state machine, RPM approximation and the five user gains.
+selection, the engine state machine and RPM approximation. All four snowmobile models use it.
 Vehicle physics is read-only input to this presentation code.
 
 ## Lifecycle
@@ -96,10 +96,8 @@ and press Left/Right. Changes apply immediately and save on release; save failur
 are shown beside the value. The other gains can be edited in `config/audio.default.ron`
 and take effect after restart. To try other gains without sharing them, copy that file to the
 Git-ignored `config/audio.ron`, which then replaces it on this computer. `master`, `startup`, `idle`, `medium` and
-`full_throttle` accept finite gains from 0 to 1. The default master is 0.8; layer
-gains are 0.55, 0.25, 0.8 and 0.9 respectively. Values persist in the RON file like
-other game settings. Including these defaults, steady idle is about 6.5 dB quieter
-than the previous 0.12 idle gain on the original clip. The owner-requested master slider is a small addition to the existing menu. These controls cover the current snowmobile audio.
+`full_throttle` accept finite gains from 0 to 1. `master` scales everything and `music` the menu
+theme.
 
 The medium-only plateau spans normalized audio RPM 0.36–0.72. Equal-power fades
 connect idle and medium over 0.08–0.36 and medium and full over 0.72–0.98. Audio RPM
@@ -110,8 +108,8 @@ sandbox adapter to alter transitions; no vehicle simulation settings are changed
 For different processing gains, edit the explicit dB values in the Python helper
 and rerun the PowerShell entry point. Do not edit the processed files as new inputs.
 
-These recordings came from the existing local extraction; distribution rights have
-not been verified. This work does not publish or upload originals or tuned files.
+The original and tuned recordings are tracked in this repository. Their distribution
+rights have not been verified, so settle that before releasing the game.
 
 ## Verification commands
 
@@ -119,7 +117,7 @@ not been verified. This work does not publish or upload originals or tuned files
 cargo fmt --all -- --check
 cargo check --locked --workspace
 cargo test --locked -p game_audio -p game_app --lib
-# Requires local generated WAVs and an audio device; plays two mount cycles:
+# Requires an audio device; plays two mount cycles:
 cargo test --locked -p game_app --lib spitfire_audio_device_lifecycle -- --ignored --nocapture
 ```
 

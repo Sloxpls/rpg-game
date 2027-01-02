@@ -1,8 +1,8 @@
 # 016 Winter Valley saves and guest identity
 
-Version 4 adds each player's snowmobile, see [decision 019](019-sled-upkeep.md). Version 5 adds each player's money, see [decision 020](020-village-and-shop.md). Version 6 raises the backpack from 12 to 30 kg and drops the limits per kind of item. Only weight and slots count.
+Version 4 adds each player's snowmobile, see [decision 019](019-sled-upkeep.md). Version 5 adds each player's money, see [decision 020](020-village-and-shop.md). Version 6 raises the backpack from 12 to 30 kg and drops the limits per kind of item. Only weight and slots count. Version 7 adds the garage, see [decision 028](028-snowmobile-garage.md).
 
-Winter Valley uses session protocol 7 as of V0.1.5a. The prototypes retain their own protocols. A guest opts into a persistent Iroh endpoint key when joining. The transport loads or creates the key on its worker. The host uses the authenticated remote public key, rejects simultaneous use of the same identity and reserves a local owner entry. Guests on the same OS profile share one identity. This also makes their endpoint recognizable across hosts.
+Winter Valley raises its session protocol ID whenever shared data changes. The current one is in [lobby.rs](../../sandbox/game_app/src/menu/lobby.rs). The prototypes have their own. A guest opts into a persistent Iroh endpoint key when joining. The transport loads or creates the key on its worker. The host uses the authenticated remote public key, rejects simultaneous use of the same identity and reserves a local owner entry. Guests on the same OS profile share one identity. This also makes their endpoint recognizable across hosts.
 
 The host binds connection numbers to packs for the current session. Departures move the pack to an offline table before new arrivals are attached. A version 3 RON save combines both tables, the cache, remaining wood, seed and next item number. Session numbers and Bevy entities are transient. Only active packs and camp data travel to peers. Guests issue requests by item number. The host checks ownership, range, weight and stock before transferring the complete item.
 

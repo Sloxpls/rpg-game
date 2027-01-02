@@ -1,6 +1,6 @@
 # 026 Snowmobile routes
 
-The owner approved a winding chain of routes through selected Winter Valley villages for V0.1.11. The chain starts at the first village, about 1.1 km south of the game spawn, and continues through up to three more villages. The other villages can still be reached by travelling cross-country.
+The owner approved a winding chain of routes through selected Winter Valley villages for V0.1.11. The chain starts at the first village, about 1.1 km north of the game spawn, and continues through up to three more villages. The other villages can still be reached by travelling cross-country.
 
 [Routes](../../sandbox/game_app/src/wilds/routes.rs) tries nearby villages in order of distance. It searches a 12 m grid and tests the grade along and across each step. The search prefers gentler ground and goes around steep slopes and frozen lakes. A route ends at the edge of a village clearing. The search can stop the chain early where it cannot find a suitable path within its detour limit.
 

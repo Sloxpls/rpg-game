@@ -82,7 +82,7 @@ The goal was a complete loop for two players over the internet. Each drives to t
 
 ## M1 workspace and consumer boundaries
 
-- [x] **M1.01** Move the existing packages according to the [move map](../ENGINE_MIGRATION_PLAN.md#step-2-package-move). Preserve source bytes, package names, 14 local edges, features, lockfile, fixtures and launch commands. Compare metadata and all [acceptance checks](../ENGINE_MIGRATION_PLAN.md#acceptance) before and after the move. No new game entry points in this batch.
+- [x] **M1.01** Move the existing packages into `engine/` and `sandbox/`. Preserve source bytes, package names, 14 local edges, features, lockfile, fixtures and launch commands. Compare metadata and all acceptance checks before and after the move. No new game entry points in this batch.
 - [x] **M1.02** Isolate sandbox policy in separately reviewed pieces. Start with riding. Prove walking without sled state and unchanged winter steering, braking, obstacle clearance, parking, remounting and re-entry. Keep menu state, game-specific bindings, roster policy and concrete visuals with the consumer. Verify per-mode ownership in [Architecture](ARCHITECTURE.md).
 - [x] **M1.03** Prove independent composition. Launch minimal RPG and snowmobile consumers separately with their own startup and content selection. Neither may depend on the other or the sandbox. Retain the sandbox, test an invalid dependency edge and demonstrate simulation without desktop plugins. Update the checker and CI alongside new composition roots.
 - [x] **M1.04** Add a temporary developer portal that selects a game and mode. Launch separate host and guest windows from the portal. Reuse private sessions for both prototypes, preserve the Winter Valley session flow, reject cross-game invites and verify host authority, guest movement and disconnects.
@@ -300,6 +300,7 @@ Part of M7. Keep singleplayer offline and simulation on the local host. The prot
 
 - [x] **6.01** Load a flat meadow from an independent area definition
 - [x] **6.13** Unload and re-enter the same area without duplicate players
+- [x] **6.15** Load and unload chunks by distance (Winter Valley's streamed terrain)
 - [x] **6.19** Place basic boxes from RON
 
 ## Phase 7
@@ -346,10 +347,22 @@ Part of M7. Keep singleplayer offline and simulation on the local host. The prot
 
 **10.19 and 10.23 verification.** Workspace tests covered clear starts, weighted scheduling, five-to-ten-minute blizzards, interrupted blends and malformed messages. A local host and guest both changed the weather, and a late guest received the current blizzard blend. The 1280 × 720 desktop probe on an RTX 3060 captured the four conditions, a transition, the return to clear, and the blizzard in all three camera presets. Verification used one machine. Particle cost remains open under 10.24. See [decision 022](decisions/022-winter-valley-weather.md).
 
+## Phase 12
+
+### Audio foundation
+
+Delivered with the snowmobile audio and the menu music, see [Spitfire audio](SPITFIRE_AUDIO.md).
+
+- [x] **12.01** Create an audio plugin and mixer
+- [x] **12.03** Control master volume
+- [x] **12.04** Control music volume
+
 ## Phase 13
 
 ### User interface
 
+- [x] **13.02** Build a pause menu (delivered as the Esc question in V0.1.9a)
+- [x] **13.04** Expose audio settings (master and music sliders in the main menu)
 - [x] **13.01** Build a main menu (shared with MP.01)
 
 ## Phase 14

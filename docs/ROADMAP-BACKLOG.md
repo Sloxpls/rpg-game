@@ -1,30 +1,24 @@
 # Roadmap backlog
 
-Open ideas and checks from the numbered phases. None of them is approved work. Pick from the [roadmap](ROADMAP.md) first. Finished items are in the [history](ROADMAP-HISTORY.md). Keep the IDs stable.
+Open ideas and checks from the numbered phases. Loose gameplay ideas are collected in [game ideas](GAME-IDEAS.md). None of them is approved work. Pick from the [roadmap](ROADMAP.md) first. Finished items are in the [history](ROADMAP-HISTORY.md). Keep the IDs stable.
 
 | Existing phase | Disposition |
 | --- | --- |
 | [0](ROADMAP-HISTORY.md#phase-0), [3](ROADMAP-HISTORY.md#phase-3), [4](ROADMAP-HISTORY.md#phase-4) | Completed sandbox foundations. Preserve as regressions. |
 | [1](#phase-1) | 1.12 waits for 6.04. Current pointer behavior is 4.18. |
-| [2](#phase-2) | Diagnostics through 2.24. Historical Git issue 2.25 is outside the engine queue. |
+| [2](ROADMAP-HISTORY.md#phase-2) | Diagnostics completed through 2.24. 2.25, an old Git setup issue, is retired. |
 | [5](#phase-5) | 5.03a waits for recoverable exclusive switching. Profile presets in 5.28. |
-| [6](#phase-6), [7](#phase-7), [8](#phase-8) | Existing boxes, materials and placeholder rig seed M4–M6. |
-| [9](#phase-9), [10](#phase-10) | Grass, sun, shadows and fog are available. Choose additions by scene. |
-| [11](#phase-11), [12](#phase-12), [13](#phase-13) | Interaction, audio and UI. Menu exists. The gameplay use of E is currently limited to the sled. |
-| [14](#phase-14), [MP](ROADMAP.md#phase-mp) | Saves and private sessions. Local walking works. Public relay and cross-network tests remain open. |
-| [15](#phase-15), [16](#phase-16) | Performance and demonstration scenes. The shipped winter course complements the meadow. |
+| [6](#phase-6), [7](#phase-7), [8](#phase-8) | Boxes, materials, streamed terrain and imported snowmobile models exist. They seed M4–M6. |
+| [9](#phase-9), [10](#phase-10) | Grass, trees, sky, sun, moon, shadows, fog and weather are available. Choose additions by scene. |
+| [11](#phase-11), [12](#phase-12), [13](#phase-13) | Interaction, audio and UI. Winter Valley has its own E and F actions, engine sound, menu music and menus. These items cover general versions. |
+| [14](#phase-14), [MP](ROADMAP.md#phase-mp) | Saves and private sessions work in Winter Valley. The test between two separate networks remains open. |
+| [15](#phase-15), [16](#phase-16) | Performance and demonstration scenes. |
 
 ## Phase 1
 
 ### Camera system
 
 - [ ] **1.12** Prevent clipping on slopes and ridges. **Blocked by 6.04**
-
-## Phase 2
-
-### Development and debugging tools
-
-- [ ] **2.25** Historical setup issue, retired from scheduling. The earlier checkout lacked writable Git metadata. The primary history now includes the diagnostics in `60214b4`. The memory, profiler, GPU timing, draw and grass sources at `28cfc59` match the saved `1383623` versions. No history import was performed or verified. Keep the saved work intact.
 
 ## Phase 5
 
@@ -49,7 +43,6 @@ Open ideas and checks from the numbered phases. None of them is approved work. P
 - [ ] **6.11** Add terrain level of detail without visible cracks
 - [ ] **6.12** Build terrain editing tools
 - [ ] **6.14** Switch between two distinct areas at runtime
-- [ ] **6.15** Load and unload chunks by distance
 - [ ] **6.16** Stream assets asynchronously during travel
 - [ ] **6.17** Preserve world changes across chunk unloads
 - [ ] **6.18** Define named spawn locations
@@ -57,7 +50,7 @@ Open ideas and checks from the numbered phases. None of them is approved work. P
 - [ ] **6.21** Apply area-specific environment overrides
 - [ ] **6.22** Test separate interiors and return points
 - [ ] **6.23** Evaluate coordinate precision at large distances
-- [ ] **6.24** Evaluate a 512 × 512 m test region after chunk loading and profiling. The current maps use single slabs.
+- [ ] **6.24** Evaluate a 512 × 512 m test region after chunk loading and profiling.
 
 ## Phase 7
 
@@ -165,10 +158,7 @@ Open ideas and checks from the numbered phases. None of them is approved work. P
 
 ### Audio foundation
 
-- [ ] **12.01** Create an audio plugin and mixer
 - [ ] **12.02** Play positional 3D sounds
-- [ ] **12.03** Control master volume
-- [ ] **12.04** Control music volume
 - [ ] **12.05** Control environmental volume
 - [ ] **12.06** Control effects volume
 - [ ] **12.07** Choose footsteps by surface
@@ -182,9 +172,7 @@ Open ideas and checks from the numbered phases. None of them is approved work. P
 
 ### User interface
 
-- [ ] **13.02** Build a pause menu
 - [ ] **13.03** Expose graphics settings
-- [ ] **13.04** Expose audio settings
 - [ ] **13.05** Expose control settings
 - [ ] **13.06** Edit and persist keybindings
 - [ ] **13.07** Expose camera settings

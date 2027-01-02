@@ -12,9 +12,9 @@ What to do next. Finished work is in the [history](ROADMAP-HISTORY.md) and open 
 
 - [ ] **V0.1.14** Play the snowmobile shop by hand in a two-player session. Buy and switch sleds as host and guest, reconnect and check that the garage, fuel and damage are kept. Judge how each model feels to drive. See [decision 028](decisions/028-snowmobile-garage.md).
 
-[Version 0.1](ROADMAP-HISTORY.md#version-01) of Winter Valley is verified locally. Nobody has yet played the whole loop by hand between two separate networks. The next gameplay step requires owner approval.
-
 - [ ] **V0.1.4h** Spitfire audio: synchronize startup and idle, clean up on dismount, process seamless engine loops and expose persistent audio gains. See [audio verification](SPITFIRE_AUDIO.md).
+
+[Version 0.1](ROADMAP-HISTORY.md#version-01) of Winter Valley is verified locally. Nobody has yet played the whole loop by hand between two separate networks. The next gameplay step requires owner approval.
 
 ## How we work
 
@@ -28,14 +28,14 @@ What to do next. Finished work is in the [history](ROADMAP-HISTORY.md) and open 
 
 | Milestone | Outcome | Status and related work |
 | --- | --- | --- |
-| M0 | [Audit](../ENGINE_MIGRATION_PLAN.md#step-1-audit) and [boundary proposal](decisions/013-engine-boundaries.md) | Review complete. |
+| M0 | Audit and [boundary proposal](decisions/013-engine-boundaries.md) | Complete. |
 | M1 | [Workspace and consumer boundaries](ROADMAP-HISTORY.md#m1-workspace-and-consumer-boundaries) | M1.01–M1.18 verified. All three apps share asset lookup and replica poses. See the [task guides](../AGENTS.md). |
 | M2 | [Physics validation](#m2-through-m5-simulation) | Extend phase 3 with measurements and missing cases. |
 | M3 | Reusable mechanics | Compare with current winter driving. Requires M2 evidence. |
 | M4 | Object definitions and characters | Build from 4, 6, 7 and 11. |
 | M5 | Terrain and traction | 6.02–6.04 unlock 1.12. See 9 and 16 for test scenes. |
 | M6 | [Presentation and shared gameplay](#m6-through-m9-products-and-tools) | V0.1.4e verified Blender sled presentation. [Phase 10](ROADMAP-HISTORY.md#phase-10) verified the shared sky, weather and snowmobile headlight locally. Select from 5, 7–13 as real game slices need them. |
-| M7 | Saves and networked simulation | 14 and [MP](#phase-mp). MP.13 verified locally for seed, equipment and woodpile. MP.04 remains open before MP.09–10. |
+| M7 | Saves and networked simulation | 14 and [MP](#phase-mp). MP.10 and MP.13 verified locally, including returning guests with their gear, money and sleds. MP.04 remains open before MP.09. |
 | M8 | [Independent game slices](#game-directions) | Winter Valley 0.1 verified locally. Design approval required for each slice. |
 | M9 | Optimization and tooling | 2, 5.28, 15 and 16. Measure throughout development. |
 
@@ -54,19 +54,19 @@ What to do next. Finished work is in the [history](ROADMAP-HISTORY.md) and open 
 
 - [ ] **M6.01** Exercise common input, rendering and positional audio in both consumers. Use one concrete action or item transaction in each before extracting shared gameplay. Keep game rules local.
 - [ ] **M7.01** Verify round-trip saves, format migration and recovery from corrupt data with stable IDs. Build on 14.01–14.12. The local host owns world saves.
-- [ ] **M7.02** Extend the [walking prototype](#phase-mp) to replicated props and vehicles after MP.04. Run a headless host with two clients under simulated delay and loss. Verify authority, late join and ownership changes. Keep offline singleplayer independent.
+- [ ] **M7.02** Extend the [walking prototype](#phase-mp) to replicated props after MP.04. Vehicles are done in V0.1.3. Run a headless host with two clients under simulated delay and loss. Verify authority, late join and ownership changes. Keep offline singleplayer independent.
 - [ ] **M8.01** After design approval, demonstrate the [fantasy RPG slice](#fantasy-rpg) without adding RPG rules to the engine.
 - [ ] **M8.02** After design approval, demonstrate the [snowmobile slice](#snowmobile-game) without introducing fishing or trade rules into the engine.
 - [ ] **M9.01** Use the [performance targets](#performance-targets-to-validate) and phase 15 measurements to select one bottleneck. Compare the same build profile and route before and after a fix. Keep tools that help reproduce the result.
 
 ## Phase MP
 
-Part of M7. Keep singleplayer offline and simulation on the local host. The prototype uses Iroh with optional relaying. Verify the [cross-network and clipboard checks](DEVELOPMENT.md#network-verification) before MP.09–10. Confirm relay terms before release. The owner reports a working internet session and the forced public-relay test passes. The path type between two networks was not recorded, so MP.04 stays open.
+Part of M7. Keep singleplayer offline and simulation on the local host. The prototype uses Iroh with optional relaying. Verify the [cross-network and clipboard checks](DEVELOPMENT.md#network-verification) before MP.09. Confirm relay terms before release. The owner reports a working internet session and the forced public-relay test passes. The path type between two networks was not recorded, so MP.04 stays open.
 
 - [ ] **MP.04** Copy and paste a self-contained invitation with a temporary token. Test direct and relayed connections across networks without router changes. Reject malformed, expired or revoked invitations. Never export private keys or log tokens.
 - [ ] **MP.09** Replicate physics objects and collisions. Compare both clients after impacts.
 - [ ] **MP.11** Add input prediction and reconciliation. Measure correction and traffic under latency, jitter and packet loss.
-- [ ] **MP.12** Handle disconnect, timeout and authenticated reconnect without duplicate actors. End the session when the host quits.
+- [ ] **MP.12** Handle disconnect, timeout and authenticated reconnect without duplicate actors. Returning guests already get their own pack and machine back. Automatic reconnect after a lost connection remains. End the session when the host quits.
 - [ ] **MP.14** Run extended direct and relay sessions with 2, 4 and 8 players. Record frame time, bandwidth, relay policy and supported capacity.
 
 ## Game directions
@@ -79,7 +79,7 @@ Explore a small area, pick up and equip an item, cast a projectile, defeat one o
 
 ### Snowmobile game
 
-Mount, cross a hill, lose and recover grip on ice, reach a lake, fish, carry the catch to town, sell it and buy an upgrade. The game defines the route, machine tuning, fishing rules, catch values and upgrades. Reuse validated physical parts and the same interaction and storage facilities where they fit. Winter Valley currently exercises driving, walking, drilling and perch fishing.
+Mount, cross a hill, lose and recover grip on ice, reach a lake, fish, carry the catch to town, sell it and buy an upgrade. The game defines the route, machine tuning, fishing rules, catch values and upgrades. Reuse validated physical parts and the same interaction and storage facilities where they fit. Winter Valley covers this loop with driving, five fish species, village shops and four snowmobiles.
 
 ## Performance targets to validate
 

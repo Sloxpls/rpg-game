@@ -1,4 +1,4 @@
-# 019 — Spitfire startup completion and local loop processing
+# 029 · Spitfire startup completion and local loop processing
 
 Status: accepted for the owner-requested audio repair, 2027-01-02.
 
@@ -22,11 +22,11 @@ padding between iterations. Avoid replacing a working audio backend to mask bad
 recording boundaries. Short-source repetition and hardware underruns remain separate
 listening concerns.
 
-Persist gains through validated config/audio.ron, consistent with the existing
-file-based settings. The owner subsequently requested a simple master slider; the menu now saves it
-atomically on release and displays persistence failures. Generic audio contains no
+Keep the shared gains in validated `config/audio.default.ron`. The menu's master and
+music sliders save to the Git-ignored `saves/audio.ron` on release and display
+persistence failures. Generic audio contains no
 snowmobile rules, and the sandbox only reads vehicle telemetry. No physics, session
 formats or simulation timing changes are part of this decision.
 
-See [processing and verification](../SPITFIRE_AUDIO.md). Recordings remain local;
-distribution rights are unverified and this batch does not commit or publish them.
+See [processing and verification](../SPITFIRE_AUDIO.md). The recordings
+are tracked in this repository and their distribution rights are unverified.
