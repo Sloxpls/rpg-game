@@ -22,6 +22,7 @@ The second call lists every value and fails when one is clearly worse: more than
 - `light-snow`, `blizzard` and `foggy` keep that weather for the whole drive.
 - `view-3` and `view-5` draw 3 or 5 chunks in each direction instead of 4.
 - `no-exhaust` leaves out the exhaust smoke.
+- `village` only stands at the first village at noon, and `village-empty` does so without its people, smoke and lit windows. They cost nothing measurable: 4.1 to 4.2 ms per frame in both.
 - `Low`, `Medium`, `High` and `Ultra` are the [graphics presets](#graphics-presets).
 
 If every frame is suddenly much slower while the graphics card's own time is unchanged, check out an older commit and measure that too. On 2027-01-02 every version took 6.7 ms instead of 3.2 ms for about half an hour, and later 3.2 ms again without a change or a restart. The cause was outside the game and is not known.

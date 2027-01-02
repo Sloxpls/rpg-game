@@ -6,6 +6,7 @@ Run a filter with `cargo test --locked -p game_app --bin game_app <filter>`.
 | Task | Start here | Filter or package |
 | --- | --- | --- |
 | Fishing and lakes | `app/gear/fishing.rs`, `app/wilds/lakes.rs`, looks in `app/gear/fishing/view.rs` | `fishing`, `lakes` |
+| Talking and rumours | `app/gear/talk.rs` for what people say, `app/gear/rumour.rs` for the host's rules, decision 033 | `rumour` |
 | Items, weights and prices | `content/items.ron`, `app/gear/items.rs` | `gear::` |
 | Backpack window | `app/gear/inventory.rs`, `app/gear/grid.rs`, `app/gear/slots.rs`, `app/gear/icons.rs` | `gear::` |
 | Shop and village | `app/gear/shop.rs`, `app/wilds/village.rs` (places, names), `app/wilds/village/house.rs`, `app/wilds/village/keeper.rs`, decisions 020 and 024 | `shop`, `village` |

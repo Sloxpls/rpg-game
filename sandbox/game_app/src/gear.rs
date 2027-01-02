@@ -14,10 +14,12 @@ mod input;
 pub(crate) mod inventory;
 pub(crate) mod items;
 pub(crate) mod places;
+pub(crate) mod rumour;
 mod save;
 mod session;
 pub(crate) mod shop;
 mod slots;
+mod talk;
 mod trophy;
 pub(crate) mod upkeep;
 mod wardrobe;
@@ -75,7 +77,8 @@ impl Plugin for GearPlugin {
             )
             .add_systems(
                 PreUpdate,
-                input::input
+                (talk::talk, input::input)
+                    .chain()
                     .in_set(game_core::ClaimActions)
                     .after(game_core::ReadActions)
                     .run_if(in_state(Phase::Sandbox)),
@@ -121,6 +124,7 @@ pub(crate) struct Panel {
     pub(crate) wardrobe: bool,
     pub(crate) showroom: Option<usize>,
     notice: String,
+    speech: Option<talk::Speech>,
 }
 
 type LocalWalker<'w, 's> =

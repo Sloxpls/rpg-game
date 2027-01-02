@@ -1,7 +1,7 @@
 //! Measures the same drive every time. `tools/check-performance.ps1` runs it and compares.
 use super::*;
 use crate::wilds::{
-    View,
+    View, village,
     weather::{self, Kind},
 };
 use bevy::{
@@ -253,6 +253,12 @@ fn finish_part(world: &mut World, name: &str) {
     let (speed, at) = sled(world);
     report(&format!("{name}.sled_speed"), speed);
     report(&format!("{name}.sled_distance"), at.xz().length());
+    // There is no room to drive between the houses.
+    if name == "standing"
+        && std::env::var("RPG_PERF_VARIANT").is_ok_and(|v| v.starts_with("village"))
+    {
+        world.write_message(AppExit::Success);
+    }
     if name == "driving" {
         assert!(speed > 15., "the route must not end at a tree");
         let peak = world.resource::<Peak>();
@@ -322,6 +328,26 @@ fn apply(app: &mut App, variant: &str) {
                     }
                 },
             );
+        }
+        // Parked at the first village around noon, as it is and without its people, smoke and lamplight.
+        "village" | "village-empty" => {
+            app.add_systems(Update, |world: &mut World, mut done: Local<bool>| {
+                let mut sleds =
+                    world.query_filtered::<&mut Transform, With<game_player::Snowmobile>>();
+                let Some(mut sled) = sleds.iter_mut(world).next().filter(|_| !*done) else {
+                    return;
+                };
+                // From the edge, facing the square.
+                let seed = crate::wilds::DEFAULT_SEED;
+                let at = village::home(seed).at + Vec2::Y * 40.;
+                let ground = crate::wilds::height(seed, at);
+                *sled = Transform::from_translation(at.extend(ground + 0.6).xzy());
+                crate::wilds::sky::request_hour(world, 11).unwrap();
+                *done = true;
+            });
+            if variant == "village-empty" {
+                village::empty(app);
+            }
         }
         "light-snow" => weather::hold(app, Kind::LightSnow),
         "blizzard" => weather::hold(app, Kind::Blizzard),

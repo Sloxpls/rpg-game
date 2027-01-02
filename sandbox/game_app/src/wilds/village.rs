@@ -19,6 +19,9 @@ use super::{
 };
 use bevy::prelude::*;
 pub(super) use evening::light_up;
+#[cfg(all(test, feature = "debug-tools"))]
+pub(crate) use folk::empty;
+pub(crate) use folk::{People, Person};
 pub(super) use folk::{gather, live};
 pub(super) use house::Room;
 use house::{House, Use};
@@ -140,6 +143,11 @@ impl Village {
             ],
         );
         format!("{first}{last}")
+    }
+
+    /// Its square, which names it in saves and messages.
+    pub fn key(&self) -> [i32; 2] {
+        self.key.to_array()
     }
 
     pub fn keeper(&self) -> &'static str {

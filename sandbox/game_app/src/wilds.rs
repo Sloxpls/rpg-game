@@ -3,6 +3,7 @@ mod chunk;
 pub(crate) mod lakes;
 mod land;
 mod map;
+pub(crate) use map::bearing;
 mod progress;
 mod routes;
 mod save;

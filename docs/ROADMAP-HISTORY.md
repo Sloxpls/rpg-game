@@ -4,7 +4,15 @@ Finished checkpoints and what was verified at the time. Open this only to look u
 
 ## Living villages
 
-Approved by the owner on 2027-01-02.
+Approved by the owner on 2027-01-02. See [decision 033](decisions/033-rumours.md).
+
+- [x] **V0.1.24** Let one person in each village tell of a huge fish that really lives in a lake nearby, mark it on the map and keep it in the save.
+
+**V0.1.24 verification.** On Windows, tests cover that the fish bites in about 10 % of 1,000 drops in its own lake and never elsewhere, that two players can hook it but only one lands it, that a new rumour follows, and saving and older saves. All screens fit every window with the extra line on the map. Nobody has caught one by hand, and two real computers were not tried.
+
+- [x] **V0.1.23** Talk to villagers with F, or E away from a sled.
+
+**V0.1.23 verification.** On Windows with an RTX 3060, a test in the real game pressed the keys: small talk, the rumour and its mark on the map. The pictures were looked at. With people, smoke and lights in view, the median frame at 3440 × 1440 stayed at 4.1 to 4.2 ms.
 
 - [x] **V0.1.22** Let three to five people live in each village. They walk between the shop, the square and their homes by day, stop and look at a player who comes close, go home in a blizzard and sleep at night.
 

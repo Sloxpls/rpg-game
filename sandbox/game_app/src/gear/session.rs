@@ -28,6 +28,7 @@ pub(super) struct Ledger {
     store: Store,
     pub save_error: bool,
     lakes: crate::wilds::lakes::Lakes,
+    rumours: super::rumour::Survey,
     /// Seconds since wear was last saved and sent.
     unsaved: f32,
     unsent: f32,
@@ -204,9 +205,14 @@ pub(super) fn sync(
             members,
             holes,
             seed,
+            tales,
             ..
         } = &mut *world;
         changed |= fishing::survey(holes, &mut ledger.lakes, *seed);
+        if ledger.rumours.advance(tales, *seed) {
+            ledger.store.dirty = true;
+            changed = true;
+        }
         for (&id, m) in members {
             changed |= fishing::advance(m, holes, position(id), now, &defs);
         }
@@ -249,6 +255,7 @@ pub(super) fn sync(
                 Part::Shop => world.trade(&defs, id, at, command),
                 Part::Fishing => world.fish(&defs, id, at, command, now),
                 Part::Camp => world.carry(&defs, id, at, command),
+                Part::Rumour => world.ask(&defs, id, at, command),
                 Part::Wardrobe => {
                     if let Some(member) = world.members.get_mut(&id)
                         && member.accept(command)
@@ -299,7 +306,7 @@ pub(super) fn sync(
             Part::Shop => shop::reply(&defs, m, op),
             Part::Fishing => fishing::reply(m).into(),
             Part::Camp => camp::reply(&world, &defs, m, op),
-            Part::Wardrobe => return,
+            Part::Wardrobe | Part::Rumour => return,
         };
     }
 }

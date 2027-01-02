@@ -3,6 +3,7 @@ use super::{
     LocalWalker, Panel, fishing, items::Catalog, places::*, session::Ledger, upkeep,
     world::WorldState,
 };
+use crate::wilds::village::People;
 use bevy::{prelude::*, text::FontSize};
 use game_app::controls::{Bindings, Control, key_name};
 use game_network::{HOST_ID, NetworkState};
@@ -39,7 +40,7 @@ pub(super) fn draw(
     (panel, ledger, bindings): (Res<Panel>, Res<Ledger>, Res<Bindings>),
     menu: Res<crate::menu::Selection>,
     players: LocalWalker,
-    (machines, garage): (Snowmobiles, upkeep::Garage),
+    (machines, garage, people): (Snowmobiles, upkeep::Garage, People),
     mut hud: Query<(&mut Text, &mut BackgroundColor), With<Hint>>,
 ) {
     let Ok((player, pose, id)) = players.single() else {
@@ -114,6 +115,19 @@ pub(super) fn draw(
             let _ = write!(line, "\n{key}   Open supply cache");
         }
         _ => {}
+    }
+    if at.is_none()
+        && !machines.carries(player)
+        && let Some(person) = people.near(pose.translation)
+    {
+        let _ = write!(line, "\n{key}   Talk to {}", person.name);
+    }
+    if let Some(speech) = panel
+        .speech
+        .as_ref()
+        .filter(|speech| !speech.text.is_empty())
+    {
+        let _ = write!(line, "\n{}:  {}", speech.name, speech.text);
     }
     if !panel.open && machines.stuck(player) {
         line.push_str("\nStuck. Back out, or get off and on to tramp down the snow");

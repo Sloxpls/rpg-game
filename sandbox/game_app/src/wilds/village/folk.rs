@@ -6,7 +6,10 @@ use super::{
     paths::Paths,
     *,
 };
-use bevy::time::{Real, Virtual};
+use bevy::{
+    ecs::system::SystemParam,
+    time::{Real, Virtual},
+};
 use game_app::avatar::Figure;
 use game_camera::CameraTarget;
 use game_core::Player;
@@ -21,6 +24,8 @@ const GONE: f32 = 220.;
 /// People stop and look at a player this close.
 const NOTICE: f32 = 3.2;
 const FLOOR: f32 = 0.06;
+/// How close someone has to be for a talk.
+const TALK: f32 = 2.8;
 
 /// Everything fixed about the people of one village.
 pub(super) struct Folk {
@@ -83,6 +88,11 @@ impl Villager {
     }
 
     #[cfg(all(test, feature = "debug-tools"))]
+    pub(super) fn knows(&self) -> bool {
+        self.folk.teller() == self.index
+    }
+
+    #[cfg(all(test, feature = "debug-tools"))]
     pub(super) fn rush_home(&mut self) {
         (self.goal, self.at) = (Goal::Home, self.home().at);
         self.way.clear();
@@ -123,6 +133,19 @@ impl Folk {
 
     fn roll(&self, person: usize, channel: u32) -> f32 {
         self.village.roll(410 + person as u32 * 20 + channel)
+    }
+
+    fn name(&self, person: usize) -> &'static str {
+        let names = [
+            "Kari", "Gunnar", "Ragnhild", "Sverre", "Turid", "Oskar", "Hedda", "Nils", "Berit",
+            "Ivar", "Tove", "Magnus",
+        ];
+        names[((self.village.roll(401) * 12.) as usize + person) % names.len()]
+    }
+
+    /// The one who knows the rumours.
+    fn teller(&self) -> usize {
+        (self.village.roll(402) * self.count() as f32) as usize
     }
 
     /// What someone does at this time of the shared day, in seconds, and for how long already.
@@ -211,6 +234,55 @@ impl Folk {
             beard: self.roll(person, 7) < 0.4,
             apron: false,
         }
+    }
+}
+
+/// Someone to talk to.
+pub(crate) struct Person {
+    pub name: &'static str,
+    pub index: usize,
+    pub village: Village,
+    /// Knows the rumour of the village.
+    pub knows: bool,
+    /// The name of the one who does.
+    pub teller: &'static str,
+    pub asleep: bool,
+}
+
+#[derive(SystemParam)]
+pub(crate) struct People<'w, 's> {
+    folk: Query<'w, 's, (&'static Villager, &'static Transform)>,
+    clock: Clock<'w>,
+}
+
+impl People<'_, '_> {
+    pub fn near(&self, at: Vec3) -> Option<Person> {
+        let far = |pose: &Transform| pose.translation.distance(at);
+        let (villager, pose) = self
+            .folk
+            .iter()
+            .filter(|(_, pose)| far(pose) < TALK)
+            .min_by(|(_, a), (_, b)| far(a).total_cmp(&far(b)))?;
+        let folk = &villager.folk;
+        Some(Person {
+            name: folk.name(villager.index),
+            index: villager.index,
+            village: folk.village,
+            knows: folk.teller() == villager.index,
+            teller: folk.name(folk.teller()),
+            asleep: pose.up().y < 0.5,
+        })
+    }
+
+    /// The hour, and how much of each weather there is as in `Weather::weights`.
+    pub fn outdoors(&self) -> (f32, Vec4) {
+        let (clock, weather, real, game) = &self.clock;
+        (
+            clock.as_ref().map_or(12., |clock| clock.hour(real, game)),
+            weather
+                .as_ref()
+                .map_or(Vec4::X, |weather| weather.weights(weather.now(real, game))),
+        )
     }
 }
 
@@ -338,6 +410,34 @@ pub(in crate::wilds) fn live(
             pose.rotation = Quat::IDENTITY;
         }
     }
+}
+
+/// Leave villages as they were before they had people, smoke and lit windows.
+#[cfg(all(test, feature = "debug-tools"))]
+pub(crate) fn empty(app: &mut App) {
+    use super::smoke::Chimney;
+    app.add_systems(
+        Last,
+        (
+            |mut commands: Commands, people: Query<Entity, Added<Villager>>| {
+                for person in &people {
+                    commands.entity(person).insert(Visibility::Hidden);
+                }
+            },
+            |mut commands: Commands, chimneys: Query<Entity, Added<Chimney>>| {
+                for chimney in &chimneys {
+                    commands.entity(chimney).despawn();
+                }
+            },
+            |mut commands: Commands, panes: Query<(Entity, &Name), Added<Lamplight>>| {
+                for (pane, name) in &panes {
+                    if name.as_str() == "Lit windows" {
+                        commands.entity(pane).despawn();
+                    }
+                }
+            },
+        ),
+    );
 }
 
 #[cfg(test)]

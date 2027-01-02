@@ -38,6 +38,8 @@ pub enum Action {
     /// Sell every fish in the backpack.
     SellAll,
     Wear(Outfit),
+    /// Ask the people of a village for news.
+    Ask,
 }
 /// Low command bytes after the 144 that move items.
 pub const SERVICE: u8 = 152;
@@ -58,6 +60,7 @@ pub const TRIAL: u8 = 166;
 pub const REPAIR_MOUNTED: u8 = 167;
 pub const REFUEL_MOUNTED: u8 = 168;
 const WEAR: u8 = 169;
+const ASK: u8 = 170;
 
 pub(super) fn requested_outfit(command: u64) -> Option<Outfit> {
     let [WEAR, jacket, headwear, 0] = (command as u32).to_le_bytes() else {
@@ -108,6 +111,7 @@ impl Action {
             Self::DropFish(id) => u64::from(DROP_FISH) | (u64::from(id) << 8),
             Self::Pickup(id) => u64::from(PICKUP) | (u64::from(id) << 8),
             Self::SellAll => u64::from(SELL_ALL),
+            Self::Ask => ASK.into(),
             Self::Wear(outfit) => u64::from(u32::from_le_bytes([
                 WEAR,
                 u8::from(outfit.jacket == Jacket::Fjord),
@@ -134,10 +138,13 @@ pub enum Part {
     Dealer,
     Shop,
     Wardrobe,
+    Rumour,
 }
 pub fn part(command: u64) -> Part {
     if command as u8 == WEAR {
         Part::Wardrobe
+    } else if command as u8 == ASK {
+        Part::Rumour
     } else if (REEL..=PICKUP).contains(&(command as u8)) {
         Part::Catch
     } else if matches!(command as u8, SELECT_SLED | TRIAL) {
@@ -201,6 +208,7 @@ mod tests {
             (Action::DropFish(last), Part::Catch),
             (Action::Pickup(last), Part::Catch),
             (Action::SellAll, Part::Shop),
+            (Action::Ask, Part::Rumour),
             (Action::Wear(Outfit::default()), Part::Wardrobe),
         ]);
         for (action, expected) in all {

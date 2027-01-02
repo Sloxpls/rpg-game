@@ -3,7 +3,7 @@ use super::{
     super::{DEFAULT_SEED, sky, weather},
     *,
 };
-use crate::gear::Panel;
+use crate::gear::{Panel, world::WorldState};
 use bevy::{
     camera::visibility::VisibilitySystems,
     render::view::screenshot::{Screenshot, save_to_disk},
@@ -27,6 +27,13 @@ fn villagers_window() {
     run(villagers);
 }
 
+/// Small talk, a rumour and its mark on the map, all with the keys a player uses.
+#[test]
+#[ignore = "requires a desktop GPU"]
+fn rumour_window() {
+    run(rumour);
+}
+
 /// Smoke and lamps at different hours, and smoke in a storm.
 #[test]
 #[ignore = "requires a desktop GPU"]
@@ -40,9 +47,10 @@ fn workshop_and_forest_window() {
     run(obstacles);
 }
 
-fn run(script: fn(&mut World, Local<u32>)) {
+fn run<M>(script: impl bevy::ecs::system::IntoSystem<(), (), M> + 'static) {
     std::env::set_current_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/../..")).unwrap();
     let mut app = crate::build_app(false).unwrap();
+    let script = bevy::ecs::system::IntoSystem::into_system(script);
     app.init_resource::<View>()
         .insert_resource(bevy::time::TimeUpdateStrategy::ManualDuration(
             std::time::Duration::from_secs_f64(1. / 60.),
@@ -129,6 +137,64 @@ fn villagers(world: &mut World, mut frame: Local<u32>) {
                 .observe(save_to_disk(name));
         }
         810 => {
+            world.write_message(AppExit::Success);
+        }
+        _ => {}
+    }
+}
+
+fn rumour(world: &mut World, mut frame: Local<u32>, mut who: Local<Option<Entity>>) {
+    *frame += 1;
+    let village = home(DEFAULT_SEED);
+    let walk = |world: &mut World, to: Vec3| {
+        let mut players = world.query_filtered::<&mut Transform, With<Player>>();
+        players.single_mut(world).unwrap().translation = to;
+    };
+    for (key, at) in [
+        (KeyCode::Enter, 7),
+        (KeyCode::KeyE, 60),
+        (KeyCode::KeyF, 420),
+        (KeyCode::KeyF, 560),
+        (KeyCode::KeyM, 620),
+    ] {
+        let mut keys = world.resource_mut::<ButtonInput<KeyCode>>();
+        if *frame == at {
+            keys.press(key);
+        } else if *frame == at + 1 {
+            keys.release(key);
+        }
+    }
+    match *frame {
+        70 => {
+            let at = village.place(Vec2::new(2., 4.));
+            walk(world, at.extend(height(DEFAULT_SEED, at) + 0.1).xzy());
+            assert!(sky::request_hour(world, 12).unwrap());
+        }
+        // First someone who sends the player on, then the one who knows.
+        400 | 540 => {
+            let mut folk = world.query::<(Entity, &folk::Villager)>();
+            *who = folk
+                .iter(world)
+                .find(|(_, v)| v.knows() == (*frame == 540))
+                .map(|(e, _)| e);
+            let pose = *world.get::<Transform>(who.unwrap()).unwrap();
+            walk(
+                world,
+                pose.translation + pose.rotation * Vec3::new(0.3, 0.1, -1.6),
+            );
+        }
+        480 => assert!(world.resource::<WorldState>().tales.is_empty()),
+        619 => {
+            let tales = &world.resource::<WorldState>().tales;
+            assert!(tales[&village.key()].giant.is_some());
+        }
+        470 | 610 | 680 => {
+            let name = format!("target/village-talk-{}.png", *frame);
+            world
+                .spawn(Screenshot::primary_window())
+                .observe(save_to_disk(name));
+        }
+        700 => {
             world.write_message(AppExit::Success);
         }
         _ => {}

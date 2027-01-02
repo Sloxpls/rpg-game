@@ -82,11 +82,24 @@ impl WorldState {
         }
         let id = (request as u32) >> 8;
         let op = request as u8;
+        let mut landed = false;
         match (op, id, m.line) {
             (REEL, 0, Line::Reeling(i, kind, g, left))
                 if at.xz().distance(self.holes[i].point.into()) <= 1.6 =>
             {
                 m.line = if left == 1 {
+                    if let Some(key) = m.giant.take() {
+                        // The first to land a giant has it. Everyone else pulls up nothing.
+                        let tale = self.tales.get_mut(&key);
+                        let Some(tale) = tale.filter(|t| t.giant.is_some_and(|f| f.grams == g))
+                        else {
+                            m.line = Line::Missed;
+                            return false;
+                        };
+                        tale.giant = None;
+                        tale.landed += 1;
+                        landed = true;
+                    }
                     Line::Caught(kind, g, hits(g))
                 } else {
                     Line::Reeling(i, kind, g, left - 1)
@@ -154,7 +167,7 @@ impl WorldState {
             _ => return false,
         }
         m.success = true;
-        matches!(op, KEEP | DROP_FISH | PICKUP)
+        landed || matches!(op, KEEP | DROP_FISH | PICKUP)
     }
 }
 

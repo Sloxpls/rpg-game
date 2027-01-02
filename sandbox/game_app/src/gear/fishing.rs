@@ -49,6 +49,20 @@ impl Fish {
         (g as f32 / self.shape).cbrt()
     }
 
+    /// Whether it prefers this depth.
+    pub fn likes(&self, depth: f32) -> bool {
+        (self.depth.0..=self.depth.1).contains(&depth)
+    }
+
+    pub fn range(&self) -> [f32; 2] {
+        self.depth.into()
+    }
+
+    /// The heaviest usual one.
+    pub fn max_g(&self) -> u32 {
+        self.max_g
+    }
+
     /// How likely this species is at a depth. Strays are rare but possible.
     fn chance(&self, depth: f32) -> f32 {
         let shallower = (self.depth.0 - depth).max(0.);
@@ -99,7 +113,7 @@ fn species(defs: &Catalog, depth: f32, roll: f32, local: Option<Item>, glow: boo
 }
 
 /// A number from 0 to 1 that the host can derive again for the same event.
-fn chance(event: [u32; 4]) -> f32 {
+pub(super) fn chance(event: [u32; 4]) -> f32 {
     let mut roll = 0_u32;
     for part in event {
         roll = (roll ^ part).wrapping_mul(0x9e3779b9);
@@ -344,7 +358,13 @@ impl WorldState {
                 let Some(i) = near else { return false };
                 let depth = lakes::depth(self.seed, self.holes[i].point.into());
                 let local = self.holes[i].lake.map(|lake| favourite(self.seed, lake));
-                let kind = species(defs, depth, roll(i, 1), local, has(m, GLOW));
+                let lake = self.holes[i].lake;
+                m.giant = Self::tempted(&self.tales, defs, lake, depth, roll(i, 4));
+                let giant = m.giant.and_then(|key| self.tales.get(&key)?.giant);
+                let kind = giant.map_or_else(
+                    || species(defs, depth, roll(i, 1), local, has(m, GLOW)),
+                    |giant| giant.kind,
+                );
                 let Some(rules) = fish(kind) else {
                     return false;
                 };
@@ -363,6 +383,12 @@ impl WorldState {
                 // Most fish are small, and a big one is worth remembering.
                 let size = roll(i, 3).powi(2);
                 let g = rules.min_g + ((rules.max_g - rules.min_g) as f32 * size).round() as u32;
+                // Someone else may have landed the giant meanwhile.
+                let giant = m.giant.and_then(|key| self.tales.get(&key)?.giant);
+                if giant.is_none() {
+                    m.giant = None;
+                }
+                let g = giant.map_or(g, |giant| giant.grams);
                 m.line = Line::Reeling(i, kind, g, super::catch::pulls(g));
             }
             (7, Line::Waiting(..) | Line::Jigged(..)) => m.line = Line::Missed,
@@ -429,8 +455,13 @@ pub fn hint(c: &WorldState, defs: &Catalog, m: &Member, at: Vec3) -> Option<Stri
         Line::Missed => "Missed!    F   Lower jig again",
         Line::Reeling(_, _, g, left) => {
             let total = super::catch::pulls(g);
+            let fish = if m.giant.is_some() {
+                "It is HUGE!"
+            } else {
+                "Fish on!"
+            };
             return Some(format!(
-                "Fish on!    F   Reel in\n{} / {total} pulls    {}% landed",
+                "{fish}    F   Reel in\n{} / {total} pulls    {}% landed",
                 total - left,
                 100 * (total - left) as u16 / total as u16
             ));

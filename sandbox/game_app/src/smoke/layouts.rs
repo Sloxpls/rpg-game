@@ -89,7 +89,11 @@ fn open(world: &mut World, view: View, frame: usize) {
         (View::Backpack, 5) | (View::Chest, 0) => press(world, KeyCode::KeyI),
         (View::Chest, 5) => put(world, crate::gear::places::LOCKER + Vec3::Z),
         (View::Chest, 15) => press(world, KeyCode::KeyF),
-        (View::Map, 0) => press(world, KeyCode::KeyI),
+        (View::Map, 0) => {
+            press(world, KeyCode::KeyI);
+            // A rumour adds a line.
+            crate::gear::rumour::start(world);
+        }
         (View::Map, 5) | (View::Leave, 0) => press(world, KeyCode::KeyM),
         (View::Leave, 5) | (View::Shop, 0) => press(world, KeyCode::Escape),
         (View::Shop, 5) => in_village(world, |v| v.shop()),

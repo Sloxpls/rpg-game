@@ -103,6 +103,7 @@ pub(in crate::wilds) fn furnish(
             ChildOf(chunk),
             pose,
             hours,
+            Name::new("Lit windows"),
             Mesh3d(meshes.add(house.panes())),
             MeshMaterial3d(surfaces.pane.clone()),
             bevy::light::NotShadowCaster,

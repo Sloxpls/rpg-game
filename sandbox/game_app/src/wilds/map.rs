@@ -1,4 +1,5 @@
 use super::{land::*, sector, village};
+use crate::gear::{items::Catalog, world::WorldState};
 use bevy::{
     asset::RenderAssetUsages,
     prelude::*,
@@ -19,6 +20,7 @@ const PINE: [u8; 3] = [112, 147, 86];
 const BIRCH: [u8; 3] = [214, 171, 89];
 const WATER: [u8; 3] = [63, 153, 196];
 const HOUSES: [u8; 3] = [148, 48, 168];
+const RUMOUR: [u8; 3] = [255, 240, 40];
 
 #[derive(Resource, Default)]
 pub(super) struct Atlas {
@@ -98,8 +100,8 @@ fn open(commands: &mut Commands, atlas: &mut Atlas, images: &mut Assets<Image>) 
                     card.spawn((
                         ImageNode::new(atlas.texture.clone()),
                         Node {
-                            width: Val::VMin(61.),
-                            height: Val::VMin(61.),
+                            width: Val::VMin(57.),
+                            height: Val::VMin(57.),
                             ..default()
                         },
                     ));
@@ -117,6 +119,7 @@ fn open(commands: &mut Commands, atlas: &mut Atlas, images: &mut Assets<Image>) 
                             ("Fell", FELL),
                             ("Ice", WATER),
                             ("Village", HOUSES),
+                            ("Huge fish", RUMOUR),
                         ] {
                             legend.spawn((
                                 Node {
@@ -214,8 +217,9 @@ fn marker(data: &mut [u8], pos: Vec2, forward: Vec2, local: bool) {
     }
 }
 
-/// A square for a village. Beyond the map it stays at the edge in its direction.
-fn sign(data: &mut [u8], pos: Vec2) {
+/// A square for a village, or a diamond for a rumour. Beyond the map it stays at the edge in its
+/// direction.
+fn sign(data: &mut [u8], pos: Vec2, color: [u8; 3]) {
     let limit = WIDTH as f32 / 2. - 7.;
     let out = pos - Vec2::splat(WIDTH as f32 / 2.);
     let out = out * (limit / out.abs().max_element().max(limit));
@@ -224,20 +228,41 @@ fn sign(data: &mut [u8], pos: Vec2) {
         for dx in -5..=5_i32 {
             let point = centre + IVec2::new(dx, dy);
             let index = ((point.y * WIDTH + point.x) * 4) as usize;
-            let rim = dx.abs().max(dy.abs()) > 3;
-            data[index..index + 3].copy_from_slice(&if rim { [12, 31, 37] } else { HOUSES });
+            let out = if color == RUMOUR {
+                dx.abs() + dy.abs() - 1
+            } else {
+                dx.abs().max(dy.abs())
+            };
+            if out <= 5 {
+                let rim = out > 3;
+                data[index..index + 3].copy_from_slice(&if rim { [12, 31, 37] } else { color });
+            }
         }
     }
 }
 
+/// Distance and compass direction, such as "1.2 km NE".
+pub(crate) fn bearing(from: Vec2, to: Vec2) -> String {
+    let way = to - from;
+    let eighth = (way.x.atan2(-way.y) / std::f32::consts::FRAC_PI_4).round() as i32;
+    let name = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"][eighth.rem_euclid(8) as usize];
+    format!("{:.1} km {name}", way.length() / 1000.)
+}
+
+/// The closest huge fish that someone told of.
+fn rumour(world: &WorldState, defs: &Catalog, here: Vec2) -> Option<String> {
+    let giants = world.tales.values().filter_map(|tale| tale.giant);
+    let far = |at: [f32; 2]| here.distance(at.into());
+    let giant = giants.min_by(|a, b| far(a.at).total_cmp(&far(b.at)))?;
+    let name = defs.0.get(&giant.kind)?.name.to_lowercase();
+    Some(format!("\nHuge {name} {}", bearing(here, giant.at.into())))
+}
+
 /// Names, distances and compass directions of the closest villages.
 fn headings(seed: u32, here: Vec2) -> String {
-    let all = village::closest(seed, here).into_iter().map(|village| {
-        let way = village.at - here;
-        let eighth = (way.x.atan2(-way.y) / std::f32::consts::FRAC_PI_4).round() as i32;
-        let name = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"][eighth.rem_euclid(8) as usize];
-        format!("{} {:.1} km {name}", village.name(), way.length() / 1000.)
-    });
+    let all = village::closest(seed, here)
+        .into_iter()
+        .map(|village| format!("{} {}", village.name(), bearing(here, village.at)));
     all.collect::<Vec<_>>().join("    /    ")
 }
 
@@ -246,7 +271,7 @@ pub(super) fn update(
     keys: Res<ButtonInput<KeyCode>>,
     time: Res<Time>,
     (mut atlas, mut images): (ResMut<Atlas>, ResMut<Assets<Image>>),
-    state: Option<Res<crate::gear::world::WorldState>>,
+    (state, defs): (Option<Res<WorldState>>, Option<Res<Catalog>>),
     players: Query<(&Transform, Has<CameraTarget>), With<Player>>,
     #[cfg(feature = "debug-tools")] debug: Option<Res<game_app::debug_input::DebugControls>>,
 ) {
@@ -271,7 +296,7 @@ pub(super) fn update(
     let here = pose.translation.xz();
     let key = sector(here + Vec2::splat(SIDE as f32 / 2.));
     let centre = (key * SIDE).as_vec2();
-    let seed = state.map_or(DEFAULT_SEED, |c| c.seed);
+    let seed = state.as_ref().map_or(DEFAULT_SEED, |c| c.seed);
     if atlas.origin != Some((seed, key)) {
         atlas.base = chart(seed, centre);
         atlas.origin = Some((seed, key));
@@ -285,20 +310,29 @@ pub(super) fn update(
     data.copy_from_slice(&atlas.base);
     let on_map = |at: Vec2| (at - centre) / METRES + Vec2::splat(WIDTH as f32 / 2.);
     for village in village::closest(seed, here) {
-        sign(data, on_map(village.at));
+        sign(data, on_map(village.at), HOUSES);
     }
+    for giant in state.iter().flat_map(|world| world.tales.values()) {
+        if let Some(giant) = giant.giant {
+            sign(data, on_map(giant.at.into()), RUMOUR);
+        }
+    }
+    let rumour = state
+        .zip(defs)
+        .and_then(|(world, defs)| rumour(&world, &defs, here));
     for (actor, local) in &players {
         let pixel = on_map(actor.translation.xz());
         marker(data, pixel, actor.forward().xz().normalize_or_zero(), local);
     }
     if let Some(caption) = atlas.caption {
         commands.entity(caption).insert(Text::new(format!(
-            "{}    /    E {:.0}    N {:.0}    /    {:.0} m\n{}",
+            "{}    /    E {:.0}    N {:.0}    /    {:.0} m\n{}{}",
             biome(seed, here, height(seed, here)).name(),
             here.x,
             -here.y,
             pose.translation.y,
-            headings(seed, here)
+            headings(seed, here),
+            rumour.unwrap_or_default()
         )));
     }
 }
@@ -323,7 +357,7 @@ fn atlas_matches_lake_and_clips_remote_markers() {
     };
     assert!(count([255, 76, 45]) >= 8 && count([255; 3]) >= 8);
     // The village far to the north stays on the upper edge.
-    sign(&mut map, Vec2::new(150., -900.));
+    sign(&mut map, Vec2::new(150., -900.), HOUSES);
     let marked: Vec<_> = (0..(WIDTH * WIDTH) as usize)
         .filter(|i| map[i * 4..i * 4 + 3] == HOUSES)
         .collect();
@@ -356,7 +390,9 @@ fn map_colors_differ_without_red_or_green() {
     // What made the peaks and the ice look alike before.
     let [peaks, ice] = [[150, 154, 179], WATER].map(|color| seen(&EYES[0].1, color));
     assert!(contrast(peaks, ice) < 15.);
-    let colors = [THICKET, SPRUCE, PINE, BIRCH, HIGH, FELL, WATER, HOUSES];
+    let colors = [
+        THICKET, SPRUCE, PINE, BIRCH, HIGH, FELL, WATER, HOUSES, RUMOUR,
+    ];
     let views = EYES.map(|(_, eye)| colors.map(|color| seen(&eye, color)));
     for view in views.into_iter().chain([colors]) {
         for (i, a) in view.iter().enumerate() {

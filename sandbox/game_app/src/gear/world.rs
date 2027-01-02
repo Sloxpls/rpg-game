@@ -22,6 +22,9 @@ pub struct Member {
     pub money: u32,
     #[serde(default)]
     pub line: Line,
+    /// The village whose giant comes for the jig.
+    #[serde(default)]
+    pub giant: Option<[i32; 2]>,
     /// Session appearance. Each player's preference is stored on their own computer.
     #[serde(default)]
     pub outfit: Outfit,
@@ -56,6 +59,8 @@ pub struct WorldState {
     pub sleds: BTreeMap<u8, Sled>,
     #[serde(default)]
     pub garages: BTreeMap<u8, super::dealer::Slot>,
+    #[serde(default)]
+    pub tales: super::rumour::Tales,
 }
 impl WorldState {
     pub fn fresh(defs: &Catalog) -> Self {
@@ -63,6 +68,7 @@ impl WorldState {
         Self {
             sleds: BTreeMap::new(),
             garages: BTreeMap::new(),
+            tales: BTreeMap::new(),
             holes: vec![],
             ground_fish: BTreeMap::new(),
             seed: crate::wilds::DEFAULT_SEED,
@@ -75,6 +81,7 @@ impl WorldState {
     pub fn valid(&self, defs: &Catalog) -> bool {
         fishing::valid(self, defs)
             && self.valid_drops(defs)
+            && super::rumour::valid(&self.tales, defs)
             && self.logs <= camp::LOGS
             && self.sleds.len() <= game_network::CAPACITY
             && self.sleds.values().all(Sled::valid)

@@ -96,7 +96,11 @@ fn cans_from_older_worlds_get_the_weight_of_their_contents() {
         store.dirty = true;
         store.flush(&world, &defs).unwrap();
     }
-    assert!(fs::read_to_string(&path).unwrap().contains("version:8"));
+    assert!(
+        fs::read_to_string(&path)
+            .unwrap()
+            .contains(&format!("version:{VERSION}"))
+    );
     // A can with a weight that does not match its contents is not accepted any more.
     fs::write(&path, old.replace("version:7", "version:8")).unwrap();
     fs::remove_file(path.with_extension("ron.bak")).ok();
@@ -333,5 +337,25 @@ fn a_save_cut_off_anywhere_gives_way_to_the_backup() {
         assert!(Store::open(&path, None, &defs).is_err(), "{end}");
         assert_eq!(fs::read_to_string(&path).unwrap(), whole[..end]);
     }
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn rumours_and_landed_giants_survive_reopening() {
+    use crate::gear::action::Action;
+    let dir = folder("rumours");
+    let (path, defs) = (dir.join("world.ron"), defs());
+    let (mut store, mut world) = Store::open(&path, None, &defs).unwrap();
+    store.reconcile(&mut world, vec![]);
+    let at = crate::wilds::village::counter(world.seed);
+    assert!(world.ask(&defs, HOST_ID, at, Action::Ask.request(1)));
+    world.tales.values_mut().next().unwrap().landed = 3;
+    store.dirty = true;
+    store.flush(&world, &defs).unwrap();
+    drop(store);
+    let (store, opened) = Store::open(&path, None, &defs).unwrap();
+    assert!(!opened.tales.is_empty());
+    assert_eq!(opened.tales, world.tales);
+    drop(store);
     fs::remove_dir_all(dir).unwrap();
 }

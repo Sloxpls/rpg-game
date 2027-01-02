@@ -15,7 +15,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-const VERSION: u8 = 8;
+const VERSION: u8 = 9;
 const OWNER: &str = "owner";
 
 #[derive(Serialize, Deserialize)]
@@ -35,6 +35,9 @@ struct World {
     /// Each player's kronor.
     #[serde(default)]
     purses: BTreeMap<String, u32>,
+    /// Rumours by village.
+    #[serde(default)]
+    tales: super::rumour::Tales,
 }
 #[derive(Deserialize)]
 struct OldBag(BTreeMap<Item, u16>);
@@ -82,6 +85,7 @@ impl World {
             sleds: BTreeMap::new(),
             purses: BTreeMap::new(),
             fleets: BTreeMap::new(),
+            tales: BTreeMap::new(),
         })
     }
     fn valid(&self, defs: &Catalog) -> bool {
@@ -90,6 +94,7 @@ impl World {
         };
         self.version == VERSION
             && self.logs <= camp::LOGS
+            && super::rumour::valid(&self.tales, defs)
             && self.chest.valid(defs, CHEST)
             && self
                 .packs
@@ -169,8 +174,9 @@ impl Store {
                 camp::supply(&mut world.chest, &mut world.next, defs);
                 world.version = 4;
             }
-            if matches!(world.version, 4..=7) {
-                // Nobody had money before version 5, and packs held less before version 6.
+            if matches!(world.version, 4..=8) {
+                // Nobody had money before version 5, packs held less before version 6 and
+                // nobody told rumours before version 9.
                 world.version = VERSION;
             }
             if !world.valid(defs) {
@@ -224,6 +230,7 @@ impl Store {
             WorldState {
                 sleds: BTreeMap::new(),
                 garages: BTreeMap::new(),
+                tales: world.tales,
                 holes: vec![],
                 ground_fish: BTreeMap::new(),
                 logs: world.logs,
@@ -339,6 +346,7 @@ impl Store {
             sleds,
             fleets,
             purses,
+            tales: state.tales.clone(),
         };
         if !world.valid(defs) {
             return Err("Invalid world state".into());
