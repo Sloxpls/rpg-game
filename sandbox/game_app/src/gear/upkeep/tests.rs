@@ -17,16 +17,48 @@ fn world() -> (Tuning, WorldState) {
 fn a_tank_lasts_a_long_drive_and_spinning_wears_the_belt() {
     let tuning = Tuning::default();
     let minutes = |used: f32, of: u32| of as f32 / used / 60.;
-    let cruise = tuning.usage(1., 24., 0., 0., 1.);
+    let cruise = tuning.usage(1., 1., 24., 0., 0., 1.);
     assert!((10. ..16.).contains(&minutes(cruise[0], tuning.tank)));
     assert!(minutes(cruise[1], WHOLE) > 45.);
-    let spin = tuning.usage(1., 4., 4., 0., 1.);
+    let spin = tuning.usage(1., 1., 4., 4., 0., 1.);
     assert!(spin[0] < cruise[0] && spin[1] > cruise[1] * 2.);
-    assert!(tuning.usage(0., 0., 0., 0., 1.)[0] > 0.);
+    assert!(tuning.usage(1., 0., 0., 0., 0., 1.)[0] > 0.);
     // Normal bumps are free. A 10 m/s impact now costs 3.75% instead of 37.5%.
-    assert_eq!(tuning.usage(1., 20., 0., 2., 1.)[2], 0.);
-    let tree = tuning.usage(1., 20., 0., 10., 1.)[2] / WHOLE as f32;
+    assert_eq!(tuning.usage(1., 1., 20., 0., 2., 1.)[2], 0.);
+    let tree = tuning.usage(1., 1., 20., 0., 10., 1.)[2] / WHOLE as f32;
     assert!((tree - 0.0375).abs() < 1e-6);
+}
+
+#[test]
+fn stronger_and_faster_machines_use_more_fuel() {
+    use game_physics::Vehicle;
+    let tuning = Tuning::default();
+    let fuel = |thirst, speed| tuning.usage(thirst, 1., speed, 0., 0., 1.)[0];
+    // No speed is free, also beyond the old limit of 20 m/s.
+    for speed in [5., 15., 20., 25., 35., 45.] {
+        assert!(fuel(1., speed + 1.) > fuel(1., speed) * 1.01);
+    }
+    // Top speeds on firm snow, in m/s.
+    let models = [
+        ("snowmobile", 24.),
+        ("saga_440", 29.4),
+        ("fjell_600", 34.4),
+        ("korp_850", 45.),
+    ];
+    let mut before = (0., f32::MAX);
+    for (model, top) in models {
+        let machine = Vehicle::load(&format!("../../config/{model}.ron")).unwrap();
+        let thirst = tuning.thirst(machine.power());
+        let minutes = tuning.tank as f32 / fuel(thirst, top) / 60.;
+        assert!(thirst > before.0 && minutes < before.1, "{model}");
+        before = (thirst, minutes);
+        // Even the strongest gets well beyond the nearest villages on one tank.
+        assert!(minutes * 60. * top > 10_000., "{model}: {minutes} min");
+        if model == "snowmobile" {
+            assert!((11.5..12.5).contains(&minutes));
+        }
+        println!("{model} {minutes:.1} min, {:.1} km", minutes * 0.06 * top);
+    }
 }
 
 #[test]
@@ -264,6 +296,7 @@ fn bad_settings_name_the_field() {
     let good = include_str!("../../../../../config/upkeep.ron");
     for (from, to, field) in [
         ("tank: 12000", "tank: 0", "tank"),
+        ("pace: 24.", "pace: 0.", "pace"),
         ("limp: 0.45", "limp: 2.", "limp"),
         ("idle: 120.", "idle: 5000.", "full"),
     ] {

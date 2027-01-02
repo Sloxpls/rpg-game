@@ -89,7 +89,7 @@ Every house has an open door and can be entered. The shop is the yellow house wi
 
 The panel in the lower right corner shows speed, fuel, drive belt and engine while you ride or stand beside a sled. It turns orange when something runs low.
 
-- A full tank lasts about 12 minutes at full throttle on packed snow and longer at a gentle pace. An empty tank stops the engine.
+- A full tank lasts the Spitfire about 12 minutes at full throttle on packed snow, the Saga 10, the Fjell 7 and the Korp 5. A gentle pace takes you much further. An empty tank stops the engine.
 - The belt lasts about an hour at full throttle. A spinning track wears it much faster. A broken belt also stops the sled.
 - Each village has an open workshop opposite the shop. Look for a yellow sign with a black wrench. Park inside, dismount, then use **F** (or **E** away from the saddle) to repair the nearest sled's engine and belt for 100 kr. No fuel is included. An intact sled costs nothing.
 - Park your own empty sled within 9 m and stand by the wrench sign at the workshop. Press **Y** for the snowmobile shop, **Up/Down** to choose, **Enter** to buy or switch and **Y** or **Esc** to close. The Spitfire 340 is yours from the start. The agile Saga 440 costs 5,000 kr, the deep-snow Fjell 600 costs 15,000 kr and the fast Korp 850 costs 35,000 kr. Switching back is free. Each machine keeps its own fuel, belt and damage.

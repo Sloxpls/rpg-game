@@ -4,9 +4,7 @@ What to do next. Finished work is in the [history](ROADMAP-HISTORY.md) and open 
 
 ## Now
 
-The owner approved V0.1.15 to V0.1.19 on 2027-01-02, with the numbers below. They need no play by hand to finish. Keep numbers in `config/upkeep.ron` or the item and sled definitions.
-
-- [ ] **V0.1.15** Make fuel use follow the engine power of each snowmobile model and keep rising with speed instead of levelling off at 72 km/h. The Spitfire still gets about 12 minutes at full throttle on packed snow. Test that stronger models use more, that faster driving uses more and that saves are unchanged.
+The owner approved V0.1.16 to V0.1.19 on 2027-01-02, with the numbers below. They need no play by hand to finish. Keep numbers in `config/upkeep.ron` or the item and sled definitions.
 
 - [ ] **V0.1.16** Let a worn drive belt lose pull gradually. It starts below 15 % and falls to about 60 % of full pull just before the belt breaks. A broken belt still stops the sled. Show it in the gauges and combine it sensibly with engine damage.
 

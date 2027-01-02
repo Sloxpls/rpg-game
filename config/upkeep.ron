@@ -1,6 +1,7 @@
 (
     // Snowmobile fuel in millilitres and millilitres per minute.
-    tank: 12000, idle: 120., full: 1000.,
+    // `full` is for an engine of `engine` kW with the track at `pace` m/s. Faster and stronger use more.
+    tank: 12000, idle: 120., full: 1000., engine: 42., pace: 24.,
     // A drive belt lasts this many minutes at full throttle with good grip.
     // Each m/s that the track spins adds this share to the wear.
     belt_minutes: 60., spin_wear: 0.5,

@@ -38,6 +38,8 @@ pub struct Tuning {
     pub tank: u32,
     idle: f32,
     full: f32,
+    engine: f32,
+    pace: f32,
     belt_minutes: f32,
     spin_wear: f32,
     knock: f32,
@@ -58,6 +60,8 @@ impl Tuning {
             ("tank", self.tank as f32, 100., 100_000.),
             ("idle", self.idle, 0., 10_000.),
             ("full", self.full, self.idle.max(0.), 10_000.),
+            ("engine", self.engine, 1., 1000.),
+            ("pace", self.pace, 1., 100.),
             ("belt_minutes", self.belt_minutes, 1., 10_000.),
             ("spin_wear", self.spin_wear, 0., 10.),
             ("knock", self.knock, 1., 100.),
@@ -80,12 +84,26 @@ impl Tuning {
         }
     }
 
+    /// How much more fuel an engine of this many watts uses than the one that `full` describes.
+    /// Strong engines rarely work at their limit, so the use grows slower than the power.
+    fn thirst(&self, power: f32) -> f32 {
+        (power / (self.engine * 1000.)).sqrt()
+    }
+
     /// Fuel, belt and body used up in a moment of driving.
-    fn usage(&self, throttle: f32, belt_speed: f32, slip: f32, knock: f32, dt: f32) -> [f32; 3] {
+    fn usage(
+        &self,
+        thirst: f32,
+        throttle: f32,
+        belt_speed: f32,
+        slip: f32,
+        knock: f32,
+        dt: f32,
+    ) -> [f32; 3] {
         let load = throttle.abs().min(1.);
         // Most of the fuel follows the engine's work, some just its throttle.
-        let work = load * (0.4 + 0.6 * (belt_speed.abs() / 20.).min(1.));
-        let fuel = (self.idle + (self.full - self.idle) * work) * dt / 60.;
+        let work = load * (0.4 + 0.6 * belt_speed.abs() / self.pace);
+        let fuel = thirst * (self.idle + (self.full - self.idle) * work) * dt / 60.;
         let belt = load * (1. + slip.abs() * self.spin_wear) * dt / (self.belt_minutes * 60.);
         let body = (knock - self.knock).max(0.) * self.harm / 100.;
         [fuel, belt * WHOLE as f32, body * WHOLE as f32]

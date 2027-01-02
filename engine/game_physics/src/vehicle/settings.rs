@@ -124,6 +124,11 @@ impl Vehicle {
             .map(|r| (Vec3::new(r.at.x, 0., r.at.y), r.kind == RunnerKind::Driven))
     }
 
+    /// The engine's greatest output in watts.
+    pub fn power(&self) -> f32 {
+        self.belt.power
+    }
+
     pub fn load(path: &str) -> Result<Self, String> {
         let vehicle: Self = game_core::read_ron(path)?;
         vehicle.validate().map_err(|e| format!("{path}: {e}"))?;

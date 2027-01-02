@@ -25,6 +25,10 @@ The goal was a complete loop for two players over the internet. Each drives to t
 
 - [x] **V0.1.7a** Jig for a 1-40 second wait, reel in a hooked fish, handle it with the stick and choose whether to keep or drop it. Allow inventory drops, pickup and deletion.
 
+- [x] **V0.1.15** Make fuel use follow engine power and keep rising with speed. Requested by the owner.
+
+**V0.1.15 verification.** On Windows, the workspace tests, lint, architecture and no-debug checks and the winter drive passed. At full throttle and top speed on firm snow a tank is calculated to last 12.0, 9.6, 7.5 and 5.1 minutes for the Spitfire, Saga, Fjell and Korp, or about 17, 17, 15 and 14 km. How it feels on a long trip has not been tried by hand.
+
 - [x] **V0.1.12** Sell the Saga 440, Fjell 600 and Korp 850 at village workshops and keep every owned sled in a personal garage with one active at a time. Each model has its own look and driving. See [decision 028](decisions/028-snowmobile-garage.md). Requested by the owner.
 - [x] **V0.1.13** Lend any model for a free test ride with `spawn sled` in the F5 console, and move the console above the item bar. Requested by the owner.
 

@@ -4,7 +4,7 @@ use crate::multiplayer::{SLED, SessionVehicle, SledCommands};
 use bevy::ecs::system::SystemParam;
 use game_core::ExternalMotion;
 use game_network::HOST_ID;
-use game_physics::{VehicleControl, VehicleState};
+use game_physics::{Vehicle, VehicleControl, VehicleState};
 use game_player::{NpcSnowmobile, Snowmobile};
 use std::collections::BTreeMap;
 
@@ -87,6 +87,7 @@ pub(crate) fn request_mounted_service(
 type Driven<'a> = (
     &'a VehicleState,
     &'a VehicleControl,
+    Option<&'a Vehicle>,
     &'a mut Snowmobile,
     Option<&'a SessionVehicle>,
 );
@@ -102,7 +103,7 @@ pub(in crate::gear) fn measure(
 ) {
     let Some(world) = world else { return };
     let protected = meters.protected;
-    for (state, control, mut sled, vehicle) in &mut machines {
+    for (state, control, engine, mut sled, vehicle) in &mut machines {
         let id = number(vehicle);
         let Some(&seen) = world.sleds.get(&id) else {
             continue;
@@ -145,6 +146,7 @@ pub(in crate::gear) fn measure(
             let slip = state.belt_speed - state.speed;
             let running = tuning.weakness(meter.left) < 1.;
             let mut used = tuning.usage(
+                engine.map_or(1., |engine| tuning.thirst(engine.power())),
                 control.throttle,
                 state.belt_speed,
                 slip,
