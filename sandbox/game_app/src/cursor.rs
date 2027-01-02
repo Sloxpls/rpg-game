@@ -17,7 +17,7 @@ pub(super) fn sync(
         return;
     }
     let lock = window.focused
-        && !inventory.is_some_and(|p| p.open)
+        && !inventory.is_some_and(|p| p.open || p.wardrobe)
         && !pause.is_some_and(|p| p.open())
         && !mouse.pressed(MouseButton::Right)
         && !phase.is_some_and(|s| *s.get() == game_world::Phase::Menu);
@@ -80,6 +80,17 @@ fn capture_tracks_button_and_focus_without_a_jump() {
             delta
         );
     }
+    let mut panel = crate::gear::Panel::default();
+    panel.wardrobe = true;
+    app.insert_resource(panel);
+    app.update();
+    assert!(app.world().get::<CursorOptions>(id).unwrap().visible);
+    app.world_mut()
+        .resource_mut::<crate::gear::Panel>()
+        .wardrobe = false;
+    app.update();
+    assert!(!app.world().get::<CursorOptions>(id).unwrap().visible);
+
     app.insert_resource(State::new(game_world::Phase::Menu));
     app.update();
     let cursor = app.world().get::<CursorOptions>(id).unwrap();

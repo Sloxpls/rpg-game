@@ -20,6 +20,7 @@ pub(crate) mod shop;
 mod slots;
 mod trophy;
 pub(crate) mod upkeep;
+mod wardrobe;
 pub(crate) mod world;
 
 pub(crate) use save::{SaveFolder, WorldFile};
@@ -34,13 +35,18 @@ pub struct GearPlugin;
 impl Plugin for GearPlugin {
     fn build(&self, app: &mut App) {
         if !cfg!(test) {
-            app.insert_resource(SaveFolder("saves".into()));
+            app.insert_resource(SaveFolder("saves".into()))
+                .insert_resource(wardrobe::WardrobeFile(
+                    std::path::Path::new(game_app::preferences::FOLDER).join("wardrobe.ron"),
+                ));
         }
         app.init_resource::<grid::Icons>()
+            .init_resource::<game_app::avatar::Outfit>()
             .init_resource::<UiScale>()
             .init_resource::<Bindings>()
             .init_resource::<upkeep::Tuning>()
             .init_resource::<upkeep::Meters>()
+            .add_systems(Startup, wardrobe::restore)
             .add_systems(
                 FixedUpdate,
                 upkeep::measure
@@ -63,6 +69,7 @@ impl Plugin for GearPlugin {
                     upkeep::view::spawn,
                     fishing::view::spawn,
                     trophy::spawn,
+                    wardrobe::spawn,
                     grid::load,
                 ),
             )
@@ -71,6 +78,12 @@ impl Plugin for GearPlugin {
                 input::input
                     .in_set(game_core::ClaimActions)
                     .after(game_core::ReadActions)
+                    .run_if(in_state(Phase::Sandbox)),
+            )
+            .add_systems(
+                Update,
+                (wardrobe::select, wardrobe::draw)
+                    .chain()
                     .run_if(in_state(Phase::Sandbox)),
             )
             .add_systems(
@@ -104,6 +117,7 @@ pub(crate) struct Panel {
     ui: inventory::Controls,
     grid: grid::Grid,
     pub(crate) open: bool,
+    pub(crate) wardrobe: bool,
     pub(crate) showroom: Option<usize>,
     notice: String,
 }

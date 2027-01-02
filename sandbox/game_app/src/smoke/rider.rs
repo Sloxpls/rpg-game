@@ -24,6 +24,13 @@ fn rider_model_probe() {
         menu::add_pointer_test(&mut app);
         app
     };
+    if std::env::var_os("RPG_RIDER_WARDROBE").is_some() {
+        use game_app::avatar::{Headwear, Jacket, Outfit};
+        app.insert_resource(Outfit {
+            jacket: Jacket::Fjord,
+            headwear: Headwear::Beanie,
+        });
+    }
     app.init_resource::<Probe>()
         .add_systems(Startup, keep_model_for_inspection)
         .insert_resource(bevy::time::TimeUpdateStrategy::ManualDuration(

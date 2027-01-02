@@ -56,7 +56,6 @@ Open ideas and checks from the numbered phases. Loose gameplay ideas are collect
 
 - [ ] **8.04** Standardize humanoid bone names and rest pose
 - [ ] **8.05** Swap character models without changing the controller
-- [ ] **8.06** Support modular clothing
 - [ ] **8.07** Attach equipment to sockets
 - [ ] **8.08** Customize character materials
 - [ ] **8.13** Add a running clip

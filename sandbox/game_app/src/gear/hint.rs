@@ -17,7 +17,7 @@ pub(super) fn spawn(mut commands: Commands) {
     commands.spawn((
         DespawnOnExit(Phase::Sandbox),
         Hint,
-        Text::new("I   Backpack"),
+        Text::new("I   Backpack   /   O   Wardrobe"),
         TextFont {
             font_size: FontSize::Px(16.),
             ..default()
@@ -51,7 +51,7 @@ pub(super) fn draw(
         return;
     };
     let at = nearby(world.seed, pose, machines.carries(player));
-    let mut line = String::from("I   Backpack");
+    let mut line = String::from("I   Backpack   /   O   Wardrobe");
     if let Some((_, u)) = me.pack.first(panel.ui.selected) {
         let _ = write!(line, "   /   {}", defs.0[&u.kind].name);
         if matches!(

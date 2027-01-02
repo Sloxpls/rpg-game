@@ -1,4 +1,4 @@
-"""Export the default Winter Valley outfit from the open Blender source."""
+"""Export the Winter Valley rider and its interchangeable outfit meshes."""
 
 import os
 import tempfile
@@ -10,24 +10,31 @@ import bpy
 scene = bpy.data.scenes["01 | Rider Workshop"]
 bpy.context.window.scene = scene
 rig = scene.objects["Winter Valley Rider"]
-slots = (
-    "00 · Armature and base",
-    "01 · Jacket | Ember shell",
-    "02 · Trousers | Slate bib",
-    "03 · Gloves | Insulated leather",
-    "04 · Boots | Snow boots",
-    "05 · Headwear | Ivory helmet",
-)
+slots = {
+    "00 · Armature and base": None,
+    "01 · Jacket | Ember shell": "Wardrobe_Jacket_Ember",
+    "01 · Jacket | Fjord anorak": "Wardrobe_Jacket_Fjord",
+    "02 · Trousers | Slate bib": None,
+    "03 · Gloves | Insulated leather": None,
+    "04 · Boots | Snow boots": None,
+    "05 · Headwear | Ivory helmet": "Wardrobe_Headwear_Helmet",
+    "05 · Headwear | Rib-knit cap": "Wardrobe_Headwear_Beanie",
+}
 bpy.ops.object.select_all(action="DESELECT")
-for slot in slots:
+for slot, node_id in slots.items():
     collection = bpy.data.collections[slot]
     collection.hide_viewport = False
+    bpy.context.view_layer.update()
+    if node_id and len(collection.objects) != 1:
+        raise ValueError(f"{slot} needs one skinned clothing mesh")
     for obj in collection.objects:
         if obj != rig and (
             obj.type != "MESH"
             or not any(mod.type == "ARMATURE" and mod.object == rig for mod in obj.modifiers)
         ):
             raise ValueError(f"{obj.name} is not bound to the rider rig")
+        if node_id:
+            obj.name = node_id
         obj.hide_set(False)
         obj.select_set(True)
         if not obj.select_get():

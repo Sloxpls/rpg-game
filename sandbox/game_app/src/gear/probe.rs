@@ -1,5 +1,7 @@
 use super::{action::Action, items::Catalog, places::LOCKER, world::WorldState, *};
 use game_network::HOST_ID;
+
+mod wardrobe;
 #[test]
 #[ignore = "requires a desktop GPU"]
 fn ice_fishing_window() {

@@ -2,9 +2,11 @@ use bevy::{app::AnimationSystems, prelude::*};
 use game_core::{GroundContact, Locomotion, Player};
 use game_player::{PlaceSnowmobiles, Snowmobile};
 
+mod outfit;
 mod rider;
 mod shape;
 mod sled;
+pub use outfit::{Garment, Headwear, Jacket, Outfit};
 pub use rider::RIDER_MODEL;
 pub use sled::{Imported, SledVisual};
 
@@ -12,34 +14,36 @@ pub struct AvatarPlugin;
 
 impl Plugin for AvatarPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(
-            PostUpdate,
-            (
-                avatar,
-                sled::build_sled,
-                sled::select_model,
-                sled::advance_rig,
-                sled::update_headlights,
-                sled::animate_parts,
-                sled::drive,
-                sled::spray,
-                animate,
-                rider::load,
-                rider::spawn,
-                rider::drive,
+        app.init_resource::<Outfit>()
+            .add_systems(
+                PostUpdate,
+                (
+                    avatar,
+                    sled::build_sled,
+                    sled::select_model,
+                    sled::advance_rig,
+                    sled::update_headlights,
+                    sled::animate_parts,
+                    sled::drive,
+                    sled::spray,
+                    animate,
+                    rider::load,
+                    rider::spawn,
+                    rider::dress,
+                    rider::drive,
+                )
+                    .chain()
+                    .after(PlaceSnowmobiles)
+                    .before(AnimationSystems)
+                    .before(TransformSystems::Propagate),
             )
-                .chain()
-                .after(PlaceSnowmobiles)
-                .before(AnimationSystems)
-                .before(TransformSystems::Propagate),
-        )
-        .add_systems(
-            PostUpdate,
-            rider::steer_hands
-                .after(AnimationSystems)
-                .after(rider::drive)
-                .before(TransformSystems::Propagate),
-        );
+            .add_systems(
+                PostUpdate,
+                rider::steer_hands
+                    .after(AnimationSystems)
+                    .after(rider::drive)
+                    .before(TransformSystems::Propagate),
+            );
     }
 }
 

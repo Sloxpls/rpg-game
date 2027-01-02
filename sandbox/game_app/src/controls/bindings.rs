@@ -71,7 +71,19 @@ fn fixed(key: KeyCode) -> bool {
     use KeyCode::*;
     matches!(
         key,
-        Escape | Enter | NumpadEnter | KeyB | KeyF | KeyG | KeyH | KeyI | KeyJ | KeyK | KeyM | KeyY
+        Escape
+            | Enter
+            | NumpadEnter
+            | KeyB
+            | KeyF
+            | KeyG
+            | KeyH
+            | KeyI
+            | KeyJ
+            | KeyK
+            | KeyM
+            | KeyO
+            | KeyY
     ) || matches!(
         key,
         Digit1 | Digit2 | Digit3 | Digit4 | Digit5 | Digit6 | Digit7 | Digit8 | Digit9

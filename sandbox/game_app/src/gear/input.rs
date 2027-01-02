@@ -15,7 +15,7 @@ use game_player::{RideActions, Snowmobiles};
 
 pub(super) fn input(
     keys: Res<ButtonInput<KeyCode>>,
-    devices: inventory::Devices,
+    mut devices: inventory::Devices,
     mut ride: ResMut<RideActions>,
     (players, machines): (LocalWalker, Snowmobiles),
     (world, defs): (Res<WorldState>, Res<Catalog>),
@@ -24,6 +24,11 @@ pub(super) fn input(
 ) {
     #[cfg(feature = "debug-tools")]
     if debug.is_some_and(|d| d.console || d.flying) {
+        return;
+    }
+    if super::wardrobe::claim(&mut panel, &keys) {
+        *devices.2 = default();
+        *ride = default();
         return;
     }
     let Ok((player, pose, id)) = players.single() else {

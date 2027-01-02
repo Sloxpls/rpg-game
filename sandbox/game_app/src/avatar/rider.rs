@@ -1,4 +1,4 @@
-use super::{Figure, Gait, Joint, sled};
+use super::{Figure, Gait, Garment, Joint, Outfit, sled};
 use crate::SledKind;
 use bevy::{
     asset::LoadState,
@@ -8,6 +8,7 @@ use bevy::{
     transform::helper::TransformHelper,
     world_serialization::{WorldAsset, WorldAssetRoot, WorldInstanceReady},
 };
+use game_camera::CameraTarget;
 use game_core::{GroundContact, Locomotion, Player};
 use game_player::Snowmobile;
 use std::time::Duration;
@@ -159,6 +160,35 @@ pub(super) struct Requested;
 #[derive(Component)]
 struct Pending;
 
+#[derive(Component)]
+pub(super) struct Clothing {
+    owner: Entity,
+    garment: Garment,
+}
+
+fn garment_visibility(garment: Garment, outfit: Outfit) -> Visibility {
+    if garment.worn(outfit) {
+        Visibility::Inherited
+    } else {
+        Visibility::Hidden
+    }
+}
+
+pub(super) fn dress(
+    outfit: Res<Outfit>,
+    locals: Query<(), With<CameraTarget>>,
+    mut parts: Query<(&Clothing, &mut Visibility)>,
+) {
+    for (part, mut visible) in &mut parts {
+        let outfit = if locals.contains(part.owner) {
+            *outfit
+        } else {
+            Outfit::default()
+        };
+        visible.set_if_neq(garment_visibility(part.garment, outfit));
+    }
+}
+
 #[derive(Clone, Copy)]
 struct Arm {
     upper: Entity,
@@ -216,6 +246,8 @@ fn ready(
     meshes: Query<(), With<SkinnedMesh>>,
     bones: Query<(&Name, &ChildOf)>,
     fallback: Query<(), With<Joint>>,
+    outfit: Res<Outfit>,
+    locals: Query<(), With<CameraTarget>>,
 ) {
     let scene = event.entity;
     let Ok(parent) = scenes.get(scene) else {
@@ -229,6 +261,12 @@ fn ready(
         }
     };
     let descendants = || children.iter_descendants(scene);
+    let owner = parent.parent();
+    let worn = if locals.contains(owner) {
+        *outfit
+    } else {
+        Outfit::default()
+    };
     let mut players = descendants().filter(|entity| animators.contains(*entity));
     let animator = players.next().filter(|_| players.next().is_none());
     let find_bone = |name| {
@@ -266,6 +304,16 @@ fn ready(
         AnimationGraphHandle(model.graph.clone()),
         AnimationTransitions::new(),
     ));
+    for node in descendants() {
+        if let Ok((name, _)) = bones.get(node)
+            && let Some(garment) = Garment::from_node(name.as_str())
+        {
+            commands.entity(node).insert((
+                Clothing { owner, garment },
+                garment_visibility(garment, worn),
+            ));
+        }
+    }
     show_fallback(&mut commands, Visibility::Hidden);
     commands.entity(scene).remove::<Pending>().insert((
         Rider {

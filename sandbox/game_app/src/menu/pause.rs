@@ -80,12 +80,12 @@ pub(super) fn control(
             }
         }
     } else {
-        // Esc closes the console and the backpack first.
+        // Esc closes the console, backpack or wardrobe first.
         #[cfg(feature = "debug-tools")]
         if debug.as_ref().is_some_and(|d| d.console) {
             return;
         }
-        if !escape || inventory.is_some_and(|p| p.open || p.showroom.is_some()) {
+        if !escape || inventory.is_some_and(|p| p.open || p.wardrobe || p.showroom.is_some()) {
             return;
         }
         pause.0 = Some(default());

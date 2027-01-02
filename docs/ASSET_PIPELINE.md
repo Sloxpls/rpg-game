@@ -97,15 +97,15 @@ The rider geometry is original. Synty's Snow Kit was a visual reference for the 
 
 Toggle one jacket and one headwear collection in the Outliner. Trousers, gloves and boots have separate collections. Fit new clothes in the armature's rest pose and transfer weights from the garment they replace. Keep the existing bone names and rest transforms so both outfits can use the same animations.
 
-The character uses metres, +Y forward and +Z up. Its locomotion clips run in place. Export the default Ember outfit from the workspace root with Blender 5.2 on PATH.
+The character uses metres, +Y forward and +Z up. Its locomotion clips run in place. Export the shared rig with both jackets and both headwear choices from the workspace root with Blender 5.2 on PATH.
 
 ```powershell
 blender -b art/characters/winter_valley_rider.blend --python-exit-code 1 --python tools/export-rider.py
 ```
 
-The export writes `assets/models/winter_valley_rider.glb` with the eight named clips. The runtime uses the player pose to drive the visible rig. Village figures stay procedural, and players use the procedural model if the rig cannot load. A development build [loads a new export](#changing-files-while-the-game-runs) while it runs.
+The export writes `assets/models/winter_valley_rider.glb` with the eight named clips and four named Wardrobe meshes. Each choice changes mesh visibility on the same live skeleton. The runtime uses the player pose to drive the visible rig. Village figures stay procedural, and players use the procedural model if the rig cannot load. A development build [loads a new export](#changing-files-while-the-game-runs) while it runs.
 
-Run `cargo test --locked -p game_app --bin game_app rider_model_probe -- --ignored` on a desktop GPU to exercise the character through the menu and game controls. Repeat with `RPG_RIDER_MEADOW=1` for the meadow lighting. The probe saves the three camera presets and movement poses in `target/rider-*.png`.
+Run `cargo test --locked -p game_app --bin game_app rider_model_probe -- --ignored` on a desktop GPU to exercise the character through the menu and game controls. Set `RPG_RIDER_MEADOW=1` for the meadow lighting or `RPG_RIDER_WARDROBE=1` to exercise the Fjord jacket and beanie. The probe saves the three camera presets and movement poses in `target/rider-*.png`. Run the `wardrobe_window` probe with the same test flags to verify the O shortcut, the live switches and saved preferences.
 
 ## Blender snowmobiles
 
