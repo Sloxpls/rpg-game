@@ -119,7 +119,7 @@ Run `cargo test --locked -p game_app --bin game_app sled_model_probe -- --ignore
 
 Each desktop game checks its files before the window opens and prints one line for every missing file or broken material. It starts anyway, because the renderer replaces broken materials and a missing model or sound is left out. Winter Valley lists what it refers to in [assets.rs](../sandbox/game_app/src/assets.rs), and its sounds by name in [sound.rs](../sandbox/game_app/src/sound.rs). A test fails when a listed file is missing. Add a new model, sound or shader there.
 
-Run `./tools/check-assets.ps1` to find files that nothing names. CI runs it too. It looks for the path in quotes, or the ID for models, materials and textures, in Rust, RON and shader files. Files that are kept on purpose stand at the top of the script with a reason. It deletes nothing.
+Every asset needs a row in [asset sources](ASSET_SOURCES.md) that says where it comes from and under which license. Run `./tools/check-assets.ps1` to find files without a row and files that nothing names. CI runs it too. It looks for the path in quotes, or the ID for models, materials and textures, in Rust, RON and shader files. Files that are kept on purpose stand at the top of the script with a reason. It deletes nothing.
 
 ## Other assets
 

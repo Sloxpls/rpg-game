@@ -63,7 +63,6 @@ Open ideas and checks from the numbered phases. Loose gameplay ideas are collect
 - [ ] **7.09** Import GLB and glTF models with consistent scale and axes
 - [ ] **7.10** Convert PNG textures to optimized KTX2 assets
 - [ ] **7.11** Generate simple colliders where appropriate and allow authored overrides
-- [ ] **7.12** Track asset source, license and attribution
 - [ ] **7.13** Verify a large binary LFS round trip using the existing GLB and KTX2 patterns
 - [ ] **7.15** Replace a model without changing its collider or gameplay data
 

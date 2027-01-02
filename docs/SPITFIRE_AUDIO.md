@@ -109,7 +109,7 @@ For different processing gains, edit the explicit dB values in the Python helper
 and rerun the PowerShell entry point. Do not edit the processed files as new inputs.
 
 The original and tuned recordings are tracked in this repository. Their distribution
-rights have not been verified, so settle that before releasing the game.
+rights have not been verified, so settle that before releasing the game. See [asset sources](ASSET_SOURCES.md).
 
 ## Verification commands
 

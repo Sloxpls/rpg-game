@@ -98,6 +98,10 @@ Finished checkpoints and what was verified at the time. Open this only to look u
 
 ## Assets
 
+- [x] **7.12** List where every asset comes from and under which license. See [asset sources](ASSET_SOURCES.md).
+
+**7.12 verification.** `tools/check-assets.ps1` failed as it should for a file without a row and for a row without a file, and CI runs it. The list uses what the files, scripts and history say. Nobody was asked. Engine sounds, menu music, models and two textures are not cleared for a release yet.
+
 - [x] **7.06** List missing files and broken materials before the window opens, for all three desktop games. See [missing and unused files](ASSET_PIPELINE.md#missing-and-unused-files).
 
 **7.06 verification.** On Windows, all workspace checks and the winter drive passed. The game starts anyway, because broken materials have a replacement and missing models and sounds are left out.
