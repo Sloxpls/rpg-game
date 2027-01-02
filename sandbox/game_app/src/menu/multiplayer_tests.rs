@@ -157,7 +157,7 @@ fn connect_pair(mut host: App, mut guest: App) -> (App, App) {
 fn wardrobe_swaps_reach_the_host_guest_and_late_joiners() {
     use game_app::{
         actors::NetworkPlay,
-        avatar::{Headwear, Jacket, Outfit, RemoteOutfit},
+        avatar::{Boots, Gloves, Headwear, Jacket, Outfit, Pants, RemoteOutfit},
     };
     use game_network::HOST_ID;
 
@@ -174,10 +174,14 @@ fn wardrobe_swaps_reach_the_host_guest_and_late_joiners() {
     let host_outfit = Outfit {
         jacket: Jacket::Fjord,
         headwear: Headwear::Helmet,
+        pants: Pants::Moss,
+        ..default()
     };
     let guest_outfit = Outfit {
         jacket: Jacket::Ember,
         headwear: Headwear::Beanie,
+        gloves: Gloves::Ochre,
+        ..default()
     };
     host.insert_resource(host_outfit);
     guest.insert_resource(guest_outfit);
@@ -188,6 +192,7 @@ fn wardrobe_swaps_reach_the_host_guest_and_late_joiners() {
 
     let guest_outfit = Outfit {
         jacket: Jacket::Fjord,
+        boots: Boots::Ivory,
         ..guest_outfit
     };
     guest.insert_resource(guest_outfit);
@@ -1385,7 +1390,7 @@ fn cut(host: &mut App, guest: &mut App, noticed: bool, meanwhile: impl FnOnce(&m
 
 #[test]
 fn a_lost_connection_keeps_actor_machine_and_requests() {
-    use game_app::avatar::{Jacket, Outfit};
+    use game_app::avatar::{Boots, Gloves, Jacket, Outfit, Pants};
     let (mut host, mut guest) = connect();
     let id = session(&guest).lobby().local_id;
     let riding = |app: &mut App| machines(app).iter().any(|m| m.1 == Some(id));
@@ -1443,9 +1448,12 @@ fn a_lost_connection_keeps_actor_machine_and_requests() {
     });
     assert_eq!((actor(&mut host), actor(&mut guest)), same);
 
-    // A jacket chosen without a connection is seen by the host afterwards.
+    // An outfit chosen without a connection is seen by the host afterwards.
     let outfit = Outfit {
         jacket: Jacket::Fjord,
+        pants: Pants::Moss,
+        gloves: Gloves::Ochre,
+        boots: Boots::Ivory,
         ..default()
     };
     cut(&mut host, &mut guest, true, |_, g| {

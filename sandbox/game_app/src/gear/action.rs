@@ -5,7 +5,7 @@ use super::{
     items::{Item, Serial},
 };
 use bevy::prelude::Resource;
-use game_app::avatar::{Headwear, Jacket, Outfit};
+use game_app::avatar::{Boots, Gloves, Headwear, Jacket, Outfit, Pants};
 
 #[derive(Clone, Copy)]
 pub enum Action {
@@ -63,10 +63,25 @@ const WEAR: u8 = 169;
 const ASK: u8 = 170;
 
 pub(super) fn requested_outfit(command: u64) -> Option<Outfit> {
-    let [WEAR, jacket, headwear, 0] = (command as u32).to_le_bytes() else {
+    let [WEAR, jacket, headwear, extras @ 0..=7] = (command as u32).to_le_bytes() else {
         return None;
     };
     Some(Outfit {
+        pants: if extras & 1 == 0 {
+            Pants::Slate
+        } else {
+            Pants::Moss
+        },
+        gloves: if extras & 2 == 0 {
+            Gloves::Leather
+        } else {
+            Gloves::Ochre
+        },
+        boots: if extras & 4 == 0 {
+            Boots::Snow
+        } else {
+            Boots::Ivory
+        },
         jacket: match jacket {
             0 => Jacket::Ember,
             1 => Jacket::Fjord,
@@ -116,7 +131,9 @@ impl Action {
                 WEAR,
                 u8::from(outfit.jacket == Jacket::Fjord),
                 u8::from(outfit.headwear == Headwear::Beanie),
-                0,
+                u8::from(outfit.pants == Pants::Moss)
+                    | (u8::from(outfit.gloves == Gloves::Ochre) << 1)
+                    | (u8::from(outfit.boots == Boots::Ivory) << 2),
             ])),
             Self::Move(id, to, chest) => {
                 (u64::from(id) << 8) | (8 + u64::from(to) + if chest { 72 } else { 0 })
@@ -219,15 +236,27 @@ mod tests {
     }
 
     #[test]
-    fn wardrobe_request_preserves_both_slots_and_rejects_unknown_garments() {
+    fn wardrobe_request_preserves_all_slots_and_rejects_unknown_garments() {
         for jacket in [Jacket::Ember, Jacket::Fjord] {
             for headwear in [Headwear::Helmet, Headwear::Beanie] {
-                let outfit = Outfit { jacket, headwear };
-                let request = Action::Wear(outfit).request(10);
-                assert_eq!(requested_outfit(request), Some(outfit));
-                assert!(requested_outfit(request | (2 << 8)).is_none());
-                assert!(requested_outfit(request | (2 << 16)).is_none());
-                assert!(requested_outfit(request | (1 << 24)).is_none());
+                for pants in [Pants::Slate, Pants::Moss] {
+                    for gloves in [Gloves::Leather, Gloves::Ochre] {
+                        for boots in [Boots::Snow, Boots::Ivory] {
+                            let outfit = Outfit {
+                                jacket,
+                                headwear,
+                                pants,
+                                gloves,
+                                boots,
+                            };
+                            let request = Action::Wear(outfit).request(10);
+                            assert_eq!(requested_outfit(request), Some(outfit));
+                            assert!(requested_outfit(request | (2 << 8)).is_none());
+                            assert!(requested_outfit(request | (2 << 16)).is_none());
+                            assert!(requested_outfit(request | (8 << 24)).is_none());
+                        }
+                    }
+                }
             }
         }
     }

@@ -25,10 +25,13 @@ fn rider_model_probe() {
         app
     };
     if std::env::var_os("RPG_RIDER_WARDROBE").is_some() {
-        use game_app::avatar::{Headwear, Jacket, Outfit};
+        use game_app::avatar::{Boots, Gloves, Headwear, Jacket, Outfit, Pants};
         app.insert_resource(Outfit {
             jacket: Jacket::Fjord,
             headwear: Headwear::Beanie,
+            pants: Pants::Moss,
+            gloves: Gloves::Ochre,
+            boots: Boots::Ivory,
         });
     }
     app.init_resource::<Probe>()

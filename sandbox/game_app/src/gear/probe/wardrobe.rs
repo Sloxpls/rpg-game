@@ -9,7 +9,7 @@ use bevy::{
     ui::UiGlobalTransform,
 };
 use game_app::{
-    avatar::{Garment, Headwear, Jacket, Outfit},
+    avatar::{Boots, Garment, Gloves, Headwear, Jacket, Outfit, Pants},
     preferences,
 };
 
@@ -22,10 +22,14 @@ fn wardrobe_window() {
     let first = Outfit {
         jacket: Jacket::Fjord,
         headwear: Headwear::Helmet,
+        ..default()
     };
     let last = Outfit {
         jacket: Jacket::Fjord,
         headwear: Headwear::Beanie,
+        pants: Pants::Moss,
+        gloves: Gloves::Ochre,
+        boots: Boots::Ivory,
     };
     preferences::save(&path, &first).unwrap();
     let mut app = build_app(false).unwrap();
@@ -59,14 +63,17 @@ fn input(
         61 | 75 => keys.release(KeyCode::KeyC),
         80 => keys.press(KeyCode::KeyE),
         81 => keys.release(KeyCode::KeyE),
-        90 | 132 | 150 | 159 => keys.press(KeyCode::KeyO),
-        91 | 133 | 151 | 160 => keys.release(KeyCode::KeyO),
-        100 | 106 | 112 | 118 | 124 | 137 => {
+        90 | 132 | 148 | 159 => keys.press(KeyCode::KeyO),
+        91 | 133 | 149 | 160 => keys.release(KeyCode::KeyO),
+        100 | 106 | 112 | 118 | 124 | 137 | 151 | 154 | 157 => {
             let choice = match *frames {
                 100 => Some(Garment::Jacket(Jacket::Ember)),
                 106 | 124 => Some(Garment::Headwear(Headwear::Beanie)),
                 112 => Some(Garment::Jacket(Jacket::Fjord)),
                 118 => Some(Garment::Headwear(Headwear::Helmet)),
+                151 => Some(Garment::Pants(Pants::Moss)),
+                154 => Some(Garment::Gloves(Gloves::Ochre)),
+                157 => Some(Garment::Boots(Boots::Ivory)),
                 _ => None,
             };
             let (_, transform) = buttons
@@ -81,7 +88,7 @@ fn input(
                 .set_physical_cursor_position(Some(transform.translation.as_dvec2()));
             mouse.press(MouseButton::Left);
         }
-        101 | 107 | 113 | 119 | 125 | 138 => mouse.release(MouseButton::Left),
+        101 | 107 | 113 | 119 | 125 | 138 | 152 | 155 | 158 => mouse.release(MouseButton::Left),
         127 => keys.press(KeyCode::Escape),
         128 => keys.release(KeyCode::Escape),
         _ => {}
@@ -106,7 +113,7 @@ fn verify(
         109 => (Ember, Beanie, true),
         115 => (Fjord, Beanie, true),
         121 => (Fjord, Helmet, true),
-        126 | 135 | 156 => (Fjord, Beanie, true),
+        126 | 135 | 153 | 156 | 158 => (Fjord, Beanie, true),
         130 | 141 | 163 => (Fjord, Beanie, false),
         180 => {
             exit.write(AppExit::Success);
@@ -114,12 +121,22 @@ fn verify(
         }
         _ => return,
     };
+    let moss = *frames >= 153;
+    let ochre = *frames >= 156;
+    let ivory = *frames >= 158;
     let panel_open = panel.is_some_and(|panel| panel.wardrobe);
     if (*outfit, panel_open, pause.open())
         != (
             Outfit {
                 jacket: expected.0,
                 headwear: expected.1,
+                pants: if moss { Pants::Moss } else { Pants::Slate },
+                gloves: if ochre {
+                    Gloves::Ochre
+                } else {
+                    Gloves::Leather
+                },
+                boots: if ivory { Boots::Ivory } else { Boots::Snow },
             },
             expected.2,
             false,
@@ -135,6 +152,12 @@ fn verify(
         return;
     }
     for (name, worn) in [
+        ("Wardrobe_Pants_Slate", !moss),
+        ("Wardrobe_Pants_Moss", moss),
+        ("Wardrobe_Gloves_Leather", !ochre),
+        ("Wardrobe_Gloves_Ochre", ochre),
+        ("Wardrobe_Boots_Snow", !ivory),
+        ("Wardrobe_Boots_Ivory", ivory),
         ("Wardrobe_Jacket_Ember", expected.0 == Ember),
         ("Wardrobe_Jacket_Fjord", expected.0 == Fjord),
         ("Wardrobe_Headwear_Helmet", expected.1 == Helmet),
@@ -153,7 +176,7 @@ fn verify(
             return;
         }
     }
-    if *frames == 126 {
+    if *frames == 158 {
         commands
             .spawn(Screenshot::primary_window())
             .observe(save_to_disk("target/wardrobe-window.png"));

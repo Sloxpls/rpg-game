@@ -61,7 +61,7 @@ fn button(choice: Choice, label: &str) -> impl Bundle {
         RelativeCursorPosition::default(),
         choice,
         Node {
-            padding: UiRect::axes(px(12), px(7)),
+            padding: UiRect::axes(px(8), px(6)),
             border: UiRect::all(px(1)),
             ..default()
         },
@@ -83,7 +83,7 @@ pub(super) fn spawn(mut commands: Commands) {
                 position_type: PositionType::Absolute,
                 top: px(22),
                 right: px(22),
-                width: px(276),
+                width: px(310),
                 max_width: percent(86),
                 padding: UiRect::all(px(14)),
                 flex_direction: FlexDirection::Column,
@@ -106,12 +106,23 @@ pub(super) fn spawn(mut commands: Commands) {
             for (slot, options) in [
                 ("Jacket", Garment::JACKETS),
                 ("Headwear", Garment::HEADWEAR),
+                ("Pants", Garment::PANTS),
+                ("Gloves", Garment::GLOVES),
+                ("Boots", Garment::BOOTS),
             ] {
                 panel.spawn(text(slot, 15., ICE));
-                for garment in options {
-                    panel.spawn(button(Choice::Wear(garment), garment.label()));
-                }
+                panel
+                    .spawn(Node {
+                        column_gap: px(6),
+                        ..default()
+                    })
+                    .with_children(|row| {
+                        for garment in options {
+                            row.spawn(button(Choice::Wear(garment), garment.label()));
+                        }
+                    });
             }
+            panel.spawn(text("Backpack   -   Empty", 15., ICE));
         });
 }
 

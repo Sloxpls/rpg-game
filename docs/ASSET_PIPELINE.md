@@ -103,9 +103,9 @@ The character uses metres, +Y forward and +Z up. Its locomotion clips run in pla
 blender -b art/characters/winter_valley_rider.blend --python-exit-code 1 --python tools/export-rider.py
 ```
 
-The export writes `assets/models/winter_valley_rider.glb` with the eight named clips and four named Wardrobe meshes. Each choice changes mesh visibility on the same live skeleton. The runtime uses the player pose to drive the visible rig. Village figures stay procedural, and players use the procedural model if the rig cannot load. A development build [loads a new export](#changing-files-while-the-game-runs) while it runs.
+The export writes `assets/models/winter_valley_rider.glb` with the eight named clips and ten named Wardrobe meshes. The exporter copies the skinned trousers, gloves and boots and changes the main material for each alternate color. Each choice changes mesh visibility on the same live skeleton. The runtime uses the player pose to drive the visible rig. Village figures stay procedural, and players use the procedural model if the rig cannot load. A development build [loads a new export](#changing-files-while-the-game-runs) while it runs.
 
-Run `cargo test --locked -p game_app --bin game_app rider_model_probe -- --ignored` on a desktop GPU to exercise the character through the menu and game controls. Set `RPG_RIDER_MEADOW=1` for the meadow lighting or `RPG_RIDER_WARDROBE=1` to exercise the Fjord jacket and beanie. The probe saves the three camera presets and movement poses in `target/rider-*.png`. Run the `wardrobe_window` probe with the same test flags to verify the O shortcut, the live switches and saved preferences.
+Run `cargo test --locked -p game_app --bin game_app rider_model_probe -- --ignored` on a desktop GPU to exercise the character through the menu and game controls. Set `RPG_RIDER_MEADOW=1` for the meadow lighting or `RPG_RIDER_WARDROBE=1` to exercise the Fjord jacket, beanie, moss bib, ochre gloves and ivory boots. The probe saves the three camera presets and movement poses in `target/rider-*.png`. Run the `wardrobe_window` probe with the same test flags to verify the O shortcut, the live switches and saved preferences.
 
 ## Blender snowmobiles
 

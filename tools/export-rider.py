@@ -14,12 +14,39 @@ slots = {
     "00 · Armature and base": None,
     "01 · Jacket | Ember shell": "Wardrobe_Jacket_Ember",
     "01 · Jacket | Fjord anorak": "Wardrobe_Jacket_Fjord",
-    "02 · Trousers | Slate bib": None,
-    "03 · Gloves | Insulated leather": None,
-    "04 · Boots | Snow boots": None,
+    "02 · Trousers | Slate bib": "Wardrobe_Pants_Slate",
+    "03 · Gloves | Insulated leather": "Wardrobe_Gloves_Leather",
+    "04 · Boots | Snow boots": "Wardrobe_Boots_Snow",
     "05 · Headwear | Ivory helmet": "Wardrobe_Headwear_Helmet",
     "05 · Headwear | Rib-knit cap": "Wardrobe_Headwear_Beanie",
 }
+# Copy the skinned mesh and only replace the main fabric, preserving trim.
+variants = {
+    "Wardrobe_Pants_Slate": ("Wardrobe_Pants_Moss", "Slate | winter twill", (0.16, 0.23, 0.08, 1)),
+    "Wardrobe_Gloves_Leather": ("Wardrobe_Gloves_Ochre", "Leather | dark umber", (0.72, 0.32, 0.05, 1)),
+    "Wardrobe_Boots_Snow": ("Wardrobe_Boots_Ivory", "Leather | dark umber", (0.79, 0.73, 0.58, 1)),
+}
+
+
+def add_variant(source, name, fabric, color):
+    variant = source.copy()
+    variant.data = source.data.copy()
+    variant.name = name
+    scene.collection.objects.link(variant)
+    materials = variant.data.materials
+    index = materials.find(fabric)
+    if index < 0:
+        raise ValueError(f"{source.name} missing {fabric}")
+    material = materials[index].copy()
+    material.name = name + " fabric"
+    material.diffuse_color = color
+    if material.use_nodes:
+        shader = next(n for n in material.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+        shader.inputs["Base Color"].default_value = color
+    materials[index] = material
+    variant.select_set(True)
+
+
 bpy.ops.object.select_all(action="DESELECT")
 for slot, node_id in slots.items():
     collection = bpy.data.collections[slot]
@@ -37,6 +64,8 @@ for slot, node_id in slots.items():
             obj.name = node_id
         obj.hide_set(False)
         obj.select_set(True)
+        if node_id in variants:
+            add_variant(obj, *variants[node_id])
         if not obj.select_get():
             raise ValueError(f"{obj.name} is excluded from the workshop view layer")
 bpy.context.view_layer.objects.active = rig

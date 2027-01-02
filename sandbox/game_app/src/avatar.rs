@@ -10,7 +10,7 @@ mod shape;
 mod sled;
 mod snow_dust;
 pub use exhaust::smoke_texture;
-pub use outfit::{Garment, Headwear, Jacket, Outfit, RemoteOutfit};
+pub use outfit::{Boots, Garment, Gloves, Headwear, Jacket, Outfit, Pants, RemoteOutfit};
 pub use rider::RIDER_MODEL;
 pub use sled::{Imported, SledVisual};
 

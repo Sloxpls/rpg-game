@@ -67,7 +67,7 @@ Winter Valley starts clear, and clear weather is the most common. Light snow bri
 Press **I** to open the backpack. Near the woodpile or supply cache at the start, press **E** to collect or open it, or **F** when a parked sled is within reach. The nine numbered slots are always available. Press **1–9** or turn the **mouse wheel** to select a tool. Hold **Left Alt** while scrolling to zoom the camera.
 
 - **I** releases the cursor and opens 27 backpack slots. **I** or **Esc** returns to the game.
-- **O** opens the Wardrobe. Click a jacket or headwear option to equip it on your character. **O** or **Esc** closes it. Your outfit is saved on this computer, and players in a multiplayer session see your changes.
+- **O** opens the Wardrobe. Choose your jacket, headwear, pants, gloves and boots independently. The backpack slot stays empty. **O** or **Esc** closes it. Your outfit is saved on this computer, and players in a multiplayer session see your changes.
 - Drag an icon onto another slot to move or swap it. Jigs and firewood stack. Dragging moves a whole stack. **Shift-click** by the supply cache transfers one item. Hover to inspect the item, condition and weight.
 - The backpack and hotbar share a 30 kg limit. Only weight and free slots limit what you can carry. The cache holds 60 kg. Return to the same host to recover your slot assignments.
 
