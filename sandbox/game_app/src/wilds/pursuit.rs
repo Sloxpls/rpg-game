@@ -1,11 +1,11 @@
 use bevy::prelude::*;
+use game_camera::CameraTarget;
 use game_core::Player;
 use game_player::Snowmobile;
-use game_camera::CameraTarget;
 use game_world::Phase;
 
-use super::{Stream, land};
 use super::wildlife::Reindeer;
+use super::{Stream, land};
 
 const SPAWN_DELAY: f32 = 2.0;
 const SPAWN_DISTANCE: f32 = 35.0;
@@ -20,6 +20,19 @@ struct Pursuer;
 
 #[derive(Component)]
 struct PursuitDriver;
+
+// Each filter excludes the other groups, so that one system can change all of them.
+type LocalPlayer = (
+    With<Player>,
+    With<CameraTarget>,
+    Without<PursuitDriver>,
+    Without<Pursuer>,
+);
+type OwnSled = (Without<Pursuer>, Without<Player>, Without<PursuitDriver>);
+type ChasingSled = (With<Pursuer>, Without<Player>, Without<PursuitDriver>);
+type ChasingSleds<'w, 's> =
+    Query<'w, 's, (&'static mut Snowmobile, &'static Transform), ChasingSled>;
+type ChasingDriver = (With<PursuitDriver>, Without<Player>, Without<Pursuer>);
 
 #[derive(Resource, Default)]
 struct Pursuit {
@@ -57,18 +70,14 @@ fn detect_impact(
         return;
     };
 
-    let Some((sled, pose)) = sleds.iter()
-        .find(|(sled, _)| sled.rider == Some(player))
-    else {
+    let Some((sled, pose)) = sleds.iter().find(|(sled, _)| sled.rider == Some(player)) else {
         pursuit.previous = None;
         return;
     };
 
-    let front = pose.translation
-        + pose.rotation * Vec3::new(0.0, 0.0, -0.85);
+    let front = pose.translation + pose.rotation * Vec3::new(0.0, 0.0, -0.85);
 
-    let previous = pursuit.previous.replace(front)
-        .unwrap_or(front);
+    let previous = pursuit.previous.replace(front).unwrap_or(front);
 
     if sled.speed.abs() < IMPACT_SPEED {
         return;
@@ -84,24 +93,20 @@ fn detect_impact(
         let target = animal.translation;
 
         let t = if segment.length_squared() > 0.0001 {
-            ((target - previous).dot(segment)
-                / segment.length_squared())
-                .clamp(0.0, 1.0)
+            ((target - previous).dot(segment) / segment.length_squared()).clamp(0.0, 1.0)
         } else {
             0.0
         };
 
         let nearest = previous + segment * t;
 
-        if nearest.xz().distance(target.xz()) < IMPACT_RADIUS
-            && (nearest.y - target.y).abs() < 1.5
+        if nearest.xz().distance(target.xz()) < IMPACT_RADIUS && (nearest.y - target.y).abs() < 1.5
         {
             commands.entity(entity).despawn();
 
-            if pursuit.machine.is_none()
-                && pursuit.pending.is_none()
-            {
-                pursuit.pending = Some(SPAWN_DELAY); println!("[PURSUIT] Reindeer hit!");
+            if pursuit.machine.is_none() && pursuit.pending.is_none() {
+                pursuit.pending = Some(SPAWN_DELAY);
+                println!("[PURSUIT] Reindeer hit!");
             }
 
             break;
@@ -132,7 +137,8 @@ fn spawn_pursuer(
         return;
     }
 
-    let Some(seed) = stream.and_then(|s| s.seed) else { println!("[PURSUIT] Missing terrain seed");
+    let Some(seed) = stream.and_then(|s| s.seed) else {
+        println!("[PURSUIT] Missing terrain seed");
         return;
     };
 
@@ -140,24 +146,19 @@ fn spawn_pursuer(
         return;
     };
 
-    let forward = (player.rotation * Vec3::NEG_Z)
-        .xz()
-        .normalize_or_zero();
+    let forward = (player.rotation * Vec3::NEG_Z).xz().normalize_or_zero();
 
     let mut spawn = None;
 
     for i in 0..16 {
-        let angle = i as f32 * 0.3926991;
+        let angle = i as f32 * std::f32::consts::FRAC_PI_8;
 
         let direction = Vec2::new(
-            -forward.x * angle.cos()
-                + forward.y * angle.sin(),
-            -forward.x * angle.sin()
-                - forward.y * angle.cos(),
+            -forward.x * angle.cos() + forward.y * angle.sin(),
+            -forward.x * angle.sin() - forward.y * angle.cos(),
         );
 
-        let p = player.translation.xz()
-            + direction * SPAWN_DISTANCE;
+        let p = player.translation.xz() + direction * SPAWN_DISTANCE;
 
         let h = land::height(seed, p);
 
@@ -165,13 +166,9 @@ fn spawn_pursuer(
             continue;
         }
 
-        let flat = [
-            Vec2::X, -Vec2::X,
-            Vec2::Y, -Vec2::Y
-        ].iter().all(|offset| {
-            (land::height(seed, p + *offset * 2.0) - h)
-                .abs() < 0.6
-        });
+        let flat = [Vec2::X, -Vec2::X, Vec2::Y, -Vec2::Y]
+            .iter()
+            .all(|offset| (land::height(seed, p + *offset * 2.0) - h).abs() < 0.6);
 
         if flat || i >= 8 {
             spawn = Some(Vec3::new(p.x, h + 0.15, p.y));
@@ -180,36 +177,40 @@ fn spawn_pursuer(
     }
 
     let Some(position) = spawn else {
-        pursuit.pending = Some(1.0); println!("[PURSUIT] No suitable terrain");
+        pursuit.pending = Some(1.0);
+        println!("[PURSUIT] No suitable terrain");
         return;
     };
 
-    let direction = (player.translation - position)
-        .xz()
-        .normalize_or_zero();
+    let direction = (player.translation - position).xz().normalize_or_zero();
 
     let yaw = (-direction.x).atan2(-direction.y);
 
-    let driver = commands.spawn((
-        Name::new("Reindeer owner"), PursuitDriver,
-        game_app::avatar::Figure {
-            coat: Color::srgb(0.15, 0.28, 0.18),
-            hat: Color::srgb(0.12, 0.12, 0.14),
-            hair: Color::srgb(0.25, 0.18, 0.12),
-            beard: true,
-        },
-        Transform::default(),
-    )).id();
+    let driver = commands
+        .spawn((
+            Name::new("Reindeer owner"),
+            PursuitDriver,
+            game_app::avatar::Figure {
+                coat: Color::srgb(0.15, 0.28, 0.18),
+                hat: Color::srgb(0.12, 0.12, 0.14),
+                hair: Color::srgb(0.25, 0.18, 0.12),
+                beard: true,
+            },
+            Transform::default(),
+        ))
+        .id();
 
-    let machine = commands.spawn((
-        Name::new("Pursuer snowmobile"),
-        Pursuer,
-        Snowmobile::ridden_by(driver),
-        Transform::from_translation(position)
-            .with_rotation(Quat::from_rotation_y(yaw)),
-    )).id();
+    let machine = commands
+        .spawn((
+            Name::new("Pursuer snowmobile"),
+            Pursuer,
+            Snowmobile::ridden_by(driver),
+            Transform::from_translation(position).with_rotation(Quat::from_rotation_y(yaw)),
+        ))
+        .id();
 
-    pursuit.machine = Some(machine); println!("[PURSUIT] Spawned at {:?}", position);
+    pursuit.machine = Some(machine);
+    println!("[PURSUIT] Spawned at {:?}", position);
     pursuit.driver = Some(driver);
     pursuit.pending = None;
     pursuit.stuck_time = 0.0;
@@ -224,14 +225,8 @@ fn chase(
     time: Res<Time>,
     stream: Option<Res<Stream>>,
     mut pursuit: ResMut<Pursuit>,
-    players: Query<
-        &Transform,
-        (With<Player>, With<CameraTarget>, Without<Pursuer>)
-    >,
-    mut machines: Query<
-        (&mut Snowmobile, &Transform),
-        With<Pursuer>
-    >,
+    players: Query<&Transform, LocalPlayer>,
+    mut machines: Query<(&mut Snowmobile, &Transform), With<Pursuer>>,
 ) {
     let Some(entity) = pursuit.machine else {
         return;
@@ -252,14 +247,11 @@ fn chase(
         return;
     }
 
-    let delta = player.translation.xz()
-        - pose.translation.xz();
+    let delta = player.translation.xz() - pose.translation.xz();
 
     let distance = delta.length();
 
-    if distance > ESCAPE_DISTANCE
-        || pose.translation.y < -30.0
-    {
+    if distance > ESCAPE_DISTANCE || pose.translation.y < -30.0 {
         remove_pursuer(&mut commands, &mut pursuit);
         return;
     }
@@ -271,24 +263,18 @@ fn chase(
         sled.hand_over(None);
 
         if let Some(driver) = pursuit.driver {
-            commands.entity(driver).insert(
-                Transform::from_translation(
-                    pose.translation + pose.rotation * Vec3::X
-                )
-            );
+            commands.entity(driver).insert(Transform::from_translation(
+                pose.translation + pose.rotation * Vec3::X,
+            ));
         }
         return;
     }
 
     let dt = time.delta_secs().min(0.1);
 
-    let forward = (pose.rotation * Vec3::NEG_Z)
-        .xz()
-        .normalize_or_zero();
+    let forward = (pose.rotation * Vec3::NEG_Z).xz().normalize_or_zero();
 
-    let right = (pose.rotation * Vec3::X)
-        .xz()
-        .normalize_or_zero();
+    let right = (pose.rotation * Vec3::X).xz().normalize_or_zero();
 
     let mut desired = delta.normalize_or_zero();
 
@@ -299,15 +285,10 @@ fn chase(
 
         let mut best = -1000.0_f32;
 
-        for angle in [
-            0.0_f32, 0.35, -0.35,
-            0.7, -0.7, 1.2, -1.2
-        ] {
+        for angle in [0.0_f32, 0.35, -0.35, 0.7, -0.7, 1.2, -1.2] {
             let d = Vec2::new(
-                desired.x * angle.cos()
-                    - desired.y * angle.sin(),
-                desired.x * angle.sin()
-                    + desired.y * angle.cos(),
+                desired.x * angle.cos() - desired.y * angle.sin(),
+                desired.x * angle.sin() + desired.y * angle.cos(),
             );
 
             let next = p + d * 8.0;
@@ -317,11 +298,7 @@ fn chase(
 
             let score = d.dot(delta.normalize_or_zero())
                 - slope * 2.5
-                - if next_h <= land::ICE + 0.3 {
-                    2.0
-                } else {
-                    0.0
-                };
+                - if next_h <= land::ICE + 0.3 { 2.0 } else { 0.0 };
 
             if score > best {
                 best = score;
@@ -330,31 +307,24 @@ fn chase(
         }
     }
 
-    let error = desired.dot(right)
-        .atan2(desired.dot(forward));
+    let error = desired.dot(right).atan2(desired.dot(forward));
 
     let steering = (error * 0.8).clamp(-0.55, 0.55);
 
-    sled.ski_angle += (steering - sled.ski_angle)
-        * (dt * 5.0).min(1.0);
+    sled.ski_angle += (steering - sled.ski_angle) * (dt * 5.0).min(1.0);
 
-    sled.lean = (sled.ski_angle * 1.5)
-        .clamp(-1.0, 1.0);
+    sled.lean = (sled.ski_angle * 1.5).clamp(-1.0, 1.0);
 
-    let corner_speed = MAX_SPEED
-        * (1.0 - error.abs().min(1.5) * 0.45);
+    let corner_speed = MAX_SPEED * (1.0 - error.abs().min(1.5) * 0.45);
 
-    let target_speed = ((distance - STOP_DISTANCE) * 0.8)
-        .clamp(0.0, corner_speed.max(3.0));
+    let target_speed = ((distance - STOP_DISTANCE) * 0.8).clamp(0.0, corner_speed.max(3.0));
 
-    sled.brake = distance < STOP_DISTANCE
-        || sled.speed > target_speed + 2.0;
+    sled.brake = distance < STOP_DISTANCE || sled.speed > target_speed + 2.0;
 
     sled.throttle = if sled.brake {
         0.0
     } else {
-        ((target_speed - sled.speed) * 0.25)
-            .clamp(0.0, 1.0)
+        ((target_speed - sled.speed) * 0.25).clamp(0.0, 1.0)
     };
 
     if distance > 12.0 && sled.speed.abs() < 0.5 {
@@ -375,16 +345,11 @@ fn chase(
     }
 
     if let Some(driver) = pursuit.driver {
-        commands.entity(driver).insert(
-            pose.with_scale(Vec3::ONE)
-        );
+        commands.entity(driver).insert(pose.with_scale(Vec3::ONE));
     }
 }
 
-fn remove_pursuer(
-    commands: &mut Commands,
-    pursuit: &mut Pursuit,
-) {
+fn remove_pursuer(commands: &mut Commands, pursuit: &mut Pursuit) {
     if let Some(entity) = pursuit.machine.take() {
         commands.entity(entity).despawn();
     }
@@ -401,35 +366,22 @@ fn remove_pursuer(
     pursuit.knockout = 0.0;
 }
 
-fn cleanup(
-    mut commands: Commands,
-    mut pursuit: ResMut<Pursuit>,
-) {
+fn cleanup(mut commands: Commands, mut pursuit: ResMut<Pursuit>) {
     remove_pursuer(&mut commands, &mut pursuit);
     *pursuit = Pursuit::default();
 }
+
 fn melee(
-    local_players: Query<Entity, (With<Player>, With<CameraTarget>)>,
-    mut player_sleds: Query<
-        &mut Snowmobile,
-        (Without<Pursuer>, Without<Player>, Without<PursuitDriver>)
-    >,
     mut commands: Commands,
     time: Res<Time>,
     stream: Option<Res<Stream>>,
     mut pursuit: ResMut<Pursuit>,
-    mut players: Query<
-        &mut Transform,
-        (With<Player>, With<CameraTarget>, Without<PursuitDriver>, Without<Pursuer>)
-    >,
-    mut drivers: Query<
-        &mut Transform,
-        (With<PursuitDriver>, Without<Player>, Without<Pursuer>)
-    >,
-    mut machines: Query<
-        (&mut Snowmobile, &Transform),
-        (With<Pursuer>, Without<Player>, Without<PursuitDriver>)
-    >,
+    local_players: Query<Entity, (With<Player>, With<CameraTarget>)>,
+    (mut players, mut drivers): (
+        Query<&mut Transform, LocalPlayer>,
+        Query<&mut Transform, ChasingDriver>,
+    ),
+    (mut player_sleds, mut machines): (Query<&mut Snowmobile, OwnSled>, ChasingSleds),
 ) {
     if !pursuit.on_foot {
         return;
@@ -476,8 +428,7 @@ fn melee(
         return;
     }
 
-    let delta = player.translation.xz()
-        - driver.translation.xz();
+    let delta = player.translation.xz() - driver.translation.xz();
 
     let distance = delta.length();
 
@@ -485,8 +436,7 @@ fn melee(
 
     // Return to the machine if the player escapes on foot or by sled.
     if distance > 20.0 {
-        let back = machine.translation.xz()
-            - driver.translation.xz();
+        let back = machine.translation.xz() - driver.translation.xz();
 
         if back.length() < 1.0 {
             sled.hand_over(Some(driver_entity));
@@ -496,34 +446,25 @@ fn melee(
         }
 
         let direction = back.normalize_or_zero();
-        let p = driver.translation.xz()
-            + direction * 5.0 * dt;
+        let p = driver.translation.xz() + direction * 5.0 * dt;
 
-        driver.translation = Vec3::new(
-            p.x, land::height(seed, p), p.y
-        );
+        driver.translation = Vec3::new(p.x, land::height(seed, p), p.y);
 
-        driver.rotation = Quat::from_rotation_y(
-            (-direction.x).atan2(-direction.y)
-        );
+        driver.rotation = Quat::from_rotation_y((-direction.x).atan2(-direction.y));
         return;
     }
 
     let direction = delta.normalize_or_zero();
 
     if direction.length_squared() > 0.01 {
-        driver.rotation = Quat::from_rotation_y(
-            (-direction.x).atan2(-direction.y)
-        );
+        driver.rotation = Quat::from_rotation_y((-direction.x).atan2(-direction.y));
     }
 
     if distance > 1.1 {
         let step = (5.0 * dt).min(distance - 1.0);
         let p = driver.translation.xz() + direction * step;
 
-        driver.translation = Vec3::new(
-            p.x, land::height(seed, p), p.y
-        );
+        driver.translation = Vec3::new(p.x, land::height(seed, p), p.y);
     }
 
     if distance < 1.3 && pursuit.cooldown <= 0.0 {
@@ -534,7 +475,8 @@ fn melee(
                 if vehicle.rider == Some(player_entity) {
                     vehicle.hand_over(None);
 
-                    commands.entity(player_entity)
+                    commands
+                        .entity(player_entity)
                         .remove::<game_core::Carried>();
 
                     player.translation.x += direction.x * 1.4;
@@ -561,11 +503,8 @@ fn melee(
 
     // Temporary procedural attack motion.
     if pursuit.cooldown > 0.95 {
-        let punch = ((pursuit.cooldown - 0.95)
-            / 0.25 * std::f32::consts::PI).sin();
+        let punch = ((pursuit.cooldown - 0.95) / 0.25 * std::f32::consts::PI).sin();
 
-        driver.rotation *= Quat::from_rotation_x(
-            -punch * 0.25
-        );
+        driver.rotation *= Quat::from_rotation_x(-punch * 0.25);
     }
 }
