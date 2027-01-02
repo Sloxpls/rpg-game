@@ -4,9 +4,7 @@ What to do next. Finished work is in the [history](ROADMAP-HISTORY.md) and open 
 
 ## Now
 
-The owner approved V0.1.18 and V0.1.19 on 2027-01-02, with the numbers below. They need no play by hand to finish. Keep numbers in `config/upkeep.ron` or the item and sled definitions.
-
-- [ ] **V0.1.18** Make fuel cans weigh what they hold, about 0.8 kg empty and 4.5 kg full. Older saves must load, also with a full backpack. Cover pouring, refilling at the camp, carrying limits and trading.
+The owner approved V0.1.19 on 2027-01-02. It needs no play by hand to finish.
 
 - [ ] **V0.1.19** Add automated tests for the reindeer owner's chase: the hit, the delay, escaping at 500 m, stepping off, the knockout and cleanup when leaving the world. Do not change how it plays. Record any bug found as its own step.
 

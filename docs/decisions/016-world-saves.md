@@ -1,6 +1,6 @@
 # 016 Winter Valley saves and guest identity
 
-Version 4 adds each player's snowmobile, see [decision 019](019-sled-upkeep.md). Version 5 adds each player's money, see [decision 020](020-village-and-shop.md). Version 6 raises the backpack from 12 to 30 kg and drops the limits per kind of item. Only weight and slots count. Version 7 adds the garage, see [decision 028](028-snowmobile-garage.md).
+Version 4 adds each player's snowmobile, see [decision 019](019-sled-upkeep.md). Version 5 adds each player's money, see [decision 020](020-village-and-shop.md). Version 6 raises the backpack from 12 to 30 kg and drops the limits per kind of item. Only weight and slots count. Version 7 adds the garage, see [decision 028](028-snowmobile-garage.md). Version 8 makes fuel cans weigh what they hold, and older cans get their new weight when the world opens.
 
 Winter Valley raises its session protocol ID whenever shared data changes. The current one is in [lobby.rs](../../sandbox/game_app/src/menu/lobby.rs). The prototypes have their own. A guest opts into a persistent Iroh endpoint key when joining. The transport loads or creates the key on its worker. The host uses the authenticated remote public key, rejects simultaneous use of the same identity and reserves a local owner entry. Guests on the same OS profile share one identity. This also makes their endpoint recognizable across hosts.
 

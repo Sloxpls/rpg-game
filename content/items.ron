@@ -1,6 +1,7 @@
 // Usual prices in kronor. `buy` is what a shop asks. `sell` is what it pays for a kilo of fish.
 // Every village has its own prices around these, see `Market` in gear/shop.rs.
 // A fish bites mostly between the two depths in metres. `common` compares the species there.
+// `empty` is the weight of a container with nothing left in it, and `grams` when it is full.
 // `stack` is how many share one slot.
 // Length in cm is the cube root of grams / shape.
 [
@@ -12,7 +13,7 @@
         min_g: 80, max_g: 1350, wait_s: 36.0, strike_s: 1.4, depth: (1.5, 7.0), common: 1.0,
         shape: 0.013, bite: "Quick taps", sell: 90,
     ))),
-    (id: 6, name: "Fuel can", grams: 4500, stack: 1, buy: Some(150)),
+    (id: 6, name: "Fuel can", grams: 4500, empty: Some(800), stack: 1, buy: Some(150)),
     (id: 7, name: "Drive belt", grams: 850, stack: 1, buy: Some(250)),
     (id: 8, name: "Tool kit", grams: 2000, stack: 1, buy: Some(300)),
     (id: 9, name: "Pike", variable_weight: true, grams: 2000, stack: 1, fish: Some((

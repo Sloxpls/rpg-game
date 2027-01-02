@@ -43,7 +43,11 @@ fn host_checks_reach_retries_races_and_capacity() {
 #[test]
 fn reject_bad_catalog() {
     let path = std::env::temp_dir().join(format!("winter-gear-{}.ron", std::process::id()));
-    for source in ["invalid", "[(id:1,name:\"Wood\",grams:0,stack:1)]"] {
+    for source in [
+        "invalid",
+        "[(id:1,name:\"Wood\",grams:0,stack:1)]",
+        "[(id:1,name:\"Can\",grams:10,empty:Some(11),stack:1)]",
+    ] {
         std::fs::write(&path, source).unwrap();
         assert!(Catalog::load(path.to_str().unwrap()).is_err());
     }

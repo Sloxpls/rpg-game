@@ -200,6 +200,7 @@ impl WorldState {
     /// Apply upkeep on the host after selecting a reachable or currently ridden machine.
     pub fn repair(
         &mut self,
+        defs: &Catalog,
         tuning: &Tuning,
         player: u64,
         at: Vec3,
@@ -248,10 +249,7 @@ impl WorldState {
         } else if op == SERVICE {
             let mut changed = false;
             if camp(at) == Some(Target::Service) {
-                for can in m.pack.0.values_mut().filter(|u| u.kind == CAN) {
-                    changed |= can.condition < 100;
-                    can.condition = 100;
-                }
+                changed = m.pack.fill(defs, PACK, CAN);
                 if let Some(sled) = sled {
                     changed |= *sled != tuning.new_sled();
                     *sled = tuning.new_sled();
@@ -267,7 +265,9 @@ impl WorldState {
             {
                 Some((unit, Some(left))) => {
                     if unit.kind == CAN {
-                        m.pack.0.get_mut(&id).unwrap().condition = left;
+                        let can = m.pack.0.get_mut(&id).unwrap();
+                        can.condition = left;
+                        can.grams = defs.0[&CAN].weight(left);
                     } else {
                         m.pack.0.remove(&id);
                     }
@@ -287,6 +287,12 @@ pub(super) fn reply(m: &Member, op: u8, price: Option<u32>) -> String {
     {
         return format!("Need {price} kr for repairs");
     }
+    // The camp fills every can, so one that is not full was too heavy to carry.
+    let short = m
+        .pack
+        .0
+        .values()
+        .any(|u| u.kind == CAN && u.condition < 100);
     match (m.success, op) {
         (true, REPAIR_MOUNTED) => "Sled repaired",
         (false, REPAIR_MOUNTED) => "Could not repair the mounted sled",
@@ -294,6 +300,8 @@ pub(super) fn reply(m: &Member, op: u8, price: Option<u32>) -> String {
         (false, REFUEL_MOUNTED) => "Could not refuel the mounted sled",
         (true, WORKSHOP) => "Engine and belt repaired",
         (false, WORKSHOP) => "Park a damaged sled closer to the workshop",
+        (true, SERVICE) if short => "Done. You cannot carry more fuel in your cans",
+        (false, SERVICE) if short => "Your backpack is too heavy for more fuel",
         (true, SERVICE) => "Refuelled and repaired",
         (true, _) => "Done",
         (false, SERVICE) => "Nothing to fix. Park the sled closer",

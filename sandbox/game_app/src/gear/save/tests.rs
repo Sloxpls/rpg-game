@@ -79,6 +79,31 @@ fn version_two_arranges_once_and_retains_moved_slots() {
     fs::remove_dir_all(dir).unwrap();
 }
 #[test]
+fn cans_from_older_worlds_get_the_weight_of_their_contents() {
+    let dir = folder("cans");
+    let path = dir.join("solo.ron");
+    let defs = defs();
+    // Exactly 30 kg under the old rules, with a full, a half and an empty can.
+    let old = r#"(version:7,seed:123,next:6,logs:4,chest:({5:(kind:6,grams:4500,condition:0,slot:0)}),packs:{"owner":({1:(kind:6,grams:4500,condition:100,slot:0),2:(kind:6,grams:4500,condition:50,slot:1),3:(kind:6,grams:4500,condition:0,slot:2),4:(kind:9,grams:16500,condition:100,slot:3)})})"#;
+    fs::write(&path, old).unwrap();
+    for _ in 0..2 {
+        let (mut store, mut world) = Store::open(&path, None, &defs).unwrap();
+        store.reconcile(&mut world, vec![]);
+        let pack = &world.members[&HOST_ID].pack;
+        let cans = [1, 2, 3].map(|id| (pack.0[&id].condition, pack.0[&id].grams));
+        assert_eq!(cans, [(100, 4500), (50, 2650), (0, 800)]);
+        assert_eq!((pack.grams(), world.chest.grams()), (24450, 800));
+        store.dirty = true;
+        store.flush(&world, &defs).unwrap();
+    }
+    assert!(fs::read_to_string(&path).unwrap().contains("version:8"));
+    // A can with a weight that does not match its contents is not accepted any more.
+    fs::write(&path, old.replace("version:7", "version:8")).unwrap();
+    fs::remove_file(path.with_extension("ron.bak")).ok();
+    assert!(Store::open(&path, None, &defs).is_err());
+    fs::remove_dir_all(dir).unwrap();
+}
+#[test]
 fn reconnect_with_new_slot_restores_exact_item_and_seed() {
     let dir = folder("host");
     let path = dir.join("host.ron");

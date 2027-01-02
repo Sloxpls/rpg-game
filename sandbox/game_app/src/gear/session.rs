@@ -212,7 +212,7 @@ pub(super) fn sync(
                     } else {
                         garage.nearest(at, op == WORKSHOP)
                     };
-                    let repaired = world.repair(&garage.tuning, id, at, command, machine);
+                    let repaired = world.repair(&defs, &garage.tuning, id, at, command, machine);
                     if repaired {
                         garage.settle(&world);
                     }

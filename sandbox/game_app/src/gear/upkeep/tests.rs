@@ -1,7 +1,10 @@
 use super::*;
 
+fn defs() -> Catalog {
+    Catalog::load("../../content/items.ron").unwrap()
+}
 fn world() -> (Tuning, WorldState) {
-    let defs = Catalog::load("../../content/items.ron").unwrap();
+    let defs = defs();
     let tuning = Tuning::default();
     tuning.validate().unwrap();
     let mut world = WorldState::fresh(&defs);
@@ -99,7 +102,7 @@ fn carried_items_and_the_camp_put_a_machine_right() {
     let mut seq = 3;
     let mut act = |world: &mut WorldState, action: Action, at, machine| {
         seq += 1;
-        world.repair(&tuning, 1, at, action.request(seq), machine)
+        world.repair(&defs(), &tuning, 1, at, action.request(seq), machine)
     };
     // Nothing to do yet, and the items stay.
     for id in [9, 11, 13] {
@@ -130,7 +133,9 @@ fn carried_items_and_the_camp_put_a_machine_right() {
     // Three litres fit, so two stay in the can.
     assert!(act(&mut world, Action::Use(9), away, Some(1)));
     assert_eq!(world.sleds[&1].fuel, tuning.tank);
-    assert_eq!(world.members[&1].pack.0[&9].condition, 40);
+    let can = world.members[&1].pack.0[&9];
+    assert_eq!((can.condition, can.grams), (40, 800 + 1480));
+    assert!(world.valid(&defs()));
     assert!(act(&mut world, Action::Use(11), away, Some(1)));
     assert!(act(&mut world, Action::Use(13), away, Some(1)));
     assert_eq!((world.sleds[&1].belt, world.sleds[&1].body), (WHOLE, 6000));
@@ -138,16 +143,49 @@ fn carried_items_and_the_camp_put_a_machine_right() {
     // Someone else's item or an old request does nothing.
     assert!(!act(&mut world, Action::Use(10), away, Some(1)));
     let old = Action::Service.request(1);
-    assert!(!world.repair(&tuning, 1, SERVICE_POINT, old, Some(1)));
+    assert!(!world.repair(&defs(), &tuning, 1, SERVICE_POINT, old, Some(1)));
 
     let act = |world: &mut WorldState, at, seq| {
-        world.repair(&tuning, 1, at, Action::Service.request(seq), Some(1))
+        world.repair(
+            &defs(),
+            &tuning,
+            1,
+            at,
+            Action::Service.request(seq),
+            Some(1),
+        )
     };
     assert!(!act(&mut world, away, 50));
     assert!(act(&mut world, SERVICE_POINT, 51));
     assert_eq!(world.sleds[&1], tuning.new_sled());
-    assert_eq!(world.members[&1].pack.0[&9].condition, 100);
+    let can = world.members[&1].pack.0[&9];
+    assert_eq!((can.condition, can.grams), (100, 4500));
     assert!(!act(&mut world, SERVICE_POINT, 52));
+}
+
+#[test]
+fn a_heavy_backpack_gets_only_the_fuel_it_can_carry() {
+    let (tuning, mut world) = world();
+    let defs = defs();
+    let pack = &mut world.members.get_mut(&1).unwrap().pack;
+    let can = pack.0.get_mut(&9).unwrap();
+    (can.condition, can.grams) = (0, 800);
+    // A fish leaves room for one litre, which weighs 740 grams in this can.
+    let fish = Instance::new(9, PACK - pack.grams() as u32 - 750);
+    assert!(pack.insert(&defs, PACK, 500, fish));
+    world.next = 501;
+    let mut service = |seq| {
+        let request = Action::Service.request(seq);
+        let done = world.repair(&defs, &tuning, 1, SERVICE_POINT, request, Some(1));
+        assert!(world.valid(&defs));
+        let member = &world.members[&1];
+        let can = member.pack.0[&9];
+        (done, can.condition, can.grams, reply(member, SERVICE, None))
+    };
+    let done = "Done. You cannot carry more fuel in your cans".to_string();
+    assert_eq!(service(50), (true, 20, 1540, done));
+    let heavy = "Your backpack is too heavy for more fuel".to_string();
+    assert_eq!(service(51), (false, 20, 1540, heavy));
 }
 
 #[test]
@@ -158,7 +196,14 @@ fn workshop_charges_once_only_for_needed_repairs() {
         .extend(0.)
         .xzy();
     let act = |w: &mut WorldState, at, seq, machine| {
-        w.repair(&tuning, 1, at, Action::Workshop.request(seq), machine)
+        w.repair(
+            &defs(),
+            &tuning,
+            1,
+            at,
+            Action::Workshop.request(seq),
+            machine,
+        )
     };
     world.sleds.insert(
         1,
@@ -315,7 +360,7 @@ fn damage_from_just_before_a_repair_does_not_return_after_it() {
             assert!((9625..=9626).contains(&world.sleds[&1].body));
             let request = Action::Service.request(4);
             let tuning = garage.tuning.clone();
-            assert!(world.repair(&tuning, 1, SERVICE_POINT, request, Some(1)));
+            assert!(world.repair(&defs(), &tuning, 1, SERVICE_POINT, request, Some(1)));
             garage.settle(&world);
             assert!(!wear(&mut garage, &mut world, true));
             assert_eq!(world.sleds[&1], whole);

@@ -16,6 +16,9 @@ pub struct Definition {
     pub id: Item,
     pub name: String,
     pub grams: u32,
+    /// A container weighs this much with nothing left in it.
+    #[serde(default)]
+    pub empty: Option<u32>,
     /// How many share one slot.
     pub stack: u16,
     #[serde(default)]
@@ -25,6 +28,13 @@ pub struct Definition {
     /// The shop sells it at this price in kronor.
     #[serde(default)]
     pub buy: Option<u32>,
+}
+impl Definition {
+    /// What one weighs in this condition. Only containers get lighter.
+    pub fn weight(&self, condition: u8) -> u32 {
+        let empty = self.empty.unwrap_or(self.grams);
+        empty + (self.grams - empty) * u32::from(condition.min(100)) / 100
+    }
 }
 #[derive(Resource)]
 pub struct Catalog(pub BTreeMap<Item, Definition>, Bag);
@@ -38,7 +48,10 @@ impl Catalog {
                 || row.name.trim().is_empty()
                 || !(1..=CHEST).contains(&row.grams)
                 || row.stack == 0
-                || (row.variable_weight && row.stack > 1)
+                || (row.variable_weight && (row.stack > 1 || row.empty.is_some()))
+                || row
+                    .empty
+                    .is_some_and(|empty| !(1..=row.grams).contains(&empty))
                 || row
                     .buy
                     .is_some_and(|price| !(1..=shop::PURSE).contains(&price))
@@ -111,12 +124,42 @@ impl Bag {
     pub fn grams(&self) -> u64 {
         self.0.values().map(|v| u64::from(v.grams)).sum()
     }
+    /// Make containers as heavy as their contents. Older worlds stored the full weight.
+    pub(super) fn weigh(&mut self, defs: &Catalog) {
+        for unit in self.0.values_mut() {
+            if let Some(d) = defs.0.get(&unit.kind).filter(|d| d.empty.is_some()) {
+                unit.grams = d.weight(unit.condition);
+            }
+        }
+    }
+    /// Fill every container of a kind, as far as the limit allows. Tells whether any got more.
+    pub(super) fn fill(&mut self, defs: &Catalog, limit: u32, kind: Item) -> bool {
+        let Some(d) = defs.0.get(&kind) else {
+            return false;
+        };
+        let mut room = u64::from(limit).saturating_sub(self.grams());
+        let mut changed = false;
+        for unit in self.0.values_mut().filter(|u| u.kind == kind) {
+            let more = |condition| u64::from(d.weight(condition).saturating_sub(unit.grams));
+            let level = (unit.condition + 1..=100).rev().find(|&c| more(c) <= room);
+            if let Some(level) = level {
+                room -= more(level);
+                unit.condition = level;
+                unit.grams = d.weight(level);
+                changed = true;
+            }
+        }
+        changed
+    }
     pub(super) fn valid(&self, defs: &Catalog, limit: u32) -> bool {
         for v in self.0.values() {
             let Some(d) = defs.0.get(&v.kind) else {
                 return false;
             };
-            if v.grams == 0 || v.condition > 100 || (!d.variable_weight && v.grams != d.grams) {
+            if v.grams == 0
+                || v.condition > 100
+                || (!d.variable_weight && v.grams != d.weight(v.condition))
+            {
                 return false;
             }
         }

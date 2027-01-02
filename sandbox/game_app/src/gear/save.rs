@@ -15,7 +15,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-const VERSION: u8 = 7;
+const VERSION: u8 = 8;
 const OWNER: &str = "owner";
 
 #[derive(Serialize, Deserialize)]
@@ -153,6 +153,11 @@ impl Store {
         let file = SaveFile::new(path, OnDamage::Refuse);
         let parse = |raw: &str| -> Result<World, String> {
             let mut world: World = ron::from_str(raw).map_err(|e| e.to_string())?;
+            if world.version < 8 {
+                // Fuel cans weighed the same full and empty.
+                world.chest.weigh(defs);
+                world.packs.values_mut().for_each(|bag| bag.weigh(defs));
+            }
             if world.version == 2 {
                 world.chest.arrange(defs, CHEST)?;
                 for bag in world.packs.values_mut() {
@@ -164,7 +169,7 @@ impl Store {
                 camp::supply(&mut world.chest, &mut world.next, defs);
                 world.version = 4;
             }
-            if matches!(world.version, 4..=6) {
+            if matches!(world.version, 4..=7) {
                 // Nobody had money before version 5, and packs held less before version 6.
                 world.version = VERSION;
             }

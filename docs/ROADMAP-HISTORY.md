@@ -25,6 +25,10 @@ The goal was a complete loop for two players over the internet. Each drives to t
 
 - [x] **V0.1.7a** Jig for a 1-40 second wait, reel in a hooked fish, handle it with the stick and choose whether to keep or drop it. Allow inventory drops, pickup and deletion.
 
+- [x] **V0.1.18** Make fuel cans weigh what they hold, 0.8 kg empty and 4.5 kg full. Requested by the owner.
+
+**V0.1.18 verification.** On Windows, the workspace tests, lint, architecture and no-debug checks passed. Tests cover pouring, refilling with a nearly full backpack, the catalog and a version 7 world with a full backpack of cans. The weight has not been checked by hand in the backpack window.
+
 - [x] **V0.1.17** Make the workshop price follow the damage, from 25 to 200 kr. Requested by the owner.
 
 **V0.1.17 verification.** On Windows, the workspace tests, lint, architecture and no-debug checks and the workshop window probe passed. Tests cover the price at different wear, too little money, a repeated request and an intact sled. Belt and engine count equally.

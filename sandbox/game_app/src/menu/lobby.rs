@@ -3,7 +3,7 @@ use super::*;
 use game_network::{PathKind, SessionProtocol};
 
 /// Winter Valley's session format. Change the version when older builds can no longer join.
-pub(super) const PROTOCOL: SessionProtocol = SessionProtocol::new("rpg-game/session/21");
+pub(super) const PROTOCOL: SessionProtocol = SessionProtocol::new("rpg-game/session/22");
 pub(super) const OPTIONS: [&str; 4] = ["Singleplayer", "Host Game", "Join Game", "Quit"];
 pub(super) const HELP: &str = "Select with arrows or mouse. Enter to confirm.";
 
