@@ -25,7 +25,6 @@ Open ideas and checks from the numbered phases. Loose gameplay ideas are collect
 ### Graphics foundation
 
 - [ ] **5.03a** Revisit exclusive fullscreen after a recoverable Windows mode switch is available. The winit 0.30.13 exclusive mode test returned DISP_CHANGE_FAILED and aborted on cleanup. Verify that an unsupported mode leaves the application running.
-- [ ] **5.28** Profile low, medium, high and ultra presets on the same scene
 
 ## Phase 6
 

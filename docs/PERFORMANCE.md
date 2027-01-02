@@ -18,6 +18,9 @@ The second call lists every value and fails when one is clearly worse: more than
 
 - `no-culling` also draws what the camera cannot see.
 - `no-instancing` draws every object by itself.
+- `Low`, `Medium`, `High` and `Ultra` are the [graphics presets](#graphics-presets).
+
+Each run saves the last moment of the drive as `target/performance/<variant>.png`, or `shipped.png` without a variant.
 
 ## The drive
 
@@ -59,6 +62,22 @@ At 3440 × 1440, while driving:
 | Draw calls in the main view | 9 | 10 | 438 |
 
 Both work and both are worth having. Instancing matters most, so new things should share meshes and materials where they can. Sky and falling snow are never culled, because they surround the camera.
+
+## Graphics presets
+
+`Preset` in [quality.rs](../engine/game_rendering/src/quality.rs) sets how much work the graphics card gets. It can change while a game runs and leaves colors and effects alone. The shipped settings equal High.
+
+| While driving at 3440 × 1440 | Low | Medium | High | Ultra |
+| --- | --- | --- | --- | --- |
+| Resolution of the 3D picture | 75 % | 100 % | 100 % | 100 % |
+| Smoothed edges (MSAA) | Off | Off | 4× | 4× |
+| Shadow map | 1024 | 1024 | 2048 | 4096 |
+| Median frame | 2.8 ms | 2.8 ms | 3.2 ms | 3.4 ms |
+| 99 % | 3.9 ms | 4.0 ms | 4.6 ms | 5.3 ms |
+| Graphics card | 2.1 ms | 2.6 ms | 3.0 ms | 3.2 ms |
+| Most graphics memory in use | 256 MiB | 212 MiB | 394 MiB | 586 MiB |
+
+On this computer the processor limits Low and Medium, so they gain little. A weaker graphics card gains more, which was not measured. Low needs more memory than Medium for the extra picture that is enlarged afterwards. The drive happens at dawn with hardly any shadows in view, so it does not show how the shadow sizes differ.
 
 ## Simulation under load
 

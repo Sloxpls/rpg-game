@@ -7,7 +7,10 @@ use bevy::{
     time::TimeUpdateStrategy,
 };
 use game_core::MainCamera;
-use game_rendering::gpu_time::{GpuFrameTime, GpuTimer};
+use game_rendering::{
+    Preset, Quality,
+    gpu_time::{GpuFrameTime, GpuTimer},
+};
 use std::{
     thread::sleep,
     time::{Duration, Instant},
@@ -18,6 +21,9 @@ const STEP: Duration = Duration::from_nanos(16_666_667);
 /// What the drive consists of, and for how many frames.
 pub(crate) const PARTS: [(&str, usize); 3] =
     [("loading", 240), ("standing", 300), ("driving", 850)];
+
+/// Frames after the drive, in which a picture of its end is saved.
+const AFTER: usize = 10;
 
 /// Which way to steer, and between which frames of the drive. This turn avoids the trees.
 const TURNS: [(KeyCode, usize, usize); 1] = [(KeyCode::KeyD, 200, 230)];
@@ -68,7 +74,7 @@ pub(crate) fn route(
         }
         if *frame <= PARTS[0].1 {
             load.frame(world, *frame);
-        } else if *frame > last {
+        } else if *frame > last + AFTER {
             world.write_message(AppExit::Success);
         }
     });
@@ -246,6 +252,16 @@ fn finish_part(world: &mut World, name: &str) {
         report("peak.ram_mib", peak.ram);
         report("peak.gpu_mib", peak.graphics);
         report("peak.gpu_reserved_mib", peak.reserved);
+        let variant = std::env::var("RPG_PERF_VARIANT").unwrap_or_default();
+        let name = if variant.is_empty() {
+            "shipped"
+        } else {
+            &variant
+        };
+        std::fs::create_dir_all("target/performance").unwrap();
+        world
+            .spawn(Screenshot::primary_window())
+            .observe(save_to_disk(format!("target/performance/{name}.png")));
     }
 }
 
@@ -273,7 +289,11 @@ fn apply(app: &mut App, variant: &str) {
                 },
             );
         }
-        _ => panic!("Unknown variant: {variant}"),
+        name => {
+            let preset = Preset::ALL.into_iter().find(|preset| preset.name() == name);
+            let preset = preset.unwrap_or_else(|| panic!("Unknown variant: {name}"));
+            preset.apply(&mut app.world_mut().resource_mut::<Quality>());
+        }
     }
 }
 

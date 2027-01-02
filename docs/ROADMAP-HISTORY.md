@@ -4,6 +4,10 @@ Finished checkpoints and what was verified at the time. Open this only to look u
 
 ## Performance
 
+- [x] **5.28** Measure low, medium, high and ultra presets on the same scene. See [graphics presets](PERFORMANCE.md#graphics-presets).
+
+**5.28 verification.** On Windows with a Ryzen 9 7900X and RTX 3060 at 3440 × 1440, a frame took 2.8, 2.8, 3.2 and 3.4 ms. The pictures of Low and Ultra were compared by eye and show the same moment. The shipped look is unchanged and equals High. Weaker graphics cards were not measured.
+
 - [x] **15.01** Record a baseline of the optimized build on a drive that is the same every time. See [performance](PERFORMANCE.md).
 
 **15.01 verification.** On Windows with a Ryzen 9 7900X and RTX 3060, driving took 3.2 ms per frame at 3440 × 1440 (median) and 4.5 ms (99 %). Two sets of three runs differed by at most 0.02 ms in the median.

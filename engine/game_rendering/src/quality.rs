@@ -26,6 +26,43 @@ pub struct Quality {
     pub motion_blur_samples: u32,
 }
 
+/// How much work the graphics card gets. A preset leaves the colors and effects of a game alone.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
+pub enum Preset {
+    Low,
+    Medium,
+    High,
+    Ultra,
+}
+
+impl Preset {
+    pub const ALL: [Self; 4] = [Self::Low, Self::Medium, Self::High, Self::Ultra];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Low => "Low",
+            Self::Medium => "Medium",
+            Self::High => "High",
+            Self::Ultra => "Ultra",
+        }
+    }
+
+    pub fn apply(self, quality: &mut Quality) {
+        let (percent, msaa, shadows) = match self {
+            Self::Low => (75, Msaa::Off, 1024),
+            Self::Medium => (100, Msaa::Off, 1024),
+            Self::High => (100, Msaa::Sample4, 2048),
+            Self::Ultra => (100, Msaa::Sample4, 4096),
+        };
+        quality.render_percent = percent;
+        quality.shadow_size = shadows;
+        // The two do not work together.
+        if quality.ambient_occlusion.is_none() {
+            quality.msaa = msaa;
+        }
+    }
+}
+
 impl Default for Quality {
     fn default() -> Self {
         Self {
@@ -115,8 +152,19 @@ impl Quality {
     }
 }
 
+/// Shows the scene enlarged when it is drawn smaller than the window.
 #[derive(Component)]
 pub(super) struct Canvas;
+
+/// The camera that shows the canvas.
+#[derive(Component)]
+pub(super) struct CanvasCamera;
+
+/// The light whose shadows follow the quality.
+#[derive(Component)]
+pub(super) struct Sun;
+
+type CanvasPart = Or<(With<Canvas>, With<CanvasCamera>)>;
 
 // Keep the interface at native resolution. At 100% skip the extra pass entirely.
 pub(super) fn scale_output(
@@ -125,8 +173,17 @@ pub(super) fn scale_output(
     camera: Single<(Entity, &mut Camera), With<MainCamera>>,
     window: Option<Single<&Window, With<PrimaryWindow>>>,
     mut images: ResMut<Assets<Image>>,
+    canvas: Query<(Entity, Option<&Sprite>), CanvasPart>,
 ) {
+    let (id, mut camera) = camera.into_inner();
     if quality.render_percent == 100 {
+        if !canvas.is_empty() {
+            for (part, _) in &canvas {
+                commands.entity(part).despawn();
+            }
+            camera.order = 0;
+            commands.entity(id).insert(RenderTarget::default());
+        }
         return;
     }
     let Some(window) = window else {
@@ -134,16 +191,19 @@ pub(super) fn scale_output(
         return;
     };
     let size = quality.extent(&window);
+    if let Some(sprite) = canvas.iter().find_map(|(_, sprite)| sprite) {
+        fit(&mut images, &sprite.image, size);
+        return;
+    }
     let mut image = Image::new_target_texture(size.x, size.y, TextureFormat::Bgra8UnormSrgb, None);
     image.sampler = bevy::image::ImageSampler::linear();
     let handle = images.add(image);
-    let (id, mut camera) = camera.into_inner();
     camera.order = -1;
     commands
         .entity(id)
         .insert(RenderTarget::Image(handle.clone().into()));
     let layer = RenderLayers::layer(1);
-    commands.spawn((Camera2d, Msaa::Off, layer.clone()));
+    commands.spawn((CanvasCamera, Camera2d, Msaa::Off, layer.clone()));
     commands.spawn((
         Canvas,
         Sprite {
@@ -153,6 +213,38 @@ pub(super) fn scale_output(
         },
         layer,
     ));
+}
+
+fn fit(images: &mut Assets<Image>, handle: &Handle<Image>, size: UVec2) {
+    if let Some(image) = images.get(handle)
+        && image.size() != size
+    {
+        let mut extent = image.texture_descriptor.size;
+        extent.width = size.x;
+        extent.height = size.y;
+        images.get_mut(handle).unwrap().resize(extent);
+    }
+}
+
+/// Follow a change while the game runs. Resolution scale has its own system, and the remaining
+/// values are only read at the start.
+pub(super) fn update(
+    mut commands: Commands,
+    quality: Res<Quality>,
+    mut cameras: Query<&mut Msaa, With<MainCamera>>,
+    mut suns: Query<&mut DirectionalLight, With<Sun>>,
+) {
+    for mut msaa in &mut cameras {
+        msaa.set_if_neq(quality.msaa);
+    }
+    for mut sun in &mut suns {
+        sun.shadow_maps_enabled = quality.shadow_size > 0;
+    }
+    if quality.shadow_size > 0 {
+        commands.insert_resource(bevy::light::DirectionalLightShadowMap {
+            size: quality.shadow_size,
+        });
+    }
 }
 
 type ChangedPrimaryWindow = (With<PrimaryWindow>, Changed<Window>);
@@ -167,14 +259,7 @@ pub(super) fn resize(
         return;
     };
     let size = quality.extent(&window);
-    if let Some(image) = images.get(&canvas.image)
-        && image.size() != size
-    {
-        let mut extent = image.texture_descriptor.size;
-        extent.width = size.x;
-        extent.height = size.y;
-        images.get_mut(&canvas.image).unwrap().resize(extent);
-    }
+    fit(&mut images, &canvas.image, size);
     if canvas.custom_size != Some(window.size()) {
         canvas.custom_size = Some(window.size());
     }
@@ -244,6 +329,65 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn presets_change_a_running_game_and_back() {
+        let mut app = App::new();
+        app.init_resource::<Assets<Image>>()
+            .init_resource::<crate::Environment>()
+            .init_resource::<Quality>()
+            .add_systems(Startup, (crate::setup, scale_output).chain())
+            .add_systems(Update, (update, scale_output, resize).chain());
+        let window = Window {
+            resolution: (1280, 720).into(),
+            ..default()
+        };
+        app.world_mut().spawn((window, PrimaryWindow));
+        app.update();
+        for (preset, width, msaa, shadows) in [
+            (Preset::Low, Some(960), Msaa::Off, 1024),
+            (Preset::Ultra, None, Msaa::Sample4, 4096),
+            (Preset::Low, Some(960), Msaa::Off, 1024),
+            (Preset::Medium, None, Msaa::Off, 1024),
+            (Preset::High, None, Msaa::Sample4, 2048),
+        ] {
+            preset.apply(&mut app.world_mut().resource_mut::<Quality>());
+            app.update();
+            let world = app.world_mut();
+            let (camera, target, found) = world
+                .query_filtered::<(&Camera, &RenderTarget, &Msaa), With<MainCamera>>()
+                .single(world)
+                .unwrap();
+            assert_eq!(*found, msaa, "{preset:?}");
+            assert_eq!(camera.order, if width.is_some() { -1 } else { 0 });
+            assert_eq!(matches!(target, RenderTarget::Image(_)), width.is_some());
+            let map = world.resource::<bevy::light::DirectionalLightShadowMap>();
+            assert_eq!(map.size, shadows);
+            let mut canvas = world.query_filtered::<&Sprite, With<Canvas>>();
+            let image = canvas.iter(world).next().map(|sprite| sprite.image.id());
+            let size = image.map(|id| world.resource::<Assets<Image>>().get(id).unwrap().width());
+            assert_eq!(size, width, "{preset:?}");
+            let mut cameras = world.query_filtered::<(), With<CanvasCamera>>();
+            assert_eq!(cameras.iter(world).count(), width.iter().count());
+        }
+    }
+
+    #[test]
+    fn high_is_the_default_and_ambient_occlusion_keeps_msaa_off() {
+        let (mut high, default) = (Quality::default(), Quality::default());
+        Preset::High.apply(&mut high);
+        assert_eq!(
+            (high.render_percent, high.msaa, high.shadow_size),
+            (default.render_percent, default.msaa, default.shadow_size)
+        );
+        let mut shaded = Quality {
+            ambient_occlusion: Some(ScreenSpaceAmbientOcclusionQualityLevel::Low),
+            msaa: Msaa::Off,
+            ..default
+        };
+        Preset::Ultra.apply(&mut shaded);
+        assert_eq!(shaded.msaa, Msaa::Off);
     }
 
     #[test]

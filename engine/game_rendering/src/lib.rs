@@ -14,7 +14,7 @@ mod sky;
 pub use assets::missing_assets;
 pub use environment::Environment;
 pub use material::check_materials;
-pub use quality::Quality;
+pub use quality::{Preset, Quality};
 pub use shader_preview::{SHADER_PREVIEW_PATH, ShaderPreviewPlugin};
 pub use sky::sky_dome;
 
@@ -55,7 +55,14 @@ impl Plugin for PresentationPlugin {
             .init_resource::<Environment>()
             .insert_resource(material::Palette::new(self.asset_root.clone()))
             .add_systems(Startup, (setup, quality::scale_output).chain())
-            .add_systems(Update, quality::resize)
+            .add_systems(
+                Update,
+                (
+                    (quality::update, quality::scale_output).run_if(resource_changed::<Quality>),
+                    quality::resize,
+                )
+                    .chain(),
+            )
             .add_systems(Update, material::draw_blocks.before(material::settle))
             .add_systems(Update, material::settle);
         #[cfg(debug_assertions)]
@@ -100,6 +107,7 @@ fn setup(
         });
     }
     commands.spawn((
+        quality::Sun,
         DirectionalLight {
             color: environment.sun_color,
             illuminance: environment.sun_lux,
