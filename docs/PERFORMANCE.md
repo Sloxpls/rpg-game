@@ -20,6 +20,8 @@ The second call lists every value and fails when one is clearly worse: more than
 - `no-instancing` draws every object by itself.
 - `Low`, `Medium`, `High` and `Ultra` are the [graphics presets](#graphics-presets).
 
+If every frame is suddenly much slower while the graphics card's own time is unchanged, check out an older commit and measure that too. On 2027-01-02 every version took 6.7 ms instead of 3.2 ms for about half an hour, and later 3.2 ms again without a change or a restart. The cause was outside the game and is not known.
+
 Each run saves the last moment of the drive as `target/performance/<variant>.png`, or `shipped.png` without a variant.
 
 ## The drive

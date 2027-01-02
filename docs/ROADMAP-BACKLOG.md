@@ -197,7 +197,6 @@ Open ideas and checks from the numbered phases. Loose gameplay ideas are collect
 - [ ] **15.07** Measure asynchronous loading stalls
 - [ ] **15.08** Release unused assets and verify memory recovery
 - [ ] **15.10** Profile spatial partitioning
-- [ ] **15.14** Record FPS and frame-time percentiles at 3440 × 1440
 
 ## Phase 16
 
