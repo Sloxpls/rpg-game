@@ -1,6 +1,0 @@
-Unresolved bug list
--FIXED 2027-01-01: Joining and rejoining a server will spawn an aditional snowmobile this causes multiple snowmobiles to exist per player.
-
--FIXED 2027-01-02 (WV-FISH-01, automated verification; playtest pending): Deep water heavily favoured whitefish. Perch and pike can now bite regularly below their preferred depths.
--FIXED 2027-01-01: you use scroll for both changing view and switching though inventory slots at the same time
-

@@ -1,6 +1,6 @@
 # Roadmap backlog
 
-Open ideas and checks from the numbered phases. Loose gameplay ideas are collected in [game ideas](GAME-IDEAS.md). None of them is approved work. Pick from the [roadmap](ROADMAP.md) first. Finished items are in the [history](ROADMAP-HISTORY.md). Keep the IDs stable.
+Open ideas and checks from the numbered phases. Loose gameplay ideas are collected in [game ideas](GAME-IDEAS.md) and bugs from play testing in the [bug report](BUG_REPORT.md). None of them is approved work. Pick from the [roadmap](ROADMAP.md) first. Finished items are in the [history](ROADMAP-HISTORY.md). Keep the IDs stable.
 
 | Existing phase | Disposition |
 | --- | --- |
