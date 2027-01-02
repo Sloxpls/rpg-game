@@ -28,7 +28,7 @@ fn rider_model_probe() {
         use game_app::avatar::{Boots, Gloves, Headwear, Jacket, Outfit, Pants};
         app.insert_resource(Outfit {
             jacket: Jacket::Fjord,
-            headwear: Headwear::Beanie,
+            headwear: Headwear::Trapper,
             pants: Pants::Moss,
             gloves: Gloves::Ochre,
             boots: Boots::Ivory,

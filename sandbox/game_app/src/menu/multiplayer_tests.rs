@@ -193,6 +193,7 @@ fn wardrobe_swaps_reach_the_host_guest_and_late_joiners() {
     let guest_outfit = Outfit {
         jacket: Jacket::Fjord,
         boots: Boots::Ivory,
+        headwear: Headwear::Trapper,
         ..guest_outfit
     };
     guest.insert_resource(guest_outfit);

@@ -26,7 +26,7 @@ fn wardrobe_window() {
     };
     let last = Outfit {
         jacket: Jacket::Fjord,
-        headwear: Headwear::Beanie,
+        headwear: Headwear::Trapper,
         pants: Pants::Moss,
         gloves: Gloves::Ochre,
         boots: Boots::Ivory,
@@ -68,7 +68,8 @@ fn input(
         100 | 106 | 112 | 118 | 124 | 137 | 151 | 154 | 157 => {
             let choice = match *frames {
                 100 => Some(Garment::Jacket(Jacket::Ember)),
-                106 | 124 => Some(Garment::Headwear(Headwear::Beanie)),
+                124 => Some(Garment::Headwear(Headwear::Trapper)),
+                106 => Some(Garment::Headwear(Headwear::Beanie)),
                 112 => Some(Garment::Jacket(Jacket::Fjord)),
                 118 => Some(Garment::Headwear(Headwear::Helmet)),
                 151 => Some(Garment::Pants(Pants::Moss)),
@@ -104,7 +105,7 @@ fn verify(
     mut commands: Commands,
     mut exit: MessageWriter<AppExit>,
 ) {
-    use Headwear::{Beanie, Helmet};
+    use Headwear::{Beanie, Helmet, Trapper};
     use Jacket::{Ember, Fjord};
     *frames += 1;
     let expected = match *frames {
@@ -113,8 +114,8 @@ fn verify(
         109 => (Ember, Beanie, true),
         115 => (Fjord, Beanie, true),
         121 => (Fjord, Helmet, true),
-        126 | 135 | 153 | 156 | 158 => (Fjord, Beanie, true),
-        130 | 141 | 163 => (Fjord, Beanie, false),
+        126 | 135 | 153 | 156 | 158 => (Fjord, Trapper, true),
+        130 | 141 | 163 => (Fjord, Trapper, false),
         180 => {
             exit.write(AppExit::Success);
             return;
@@ -160,6 +161,7 @@ fn verify(
         ("Wardrobe_Boots_Ivory", ivory),
         ("Wardrobe_Jacket_Ember", expected.0 == Ember),
         ("Wardrobe_Jacket_Fjord", expected.0 == Fjord),
+        ("Wardrobe_Headwear_Trapper", expected.1 == Trapper),
         ("Wardrobe_Headwear_Helmet", expected.1 == Helmet),
         ("Wardrobe_Headwear_Beanie", expected.1 == Beanie),
     ] {

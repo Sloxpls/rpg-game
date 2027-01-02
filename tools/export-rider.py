@@ -18,6 +18,7 @@ slots = {
     "03 · Gloves | Insulated leather": "Wardrobe_Gloves_Leather",
     "04 · Boots | Snow boots": "Wardrobe_Boots_Snow",
     "05 · Headwear | Ivory helmet": "Wardrobe_Headwear_Helmet",
+    "05 · Headwear | Fur trapper": "Wardrobe_Headwear_Trapper",
     "05 · Headwear | Rib-knit cap": "Wardrobe_Headwear_Beanie",
 }
 # Copy the skinned mesh and only replace the main fabric, preserving trim.

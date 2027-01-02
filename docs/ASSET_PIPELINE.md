@@ -95,7 +95,7 @@ Open [winter_valley_rider.blend](../art/characters/winter_valley_rider.blend) in
 
 The rider geometry is original. Synty's Snow Kit was a visual reference for the faceting and winter layering. The fitting scene embeds the repository's existing [Spitfire model](ASSET_SOURCES.md).
 
-Toggle one jacket and one headwear collection in the Outliner. Trousers, gloves and boots have separate collections. Fit new clothes in the armature's rest pose and transfer weights from the garment they replace. Keep the existing bone names and rest transforms so both outfits can use the same animations.
+Toggle one jacket and one headwear collection in the Outliner. The Fur trapper collection contains a single mesh weighted to the head bone, including both ear flaps and the brass buttons. Trousers, gloves and boots have separate collections. Fit new clothes in the armature's rest pose and transfer weights from the garment they replace. Keep the existing bone names and rest transforms so both outfits can use the same animations.
 
 The character uses metres, +Y forward and +Z up. Its locomotion clips run in place. Export the shared rig with both jackets and both headwear choices from the workspace root with Blender 5.2 on PATH.
 
@@ -103,9 +103,9 @@ The character uses metres, +Y forward and +Z up. Its locomotion clips run in pla
 blender -b art/characters/winter_valley_rider.blend --python-exit-code 1 --python tools/export-rider.py
 ```
 
-The export writes `assets/models/winter_valley_rider.glb` with the eight named clips and ten named Wardrobe meshes. The exporter copies the skinned trousers, gloves and boots and changes the main material for each alternate color. Each choice changes mesh visibility on the same live skeleton. The runtime uses the player pose to drive the visible rig. Village figures stay procedural, and players use the procedural model if the rig cannot load. A development build [loads a new export](#changing-files-while-the-game-runs) while it runs.
+The export writes `assets/models/winter_valley_rider.glb` with the eight named clips and eleven named Wardrobe meshes. The exporter copies the skinned trousers, gloves and boots and changes the main material for each alternate color. Each choice changes mesh visibility on the same live skeleton. The runtime uses the player pose to drive the visible rig. Village figures stay procedural, and players use the procedural model if the rig cannot load. A development build [loads a new export](#changing-files-while-the-game-runs) while it runs.
 
-Run `cargo test --locked -p game_app --bin game_app rider_model_probe -- --ignored` on a desktop GPU to exercise the character through the menu and game controls. Set `RPG_RIDER_MEADOW=1` for the meadow lighting or `RPG_RIDER_WARDROBE=1` to exercise the Fjord jacket, beanie, moss bib, ochre gloves and ivory boots. The probe saves the three camera presets and movement poses in `target/rider-*.png`. Run the `wardrobe_window` probe with the same test flags to verify the O shortcut, the live switches and saved preferences.
+Run `cargo test --locked -p game_app --bin game_app rider_model_probe -- --ignored` on a desktop GPU to exercise the character through the menu and game controls. Set `RPG_RIDER_MEADOW=1` for the meadow lighting or `RPG_RIDER_WARDROBE=1` to exercise the Fjord jacket, fur trapper hat, moss bib, ochre gloves and ivory boots. The probe saves the three camera presets and movement poses in `target/rider-*.png`. Run the `wardrobe_window` probe with the same test flags to verify the O shortcut, the live switches and saved preferences.
 
 ## Blender snowmobiles
 

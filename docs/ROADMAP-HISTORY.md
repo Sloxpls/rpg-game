@@ -658,6 +658,7 @@ Part of M7. Keep singleplayer offline and simulation on the local host. The prot
 - [x] **8.06** Open a local Wardrobe with O and mix jackets and headwear on the same live rig
 - [x] **8.25** Show outfit changes to other players and to late joiners. Verified with a headless host and two guests on a real local connection.
 - [x] **8.26** Mix pants, gloves and boots with jackets and headwear. Leave the backpack empty. Verified all 32 request combinations, older preferences, local host and guest updates, late join and reconnection on session 25. Checked the wardrobe and rider at 1280×720 on an RTX 3060 in Winter Valley and the meadow. The corrected backpack label renders cleanly and the alternate garments follow the rig.
+- [x] **8.27** Add the fur trapper hat to the wardrobe. Verified collar clearance with both jackets over 365 Blender frames, all 48 outfit requests, local preferences and multiplayer updates including late join on session 26.
 - [x] **8.09** Select named animations from ground contact, speed and mount state
 - [x] **8.10** Crossfade locomotion and seated clips
 - [x] **8.11** Author a standing idle with breathing

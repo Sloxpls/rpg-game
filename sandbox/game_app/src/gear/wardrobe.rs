@@ -104,11 +104,11 @@ pub(super) fn spawn(mut commands: Commands) {
                 ],
             ));
             for (slot, options) in [
-                ("Headwear", Garment::HEADWEAR),
-                ("Jacket", Garment::JACKETS),
-                ("Pants", Garment::PANTS),
-                ("Gloves", Garment::GLOVES),
-                ("Boots", Garment::BOOTS),
+                ("Headwear", Garment::HEADWEAR.as_slice()),
+                ("Jacket", Garment::JACKETS.as_slice()),
+                ("Pants", Garment::PANTS.as_slice()),
+                ("Gloves", Garment::GLOVES.as_slice()),
+                ("Boots", Garment::BOOTS.as_slice()),
             ] {
                 panel.spawn(text(slot, 15., ICE));
                 panel
@@ -117,7 +117,7 @@ pub(super) fn spawn(mut commands: Commands) {
                         ..default()
                     })
                     .with_children(|row| {
-                        for garment in options {
+                        for &garment in options {
                             row.spawn(button(Choice::Wear(garment), garment.label()));
                         }
                     });

@@ -34,6 +34,7 @@ pub enum Headwear {
     #[default]
     Helmet,
     Beanie,
+    Trapper,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Resource, Serialize, Deserialize)]
@@ -63,9 +64,10 @@ impl Garment {
     pub const GLOVES: [Self; 2] = [Self::Gloves(Gloves::Leather), Self::Gloves(Gloves::Ochre)];
     pub const BOOTS: [Self; 2] = [Self::Boots(Boots::Snow), Self::Boots(Boots::Ivory)];
     pub const JACKETS: [Self; 2] = [Self::Jacket(Jacket::Ember), Self::Jacket(Jacket::Fjord)];
-    pub const HEADWEAR: [Self; 2] = [
+    pub const HEADWEAR: [Self; 3] = [
         Self::Headwear(Headwear::Helmet),
         Self::Headwear(Headwear::Beanie),
+        Self::Headwear(Headwear::Trapper),
     ];
 
     pub fn label(self) -> &'static str {
@@ -78,8 +80,9 @@ impl Garment {
             Self::Boots(Boots::Ivory) => "Ivory boots",
             Self::Jacket(Jacket::Ember) => "Ember shell",
             Self::Jacket(Jacket::Fjord) => "Fjord anorak",
-            Self::Headwear(Headwear::Helmet) => "Ivory helmet",
-            Self::Headwear(Headwear::Beanie) => "Knit beanie",
+            Self::Headwear(Headwear::Helmet) => "Helmet",
+            Self::Headwear(Headwear::Beanie) => "Beanie",
+            Self::Headwear(Headwear::Trapper) => "Trapper",
         }
     }
 
@@ -109,6 +112,7 @@ impl Garment {
             "Wardrobe_Gloves_Ochre" => Some(Self::Gloves(Gloves::Ochre)),
             "Wardrobe_Boots_Snow" => Some(Self::Boots(Boots::Snow)),
             "Wardrobe_Boots_Ivory" => Some(Self::Boots(Boots::Ivory)),
+            "Wardrobe_Headwear_Trapper" => Some(Self::Headwear(Headwear::Trapper)),
             _ => None,
         }
     }

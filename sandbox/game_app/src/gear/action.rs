@@ -90,6 +90,7 @@ pub(super) fn requested_outfit(command: u64) -> Option<Outfit> {
         headwear: match headwear {
             0 => Headwear::Helmet,
             1 => Headwear::Beanie,
+            2 => Headwear::Trapper,
             _ => return None,
         },
     })
@@ -130,7 +131,11 @@ impl Action {
             Self::Wear(outfit) => u64::from(u32::from_le_bytes([
                 WEAR,
                 u8::from(outfit.jacket == Jacket::Fjord),
-                u8::from(outfit.headwear == Headwear::Beanie),
+                match outfit.headwear {
+                    Headwear::Helmet => 0,
+                    Headwear::Beanie => 1,
+                    Headwear::Trapper => 2,
+                },
                 u8::from(outfit.pants == Pants::Moss)
                     | (u8::from(outfit.gloves == Gloves::Ochre) << 1)
                     | (u8::from(outfit.boots == Boots::Ivory) << 2),
@@ -238,7 +243,7 @@ mod tests {
     #[test]
     fn wardrobe_request_preserves_all_slots_and_rejects_unknown_garments() {
         for jacket in [Jacket::Ember, Jacket::Fjord] {
-            for headwear in [Headwear::Helmet, Headwear::Beanie] {
+            for headwear in [Headwear::Helmet, Headwear::Beanie, Headwear::Trapper] {
                 for pants in [Pants::Slate, Pants::Moss] {
                     for gloves in [Gloves::Leather, Gloves::Ochre] {
                         for boots in [Boots::Snow, Boots::Ivory] {
@@ -252,7 +257,7 @@ mod tests {
                             let request = Action::Wear(outfit).request(10);
                             assert_eq!(requested_outfit(request), Some(outfit));
                             assert!(requested_outfit(request | (2 << 8)).is_none());
-                            assert!(requested_outfit(request | (2 << 16)).is_none());
+                            assert!(requested_outfit(request | (3 << 16)).is_none());
                             assert!(requested_outfit(request | (8 << 24)).is_none());
                         }
                     }

@@ -50,7 +50,7 @@ Everyone pulls from and pushes to `master`. “Branch 1” means queue 1. The sa
 | M1 | [Workspace and consumer boundaries](ROADMAP-HISTORY.md#m1-workspace-and-consumer-boundaries) | M1.01–M1.18 verified. All three apps share asset lookup and replica poses. See the [task guides](../AGENTS.md). |
 | M2 | [Physics validation](#m2-through-m5-simulation) | Extend phase 3 with measurements and missing cases. |
 | M3 | Reusable mechanics | Compare with current winter driving. Requires M2 evidence. |
-| M4 | Object definitions and characters | The [rigged rider](ROADMAP-HISTORY.md#phase-8) is the default Winter Valley player and shares five independently selectable clothing slots in multiplayer (8.26). Build from 4, 6, 7, 8 and 11. |
+| M4 | Object definitions and characters | The [rigged rider](ROADMAP-HISTORY.md#phase-8) is the default Winter Valley player and shares five independently selectable clothing slots in multiplayer, including three headwear choices (8.26–8.27). Build from 4, 6, 7, 8 and 11. |
 | M5 | Terrain and traction | [Height map terrain](TERRAIN.md) with matching collision is done. See 6, 9 and 16 for materials and test scenes. |
 | M6 | [Presentation and shared gameplay](#m6-through-m9-products-and-tools) | V0.1.4e verified Blender sled presentation. [Phase 10](ROADMAP-HISTORY.md#phase-10) verified the shared sky, weather and snowmobile headlight locally. Select from 5, 7–13 as real game slices need them. |
 | M7 | Saves and networked simulation | 14 and [MP](#phase-mp). MP.10 and MP.13 verified locally, including returning guests with their gear, money and sleds. MP.04 remains open before MP.09. |
