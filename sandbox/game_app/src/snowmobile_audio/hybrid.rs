@@ -238,12 +238,23 @@ fn update(
     }
     let Some((_,sled))=sled else {return;};
     let gas=sled.throttle.abs().clamp(0.,1.);
-    let speed=sled.speed.abs();
+    let speed = sled.speed.abs();
+
+    let track_speed = (
+        sled.slip + if sled.grounded { sled.speed } else { 0.0 }
+    ).abs();
+
+    let whine_speed = track_speed;
+
+    let coupling = (speed / track_speed.max(0.1)).clamp(0.0, 1.0);
+
+    let whine_gain =
+        0.18 + 0.82 * smooth(0.05, 0.85, coupling);
     let live=&mut *live;
     rpm_step(&mut live.rpm,&mut live.clutch,gas,speed*3.6,time.delta_secs().min(0.1));
     state.rpm=(live.rpm-1600.)/4600.;
-    live.control.write(Input{rpm:live.rpm,gas,speed,master:settings.master,idle:settings.idle,
-        mid:settings.medium,full:settings.full_throttle,whine:settings.speed_whine});
+    live.control.write(Input{rpm:live.rpm,gas,speed: whine_speed,master:settings.master,idle:settings.idle,
+        mid:settings.medium,full:settings.full_throttle,whine: settings.speed_whine * whine_gain});
 }
 #[cfg(test)]
 mod tests{
