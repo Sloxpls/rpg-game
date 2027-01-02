@@ -4,10 +4,6 @@ What to do next. Finished work is in the [history](ROADMAP-HISTORY.md) and open 
 
 ## Now
 
-The owner approved V0.1.19 on 2027-01-02. It needs no play by hand to finish.
-
-- [ ] **V0.1.19** Add automated tests for the reindeer owner's chase: the hit, the delay, escaping at 500 m, stepping off, the knockout and cleanup when leaving the world. Do not change how it plays. Record any bug found as its own step.
-
 - [ ] **V0.1.10** Verify workshop repairs, dense forest obstacles, sled protection and carrying both ice rods in a two-player session. Both players need the same session version.
 
 - [ ] **V0.1.11** Ride the red X snowmobile routes from the first village and onward. Check that the marks are easy to follow both ways and that the bends, slopes and clearings are rideable. See [decision 026](decisions/026-snowmobile-routes.md).

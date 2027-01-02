@@ -76,6 +76,23 @@ pub(super) struct Reindeer {
     behaviour: Behaviour,
 }
 
+#[cfg(test)]
+impl Reindeer {
+    /// One that only stands there.
+    pub fn standing() -> Self {
+        Self {
+            herd: 0,
+            direction: Vec2::X,
+            speed: 0.,
+            variation: 0.,
+            phase: 0.,
+            fear: 0.,
+            reaction: 0.,
+            behaviour: Behaviour::Idle,
+        }
+    }
+}
+
 fn ground(seed: u32, p: Vec2) -> f32 {
     land::height(seed, p) + FOOT_OFFSET
 }

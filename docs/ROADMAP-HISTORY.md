@@ -25,6 +25,10 @@ The goal was a complete loop for two players over the internet. Each drives to t
 
 - [x] **V0.1.7a** Jig for a 1-40 second wait, reel in a hooked fish, handle it with the stick and choose whether to keep or drop it. Allow inventory drops, pickup and deletion.
 
+- [x] **V0.1.19** Add automated tests for the reindeer owner's chase. The game itself is unchanged.
+
+**V0.1.19 verification.** On Windows, the workspace tests, lint, architecture and no-debug checks passed. Seven new tests cover hits and near misses, the delay, a single owner, giving up at 500 m, stepping off and mounting again, the knockout and leaving the world. They run without physics, so how the owner drives over terrain is not tested.
+
 - [x] **V0.1.18** Make fuel cans weigh what they hold, 0.8 kg empty and 4.5 kg full. Requested by the owner.
 
 **V0.1.18 verification.** On Windows, the workspace tests, lint, architecture and no-debug checks passed. Tests cover pouring, refilling with a nearly full backpack, the catalog and a version 7 world with a full backpack of cans. The weight has not been checked by hand in the backpack window.

@@ -509,3 +509,6 @@ fn melee(
         driver.rotation *= Quat::from_rotation_x(-punch * 0.25);
     }
 }
+
+#[cfg(test)]
+mod tests;
