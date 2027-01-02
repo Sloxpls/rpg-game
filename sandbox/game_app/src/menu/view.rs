@@ -81,9 +81,11 @@ pub(super) fn open(mut commands: Commands) {
             root.spawn((
                 MenuText::Hint,
                 label(HELP, 15., ICE),
+                TextLayout::justify(Justify::Center),
                 Node {
                     margin: UiRect::top(px(12)),
-                    max_width: percent(90),
+                    // The volumes in the corner need the rest of a small window.
+                    max_width: px(340),
                     ..default()
                 },
             ));
@@ -102,7 +104,7 @@ pub(super) fn draw(
     let options = s.screen.options();
     let long = s.screen == Screen::Settings;
     let (gap, height, width, letters) = if long {
-        (px(4), px(30), px(420), FontSize::Px(16.))
+        (px(4), px(30), px(350), FontSize::Px(16.))
     } else {
         (px(10), px(48), px(340), FontSize::Px(20.))
     };

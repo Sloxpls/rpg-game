@@ -11,6 +11,12 @@ pub(crate) fn add_pointer_test(app: &mut App) {
     );
 }
 
+/// Shows a screen of the menu without choosing it, by its place among the choices.
+pub(crate) fn show_screen(world: &mut World, index: usize) {
+    let screen = [Screen::Main, Screen::Host, Screen::Join, Screen::Settings][index];
+    world.resource_mut::<Selection>().show(screen);
+}
+
 fn drive_pointer(
     mut frame: Local<u32>,
     window: Single<&mut Window>,

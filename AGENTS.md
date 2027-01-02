@@ -26,7 +26,7 @@ Open the one relevant guide below, including when starting at the repository roo
 | Speed and memory | [Performance](docs/PERFORMANCE.md), `app/smoke/performance.rs`, `tools/check-performance.ps1` | Run the script |
 | App startup | `app/main.rs` | [full verification](docs/DEVELOPMENT.md#full-verification) |
 | Key bindings | `config/controls.ron`, `app/controls/bindings.rs` | `-p game_app --lib controls` |
-| Settings screen, interface size, preferences | `app/menu/settings.rs`, `app/preferences.rs` | `settings` |
+| Settings screen, interface size, preferences | `app/menu/settings.rs`, `app/preferences.rs`, [layout check](docs/DEVELOPMENT.md#screen-layouts) | `settings` |
 
 ## Scope and approvals
 

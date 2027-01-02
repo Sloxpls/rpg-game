@@ -147,7 +147,7 @@ impl Settings {
                 } else {
                     format!("  ({shown} % here)")
                 };
-                format!("Interface size:  {} %{limit}", self.size)
+                format!("Interface:  {} %{limit}", self.size)
             }
             Line::Key(control) if self.waiting == Some(control) => {
                 format!("{}:  ...", control.name())

@@ -25,7 +25,7 @@ use lobby::PROTOCOL;
 pub(super) use lobby::Selection;
 pub(super) use pause::Pause;
 #[cfg(all(test, feature = "debug-tools"))]
-pub(super) use probe::add_pointer_test;
+pub(super) use probe::{add_pointer_test, show_screen};
 #[cfg(all(test, feature = "debug-tools"))]
 pub(super) use settings::Settings as MenuSettings;
 

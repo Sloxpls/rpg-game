@@ -45,7 +45,7 @@ Iroh tries direct encrypted connectivity or uses its default public relays. No V
 
 Select **Settings** in the main menu. Choose a line with the arrows or the mouse and press **Enter** or click.
 
-- **Interface size** goes through 80, 100, 125 and 150 %. A small window limits it, so that every screen still fits. The line shows the size in use.
+- **Interface** sets the size of texts and panels. It goes through 80, 100, 125 and 150 %. A small window limits it, so that every screen still fits. The line shows the size in use.
 - Each control waits for the next key you press. **Esc** cancels. If another control had that key, the two swap. Keys with a fixed use, such as **I**, **F**, **M**, **Enter** and **1–9**, cannot be chosen. Keys go by their place on a US keyboard.
 - **Reset keys** brings the shipped keys back.
 

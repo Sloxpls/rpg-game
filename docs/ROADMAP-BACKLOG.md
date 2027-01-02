@@ -173,8 +173,6 @@ Open ideas and checks from the numbered phases. Loose gameplay ideas are collect
 - [ ] **13.07** Expose camera settings
 - [ ] **13.08** Display loading progress
 - [ ] **13.09** Connect interaction prompts to the HUD
-- [ ] **13.10** Test resolution-independent layouts
-- [ ] **13.11** Verify ultrawide menus and HUD
 - [ ] **13.13** Add accessibility settings
 - [ ] **13.14** Test palettes for deuteranopia
 - [ ] **13.15** Pair important colors with icons or text

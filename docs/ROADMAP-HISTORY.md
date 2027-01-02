@@ -112,6 +112,14 @@ Finished checkpoints and what was verified at the time. Open this only to look u
 
 ## Settings
 
+- [x] **13.10** Check that every screen fits windows of different shapes and sizes. See [screen layouts](DEVELOPMENT.md#screen-layouts).
+
+**13.10 verification.** On Windows with an RTX 3060, 13 screens in 18 combinations of window and interface size passed, and the pictures at 1280 × 720 and the largest size were looked at. The check found that the volume sliders covered the help line of the menu in small windows. The line and the rows of the settings are narrower now. Windows below 960 × 640, the fishing hints and the lobby with guests were not checked.
+
+- [x] **13.11** Check menus and driving displays on ultrawide screens. See [screen layouts](DEVELOPMENT.md#screen-layouts).
+
+**13.11 verification.** On Windows with an RTX 3060, all 13 screens fit at 3440 × 1440 and 5120 × 1440, and the pictures at 5120 × 1440 were looked at. The displays stay in the corners of the window, far from the middle on such a screen. The window was hidden, so no real ultrawide monitor was used.
+
 - [x] **14.12** Keep volumes, keys and interface size in `preferences/`, apart from the worlds in `saves/`. Volumes of older versions are still read.
 
 **14.12 verification.** On Windows, all workspace checks passed. In a copy of the game files the program started with a damaged preference file, kept it under another name and left `saves/` alone.
