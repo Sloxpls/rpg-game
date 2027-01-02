@@ -1,6 +1,6 @@
 //! Shopkeepers and lamplight. They appear together with the visible chunk, and only for looks:
 //! the host decides about trades from the customer's place alone.
-use super::*;
+use super::{super::surface::Surfaces, evening::Lamplight, smoke::Chimney, *};
 use game_app::avatar::Figure;
 use game_core::Player;
 
@@ -17,7 +17,7 @@ pub(in crate::wilds) struct Keeper {
 pub(in crate::wilds) fn furnish(
     commands: &mut Commands,
     meshes: &mut Assets<Mesh>,
-    glow: &Handle<StandardMaterial>,
+    surfaces: &Surfaces,
     chunk: Entity,
     seed: u32,
     key: IVec2,
@@ -25,51 +25,94 @@ pub(in crate::wilds) fn furnish(
     let Some(village) = in_chunk(seed, key) else {
         return;
     };
-    let mut light =
-        |commands: &mut Commands, pose: Transform, at: Vec3, half: Vec3, intensity, range| {
-            let at = Transform::from_translation(pose * at).with_rotation(pose.rotation);
-            commands.spawn((
-                ChildOf(chunk),
-                at,
-                Mesh3d(meshes.add(Cuboid::from_size(half * 2.))),
-                MeshMaterial3d(glow.clone()),
-                bevy::light::NotShadowCaster,
-            ));
-            // A light on the drawn lamp would go out whenever the lamp is out of view.
-            commands.spawn((
-                ChildOf(chunk),
-                at,
-                PointLight {
-                    color: Color::srgb(1., 0.72, 0.42),
-                    intensity,
-                    range,
-                    ..default()
-                },
-            ));
-        };
-    for at in LAMPS.map(|at| village.place(at.into())) {
+    let [lantern, bulb] =
+        [house::FLAME, house::BULB].map(|half| meshes.add(Cuboid::from_size(half * 2.)));
+    let light = |commands: &mut Commands,
+                 pose: Transform,
+                 at: Vec3,
+                 shape: &Handle<Mesh>,
+                 hours,
+                 intensity,
+                 range| {
+        let at = Transform::from_translation(pose * at).with_rotation(pose.rotation);
+        let bulb = (
+            ChildOf(chunk),
+            at,
+            Mesh3d(shape.clone()),
+            MeshMaterial3d(surfaces.glow.clone()),
+            bevy::light::NotShadowCaster,
+        );
+        let bulb = commands.spawn(bulb).id();
+        // A light on the drawn lamp would go out whenever the lamp is out of view.
+        let shine = (
+            ChildOf(chunk),
+            at,
+            PointLight {
+                color: Color::srgb(1., 0.72, 0.42),
+                intensity,
+                range,
+                ..default()
+            },
+        );
+        let shine = commands.spawn(shine).id();
+        for part in [bulb, shine] {
+            if let Some(hours) = hours {
+                commands.entity(part).insert(hours);
+            }
+        }
+    };
+    for (i, at) in LAMPS
+        .map(|at| village.place(at.into()))
+        .into_iter()
+        .enumerate()
+    {
         if inside(key, at) {
             light(
                 commands,
                 pose(seed, key, at, 0.),
                 house::LANTERN,
-                house::FLAME,
+                &lantern,
+                Some(Lamplight::street(village.roll(290 + i as u32))),
                 90_000.,
                 14.,
             );
         }
     }
-    for house in village.houses().iter().filter(|h| inside(key, h.at)) {
+    for (i, house) in village.houses().iter().enumerate() {
+        if !inside(key, house.at) {
+            continue;
+        }
         let pose = pose(seed, key, house.at, house.turn);
+        let shop = house.usage == Use::Shop;
+        let hours = if shop {
+            Lamplight::shop()
+        } else {
+            Lamplight::home(&village, i)
+        };
         light(
             commands,
             pose,
             house.light(),
-            house::BULB,
+            &bulb,
+            // The keeper always has light to work by.
+            (!shop).then_some(hours),
             130_000.,
             house.half.x + 3.5,
         );
-        if house.usage == Use::Shop {
+        commands.spawn((
+            ChildOf(chunk),
+            pose,
+            hours,
+            Mesh3d(meshes.add(house.panes())),
+            MeshMaterial3d(surfaces.pane.clone()),
+            bevy::light::NotShadowCaster,
+        ));
+        commands.spawn((
+            ChildOf(chunk),
+            Chimney(village.roll(280 + i as u32)),
+            Transform::from_translation(pose * house.chimney()),
+        ));
+        if shop {
             // Figures look along -Z.
             let rest = pose.rotation * Quat::from_rotation_y(std::f32::consts::PI);
             let coat = village.pick(
@@ -147,7 +190,7 @@ fn one_keeper_per_village_stands_behind_the_counter_and_faces_customers() {
             furnish(
                 &mut app.world_mut().commands(),
                 &mut default(),
-                &default(),
+                &super::super::surface::create(&mut default(), &mut default()),
                 chunk,
                 DEFAULT_SEED,
                 key,

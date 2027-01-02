@@ -1,9 +1,11 @@
 //! Where villages are and how each one differs. Everything follows from the world's seed, so every
 //! computer finds the same villages without sending them.
+mod evening;
 mod house;
 mod keeper;
 #[cfg(all(test, feature = "debug-tools"))]
 mod probe;
+pub(super) mod smoke;
 
 use super::{
     chunk::Geometry,
@@ -14,6 +16,7 @@ use super::{
     },
 };
 use bevy::prelude::*;
+pub(super) use evening::light_up;
 pub(super) use house::Room;
 use house::{House, Use};
 pub(super) use keeper::{furnish, greet};

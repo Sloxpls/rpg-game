@@ -10,7 +10,7 @@ Run a filter with `cargo test --locked -p game_app --bin game_app <filter>`.
 | Sky, time of day and map | `app/wilds/sky.rs` for rendering, `sky/clock.rs` for time and messages, `sky/tests.rs` for probes, `app/wilds/map.rs`, decision 021 | `wilds::sky`, `wilds::map` |
 | Weather and snowfall | `app/wilds/weather.rs`, `app/wilds/snowfall.rs`, `app/wilds/share.rs` | `weather`, `wilds::snowfall` |
 | Lakes and fishing spots | `app/wilds/lakes.rs` | `lakes` |
-| Villages | `app/wilds/village.rs` for placement and names, `village/house.rs` for buildings, `village/keeper.rs` for NPCs, decisions 020 and 024 | `village` |
+| Villages | `app/wilds/village.rs` for placement and names, `village/house.rs` for buildings, `village/keeper.rs` for the shopkeeper, `village/evening.rs` for lamp hours, `village/smoke.rs`, pictures with the ignored `evening_window`, decisions 020 and 024 | `village`, `smoke` |
 | Marked snowmobile routes | `app/wilds/routes.rs`, `app/wilds/village.rs`, decision 026 | `wilds::routes` |
 | Reindeer | `app/wilds/wildlife.rs` for herds and movement, `wildlife/animation.rs` for gait and joints | `wilds::wildlife` |
 | Reindeer owner who chases a rider | `app/wilds/pursuit.rs`. Runs locally. `NpcSnowmobile` keeps the machine out of sessions, mounting, fuel and wear. | `pursuit` |

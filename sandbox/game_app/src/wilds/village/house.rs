@@ -140,32 +140,80 @@ impl House {
         Vec3::Y * (self.half.y * 2. - 0.55)
     }
 
+    /// The top of the chimney.
+    pub fn chimney(&self) -> Vec3 {
+        let Vec3 { x, y, z } = self.half;
+        Vec3::new(x * 0.5, y * 2. + z * 0.72 * 0.95 + 0.8, -z * 0.3)
+    }
+
+    /// Lit glass in every window, only to be seen from outside.
+    pub fn panes(&self) -> Mesh {
+        let mut points = vec![];
+        for (side, gaps) in self.walls() {
+            for (x, w, low, high) in gaps.into_iter().filter(|gap| gap.2 > 0.) {
+                // Counterclockwise from outside.
+                points.extend(
+                    [[x - w, low], [x + w, low], [x + w, high], [x - w, high]]
+                        .map(|[x, y]| (side * Vec3::new(x, y, -WALL)).to_array()),
+                );
+            }
+        }
+        let indices = (0..points.len() as u32 / 4)
+            .flat_map(|i| [0, 1, 2, 0, 2, 3].map(|corner| 4 * i + corner))
+            .collect();
+        Mesh::new(
+            bevy::mesh::PrimitiveTopology::TriangleList,
+            bevy::asset::RenderAssetUsages::RENDER_WORLD,
+        )
+        .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, vec![[0., 1., 0.]; points.len()])
+        .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, points)
+        .with_inserted_indices(bevy::mesh::Indices::U32(indices))
+    }
+
+    /// Every outer wall with its openings. Walls face +Z, seen from their own pose.
+    fn walls(&self) -> [(Transform, Vec<Gap>); 4] {
+        let Vec3 { x, z, .. } = self.half;
+        let window = |x, w| (x, w, 1.05, 1.95);
+        let shop = self.usage == Use::Shop;
+        let aside = if shop { -1.8 } else { 0. };
+        let quarter = std::f32::consts::FRAC_PI_2;
+        let wall = |turn, out, gaps| {
+            let turn = Transform::from_rotation(Quat::from_rotation_y(turn));
+            (turn * Transform::from_xyz(0., 0., out), gaps)
+        };
+        [
+            wall(
+                0.,
+                z,
+                vec![
+                    window(-0.6 * x, 0.55),
+                    (0., DOOR, 0., DOOR_TOP),
+                    window(0.6 * x, 0.55),
+                ],
+            ),
+            // The shop's shelves cover its back wall.
+            wall(
+                2. * quarter,
+                z,
+                if shop {
+                    vec![]
+                } else {
+                    vec![window(-0.5 * x, 0.5), window(0.5 * x, 0.5)]
+                },
+            ),
+            wall(quarter, x, vec![window(aside, 0.5)]),
+            wall(-quarter, x, vec![window(-aside, 0.5)]),
+        ]
+    }
+
     pub fn raise(&self, g: &mut Geometry, pose: Transform, solid: bool) {
         let Vec3 { x, y, z } = self.half;
         let eaves = y * 2.;
         let rise = z * 0.72;
-        let window = |x, w| (x, w, 1.05, 1.95);
-        let front = [
-            window(-0.6 * x, 0.55),
-            (0., DOOR, 0., DOOR_TOP),
-            window(0.6 * x, 0.55),
-        ];
-        let back = [window(-0.5 * x, 0.5), window(0.5 * x, 0.5)];
         let shop = self.usage == Use::Shop;
-        let sides = [window(if shop { -1.8 } else { 0. }, 0.5)];
-        let quarter = std::f32::consts::FRAC_PI_2;
-        let mirrored = [window(-sides[0].0, 0.5)];
-        for (turn, out, length, gaps) in [
-            (0., z, x, &front[..]),
-            // The shop's shelves cover its back wall.
-            (2. * quarter, z, x, if shop { &[] } else { &back[..] }),
-            (quarter, x, z - 2. * WALL, &sides[..]),
-            (-quarter, x, z - 2. * WALL, &mirrored[..]),
-        ] {
-            let side = pose
-                * Transform::from_rotation(Quat::from_rotation_y(turn))
-                * Transform::from_xyz(0., 0., out);
-            wall(g, side, [length, eaves], gaps, self.tint, solid);
+        for (i, (side, gaps)) in self.walls().into_iter().enumerate() {
+            let length = if i < 2 { x } else { z - 2. * WALL };
+            wall(g, pose * side, [length, eaves], &gaps, self.tint, solid);
         }
         let floor = Vec3::new(x - 0.02, 0.1, z - 0.02);
         g.block(pose, Vec3::Y * (FLOOR - 0.1), floor, PINE);

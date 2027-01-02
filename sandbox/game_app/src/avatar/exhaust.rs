@@ -127,7 +127,7 @@ fn noise(x: f32, y: f32, salt: u32) -> f32 {
     a * (1. - v) + b * v
 }
 
-fn smoke_texture() -> Image {
+pub fn smoke_texture() -> Image {
     const SIZE: u32 = 128;
     let mut pixels = Vec::with_capacity((SIZE * SIZE * 4) as usize);
     for y in 0..SIZE {

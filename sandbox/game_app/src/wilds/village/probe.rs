@@ -17,16 +17,23 @@ struct View(Option<[Vec3; 2]>);
 #[test]
 #[ignore = "requires a desktop GPU"]
 fn village_window() {
-    run(false);
+    run(direct);
+}
+
+/// Smoke and lamps at different hours, and smoke in a storm.
+#[test]
+#[ignore = "requires a desktop GPU"]
+fn evening_window() {
+    run(evening);
 }
 
 #[test]
 #[ignore = "requires a desktop GPU"]
 fn workshop_and_forest_window() {
-    run(true);
+    run(obstacles);
 }
 
-fn run(short: bool) {
+fn run(script: fn(&mut World, Local<u32>)) {
     std::env::set_current_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/../..")).unwrap();
     let mut app = crate::build_app(false).unwrap();
     app.init_resource::<View>()
@@ -35,7 +42,7 @@ fn run(short: bool) {
         ));
     app.add_systems(
         PreUpdate,
-        (if short { obstacles } else { direct })
+        script
             .after(bevy::input::InputSystems)
             .before(game_core::ReadActions),
     );
@@ -53,6 +60,61 @@ fn run(short: bool) {
         .before(VisibilitySystems::UpdateFrusta),
     );
     assert_eq!(app.run(), AppExit::Success);
+}
+
+fn evening(world: &mut World, mut frame: Local<u32>) {
+    *frame += 1;
+    let village = home(DEFAULT_SEED);
+    let stand = |at: Vec2, up| at.extend(height(DEFAULT_SEED, at) + up).xzy();
+    match *frame {
+        7 => world
+            .resource_mut::<ButtonInput<KeyCode>>()
+            .press(KeyCode::Enter),
+        8 => world
+            .resource_mut::<ButtonInput<KeyCode>>()
+            .release(KeyCode::Enter),
+        60 => world
+            .resource_mut::<ButtonInput<KeyCode>>()
+            .press(KeyCode::KeyE),
+        61 => world
+            .resource_mut::<ButtonInput<KeyCode>>()
+            .release(KeyCode::KeyE),
+        70 => {
+            world
+                .query_filtered::<&mut Transform, With<Player>>()
+                .single_mut(world)
+                .unwrap()
+                .translation = stand(village.place(Vec2::new(0., 6.)), 0.1);
+            world.resource_mut::<View>().0 = Some([
+                stand(village.place(Vec2::new(10., 34.)), 5.),
+                stand(village.place(Vec2::new(0., -6.)), 4.),
+            ]);
+            assert!(sky::request_hour(world, 12).unwrap());
+        }
+        250 => assert!(sky::request_hour(world, 18).unwrap()),
+        350 => assert!(sky::request_hour(world, 20).unwrap()),
+        450 => assert!(sky::request_hour(world, 2).unwrap()),
+        550 => {
+            assert!(sky::request_hour(world, 13).unwrap());
+            assert!(weather::request(world, weather::Kind::Blizzard).unwrap());
+        }
+        240 | 340 | 440 | 540 | 1500 => {
+            let name = match *frame {
+                240 => "noon",
+                340 => "dusk",
+                440 => "evening",
+                540 => "midnight",
+                _ => "storm",
+            };
+            world
+                .spawn(Screenshot::primary_window())
+                .observe(save_to_disk(format!("target/village-{name}.png")));
+        }
+        1520 => {
+            world.write_message(AppExit::Success);
+        }
+        _ => {}
+    }
 }
 
 fn obstacles(world: &mut World, mut frame: Local<u32>) {

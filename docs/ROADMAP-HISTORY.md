@@ -2,6 +2,18 @@
 
 Finished checkpoints and what was verified at the time. Open this only to look up an old ID or an earlier measurement. Current work is in the [roadmap](ROADMAP.md) and open ideas are in the [backlog](ROADMAP-BACKLOG.md).
 
+## Living villages
+
+Approved by the owner on 2027-01-02.
+
+- [x] **V0.1.21** Light windows, homes and street lamps in the evening, each home at its own time. Most go dark late at night. They follow the shared clock, so all players see the same.
+
+**V0.1.21 verification.** On Windows with an RTX 3060, pictures from noon, 18:00, 20:00 and 02:00 were looked at. Tests cover the hours and that the clock reads the hour that was set. A second player was not tested.
+
+- [x] **V0.1.20** Let smoke rise from every chimney and bend in a storm.
+
+**V0.1.20 verification.** On Windows with an RTX 3060, the same pictures show it by day and night. A test covers how a puff rises, thins out and starts again unseen. In the picture of a blizzard the snow hides the smoke.
+
 ## Terrain from height maps
 
 - [x] **6.06** Choose the material of the ground by slope and height. See [materials](TERRAIN.md#materials).

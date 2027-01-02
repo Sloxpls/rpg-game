@@ -265,3 +265,14 @@ fn cycle_desktop_probe() {
     );
     assert_eq!(app.run(), AppExit::Success);
 }
+
+#[test]
+fn the_hour_matches_the_hour_command() {
+    for hour in 0..24 {
+        let phase = hour_phase(hour).unwrap();
+        for day in [0, 3] {
+            let read = clock::hour_of(phase + CYCLE * day);
+            assert!((read - f32::from(hour)).abs() < 0.001, "{hour} {read}");
+        }
+    }
+}

@@ -18,6 +18,8 @@ pub struct Surfaces {
     pub props: Handle<StandardMaterial>,
     /// Lamps, which shine in the dark.
     pub glow: Handle<StandardMaterial>,
+    /// Windows with light behind them.
+    pub pane: Handle<StandardMaterial>,
 }
 
 /// Value noise that repeats after `cells` steps along each axis.
@@ -172,6 +174,12 @@ pub fn create(images: &mut Assets<Image>, materials: &mut Assets<StandardMateria
         }),
         glow: materials.add(StandardMaterial {
             base_color: Color::linear_rgb(1.9, 1.05, 0.34),
+            unlit: true,
+            ..default()
+        }),
+        pane: materials.add(StandardMaterial {
+            base_color: Color::linear_rgba(1.5, 0.78, 0.24, 0.62),
+            alpha_mode: AlphaMode::Blend,
             unlit: true,
             ..default()
         }),

@@ -22,6 +22,11 @@ impl SkyClock {
         self.phase + now.saturating_sub(self.anchor)
     }
 
+    /// Hour of the day from 0 to 24. The sun rises at 6 and sets at 18.
+    pub(in crate::wilds) fn hour(&self, real: &Time<Real>, game: &Time<Virtual>) -> f32 {
+        hour_of(self.elapsed(self.now(real, game)))
+    }
+
     fn set(&mut self, now: Duration, phase: Duration) {
         self.anchor = now;
         self.phase = phase;
@@ -42,6 +47,17 @@ impl SkyClock {
             self.set(now, phase);
         }
     }
+}
+
+pub(super) fn hour_of(elapsed: Duration) -> f32 {
+    let phase = elapsed.as_secs_f64() % CYCLE.as_secs_f64();
+    let (day, night) = (DAY.as_secs_f64(), NIGHT.as_secs_f64());
+    let hour = if phase < day {
+        6. + 12. * phase / day
+    } else {
+        18. + 12. * (phase - day) / night
+    };
+    (hour % 24.) as f32
 }
 
 pub(super) fn hour_phase(hour: u8) -> Option<Duration> {
