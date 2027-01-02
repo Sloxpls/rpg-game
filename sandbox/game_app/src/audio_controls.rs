@@ -132,10 +132,11 @@ fn adjust(
             control.dragging = true;
         }
         let mut value = settings.master;
-        if control.dragging && mouse.pressed(MouseButton::Left) {
-            if let Some(position) = cursor.normalized {
-                value = (position.x + 0.5).clamp(0.0, 1.0);
-            }
+        if control.dragging
+            && mouse.pressed(MouseButton::Left)
+            && let Some(position) = cursor.normalized
+        {
+            value = (position.x + 0.5).clamp(0.0, 1.0);
         }
         let keyboard = cursor.cursor_over()
             && (keys.just_pressed(KeyCode::ArrowLeft) || keys.just_pressed(KeyCode::ArrowRight));

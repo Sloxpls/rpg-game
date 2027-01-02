@@ -1,6 +1,12 @@
 //! Mouse hit testing and rendering share logical window coordinates.
-use super::*;
-use bevy::window::PrimaryWindow;
+use super::{
+    Panel,
+    action::Action,
+    items::*,
+    places::Target,
+    world::{Member, WorldState},
+};
+use bevy::{prelude::*, window::PrimaryWindow};
 
 #[derive(Default)]
 pub(super) struct Controls {
@@ -61,6 +67,19 @@ impl Layout {
         })
     }
 }
+/// The bag that the backpack is shown together with.
+pub(super) fn beside<'a>(
+    at: Option<Target>,
+    world: &'a WorldState,
+    defs: &'a Catalog,
+) -> Option<&'a Bag> {
+    match at {
+        Some(Target::Chest) => Some(&world.chest),
+        Some(Target::Shop) => Some(defs.stock()),
+        _ => None,
+    }
+}
+
 /// `other` is the supply cache or the shop's shelf.
 pub(super) fn item(me: &Member, other: &Bag, n: u8) -> Option<(Serial, Instance)> {
     if n < SLOTS {
@@ -170,6 +189,7 @@ pub(super) fn read(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::gear::places::LOCKER;
     #[test]
     fn drag_swap_and_shift_transfer_at_multiple_sizes() {
         let defs = Catalog::load("../../content/items.ron").unwrap();
@@ -182,7 +202,7 @@ mod tests {
             for n in 0..72 {
                 assert_eq!(l.hit(l.pos(n) + Vec2::splat(l.cell / 2.)), Some(n));
             }
-            let mut c = Camp::fresh(&defs);
+            let mut c = WorldState::fresh(&defs);
             c.members.insert(1, Member::default());
             let mut ui = Controls::default();
             let mut button = ButtonInput::default();
@@ -202,7 +222,7 @@ mod tests {
                     ui.hover = Some(dest);
                     action = ui.mouse(&c.members[&1], &c.chest, &button, false);
                 }
-                assert!(c.apply(&defs, 1, LOCKER, action.unwrap().request(i as u32 + 1)));
+                assert!(c.carry(&defs, 1, LOCKER, action.unwrap().request(i as u32 + 1)));
                 assert!(c.valid(&defs));
             }
             assert!(c.members[&1].pack.0.is_empty());

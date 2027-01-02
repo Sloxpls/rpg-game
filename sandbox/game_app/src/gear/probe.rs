@@ -1,4 +1,5 @@
-use super::*;
+use super::{action::Action, items::Catalog, places::LOCKER, world::WorldState, *};
+use game_network::HOST_ID;
 #[test]
 #[ignore = "requires a desktop GPU"]
 fn ice_fishing_window() {
@@ -14,7 +15,7 @@ fn ice_fishing_window() {
         (|mut frame: Local<u32>,
           mut keys: ResMut<ButtonInput<KeyCode>>,
           mut players: Query<&mut Transform, With<game_core::Player>>,
-          camp: Option<ResMut<Camp>>,
+          world: Option<ResMut<WorldState>>,
           defs: Res<Catalog>,
           mut mouse: ResMut<ButtonInput<MouseButton>>,
           mut w: Single<&mut Window>| {
@@ -30,9 +31,9 @@ fn ice_fishing_window() {
                     keys.release(KeyCode::KeyE);
                 }
                 70 => {
-                    let mut camp = camp.unwrap();
+                    let mut world = world.unwrap();
                     for item in 2..=4 {
-                        assert!(camp.apply(
+                        assert!(world.carry(
                             &defs,
                             HOST_ID,
                             LOCKER,
@@ -68,7 +69,7 @@ fn ice_fishing_window() {
     app.add_systems(
         Last,
         |mut frame: Local<u32>,
-         camp: Option<Res<Camp>>,
+         world: Option<Res<WorldState>>,
          mut commands: Commands,
          mut exit: MessageWriter<AppExit>| {
             *frame += 1;
@@ -78,7 +79,7 @@ fn ice_fishing_window() {
                     .observe(save_to_disk("target/drill.png"));
             }
             if matches!(*frame, 180 | 335 | 390) {
-                let line = camp.unwrap().members[&HOST_ID].line;
+                let line = world.unwrap().members[&HOST_ID].line;
                 assert!(matches!(
                     (*frame, line),
                     (180, fishing::Line::Jigged(..))
@@ -180,7 +181,7 @@ fn inventory_window() {
     app.add_systems(
         Last,
         |mut frame: Local<u32>,
-         camp: Option<Res<Camp>>,
+         world: Option<Res<WorldState>>,
          panel: Option<Res<Panel>>,
          camera: Query<&Transform, With<game_core::MainCamera>>,
          mut height: Local<f32>,
@@ -191,7 +192,7 @@ fn inventory_window() {
                 commands
                     .spawn(Screenshot::primary_window())
                     .observe(save_to_disk("target/inventory.png"));
-                let c = camp.unwrap();
+                let c = world.unwrap();
                 let bag = &c.members[&HOST_ID].pack;
                 assert_eq!(bag.first(0).unwrap().1.kind, 2);
                 assert_eq!(bag.first(1).unwrap().1.kind, 3);

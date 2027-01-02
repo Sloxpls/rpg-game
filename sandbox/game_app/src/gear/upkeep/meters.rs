@@ -1,0 +1,226 @@
+//! Measures what driving uses. Guests report it and the host collects it.
+use super::*;
+use crate::multiplayer::{SLED, SessionVehicle, SledCommands};
+use bevy::ecs::system::SystemParam;
+use game_core::ExternalMotion;
+use game_network::HOST_ID;
+use game_physics::{VehicleControl, VehicleState};
+use game_player::Snowmobile;
+use std::collections::BTreeMap;
+
+/// Seconds between reports to the host.
+const REPORT: f32 = 1.;
+/// How close a machine must be to the service point, in metres.
+const YARD: f32 = 9.;
+
+/// Live values of a machine that this computer simulates.
+struct Meter {
+    /// The host's values when they were last read.
+    seen: Sled,
+    left: [f32; 3],
+    /// Used since the last report.
+    unsent: [f32; 3],
+}
+
+#[derive(Resource, Default)]
+pub(in crate::gear) struct Meters {
+    machines: BTreeMap<u8, Meter>,
+    clock: f32,
+}
+
+/// The number of a machine in the shared state. There is only one in singleplayer.
+pub(super) fn number(vehicle: Option<&SessionVehicle>) -> u8 {
+    vehicle.map_or(1, |vehicle| vehicle.id)
+}
+
+type Driven<'a> = (
+    &'a VehicleState,
+    &'a VehicleControl,
+    &'a mut Snowmobile,
+    Option<&'a SessionVehicle>,
+);
+
+/// Use fuel and wear down the ridden machine, after every step of its simulation.
+pub(in crate::gear) fn measure(
+    time: Res<Time>,
+    tuning: Res<Tuning>,
+    world: Option<Res<WorldState>>,
+    mut meters: ResMut<Meters>,
+    mut machines: Query<Driven, Without<ExternalMotion>>,
+) {
+    let Some(world) = world else { return };
+    for (state, control, mut sled, vehicle) in &mut machines {
+        let id = number(vehicle);
+        let Some(&seen) = world.sleds.get(&id) else {
+            continue;
+        };
+        let meter = meters.machines.entry(id).or_insert_with(|| Meter {
+            seen,
+            left: seen.parts(),
+            unsent: [0.; 3],
+        });
+        for ((left, now), before) in meter
+            .left
+            .iter_mut()
+            .zip(seen.parts())
+            .zip(meter.seen.parts())
+        {
+            // More than before means fuel or repairs. Otherwise the host is only a little behind.
+            *left = if now > before { now } else { left.min(now) };
+        }
+        meter.seen = seen;
+        if sled.rider.is_some() {
+            let slip = state.belt_speed - state.speed;
+            let running = tuning.weakness(meter.left) < 1.;
+            let mut used = tuning.usage(
+                control.throttle,
+                state.belt_speed,
+                slip,
+                state.knock,
+                time.delta_secs(),
+            );
+            if !running {
+                (used[0], used[1]) = (0., 0.);
+            }
+            for ((left, unsent), used) in meter.left.iter_mut().zip(&mut meter.unsent).zip(used) {
+                let used = used.min(*left);
+                *left -= used;
+                *unsent += used;
+            }
+        }
+        sled.weakness = tuning.weakness(meter.left);
+    }
+}
+
+#[derive(SystemParam)]
+pub(in crate::gear) struct Garage<'w, 's> {
+    pub tuning: Res<'w, Tuning>,
+    meters: ResMut<'w, Meters>,
+    reports: ResMut<'w, SledCommands>,
+    machines: Query<
+        'w,
+        's,
+        (
+            &'static Snowmobile,
+            &'static Transform,
+            Option<&'static SessionVehicle>,
+            Has<ExternalMotion>,
+        ),
+    >,
+}
+
+impl Garage<'_, '_> {
+    /// Every machine with the session number of its owner.
+    pub fn owners(&self, networked: bool) -> BTreeMap<u8, u64> {
+        self.machines
+            .iter()
+            .filter(|(_, _, vehicle, _)| vehicle.is_some() || !networked)
+            .map(|(_, _, vehicle, _)| {
+                let owner = vehicle.map_or(HOST_ID, |vehicle| vehicle.owner());
+                (number(vehicle), owner)
+            })
+            .collect()
+    }
+
+    /// The nearest machine that a player on foot can work on.
+    pub fn nearest(&self, at: Vec3) -> Option<u8> {
+        let reach = if target(at) == Some(Target::Service) {
+            YARD
+        } else {
+            REACH
+        };
+        self.machines
+            .iter()
+            .map(|(_, pose, vehicle, _)| (number(vehicle), pose.translation.distance(at)))
+            .filter(|(_, distance)| *distance <= reach)
+            .min_by(|a, b| a.1.total_cmp(&b.1))
+            .map(|(id, _)| id)
+    }
+
+    /// The use measured here since the last report, once a second.
+    fn used(&mut self, dt: f32) -> Vec<(u8, Sled)> {
+        self.meters.clock += dt;
+        if self.meters.clock < REPORT {
+            return vec![];
+        }
+        self.meters.clock = 0.;
+        let mut used = vec![];
+        for (&id, meter) in &mut self.meters.machines {
+            let [fuel, belt, body] = meter.unsent.each_mut().map(|unsent| {
+                let whole = unsent.floor();
+                *unsent -= whole;
+                whole as u32
+            });
+            let sled = Sled { fuel, belt, body };
+            if sled != default() {
+                used.push((id, sled));
+            }
+        }
+        // A machine that someone else simulates now starts again from the host's values.
+        let machines = &self.machines;
+        self.meters.machines.retain(|id, _| {
+            machines
+                .iter()
+                .any(|(_, _, vehicle, external)| !external && number(vehicle) == *id)
+        });
+        used
+    }
+
+    /// Tell the host what this guest's machine has used.
+    pub fn report(&mut self, session: &game_network::NetworkSession, dt: f32) {
+        for (id, used) in self.used(dt) {
+            let mut message = vec![SLED, id];
+            for value in [used.fuel, used.belt, used.body] {
+                message.extend((value.min(WHOLE) as u16).to_le_bytes());
+            }
+            if !session.send_command(message)
+                && let Some(meter) = self.meters.machines.get_mut(&id)
+            {
+                for (unsent, used) in meter.unsent.iter_mut().zip(used.parts()) {
+                    *unsent += used;
+                }
+            }
+        }
+    }
+
+    /// Collect everybody's use on the host. Returns whether anything changed.
+    pub fn collect(
+        &mut self,
+        world: &mut WorldState,
+        near: impl Fn(u64, Vec3) -> bool,
+        dt: f32,
+    ) -> bool {
+        let mut used = self.used(dt);
+        for (player, message) in std::mem::take(&mut self.reports.0) {
+            let &[id, a, b, c, d, e, f] = &message[..] else {
+                continue;
+            };
+            // The report can arrive just after its sender stepped off.
+            let at = self
+                .machines
+                .iter()
+                .find(|(_, _, vehicle, _)| number(*vehicle) == id);
+            if at.is_some_and(|(_, pose, ..)| near(player, pose.translation)) {
+                let [fuel, belt, body] =
+                    [[a, b], [c, d], [e, f]].map(|v| u32::from(u16::from_le_bytes(v)));
+                used.push((id, Sled { fuel, belt, body }));
+            }
+        }
+        let mut changed = false;
+        for (id, used) in used {
+            if let Some(sled) = world.sleds.get_mut(&id) {
+                let before = *sled;
+                sled.wear(used);
+                changed |= *sled != before;
+            }
+        }
+        changed
+    }
+}
+
+impl Meters {
+    /// What is left of a machine that this computer simulates.
+    pub(super) fn left(&self, id: u8) -> Option<[f32; 3]> {
+        self.machines.get(&id).map(|meter| meter.left)
+    }
+}

@@ -1,0 +1,81 @@
+//! The shared state of a world. The host changes it, saves it and sends it to every guest.
+//! Each module adds its own rules to `WorldState`.
+use super::{
+    camp,
+    fishing::{self, Hole, Line},
+    items::*,
+    shop,
+    upkeep::Sled,
+};
+use bevy::prelude::*;
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
+
+#[derive(Default, Clone, PartialEq, Debug, Serialize, Deserialize)]
+pub struct Member {
+    pub pack: Bag,
+    pub ack: u32,
+    pub success: bool,
+    /// Kronor.
+    #[serde(default)]
+    pub money: u32,
+    #[serde(default)]
+    pub line: Line,
+}
+impl Member {
+    /// Take a request once. It has failed until its module says otherwise.
+    pub fn accept(&mut self, request: u64) -> bool {
+        let seq = (request >> 32) as u32;
+        if seq <= self.ack {
+            return false;
+        }
+        self.ack = seq;
+        self.success = false;
+        true
+    }
+}
+
+/// The order of the fields is part of the message that guests read.
+#[derive(Resource, Clone, PartialEq, Debug, Serialize, Deserialize)]
+pub struct WorldState {
+    #[serde(default)]
+    pub holes: Vec<Hole>,
+    pub seed: u32,
+    pub next: Serial,
+    pub logs: u8,
+    pub chest: Bag,
+    pub members: BTreeMap<u64, Member>,
+    /// Machines by their number in the session.
+    #[serde(default)]
+    pub sleds: BTreeMap<u8, Sled>,
+}
+impl WorldState {
+    pub fn fresh(defs: &Catalog) -> Self {
+        let (chest, next) = camp::supplies(defs);
+        Self {
+            sleds: BTreeMap::new(),
+            holes: vec![],
+            seed: crate::wilds::DEFAULT_SEED,
+            next,
+            logs: camp::LOGS,
+            chest,
+            members: BTreeMap::new(),
+        }
+    }
+    pub fn valid(&self, defs: &Catalog) -> bool {
+        fishing::valid(self, defs)
+            && self.logs <= camp::LOGS
+            && self.sleds.len() <= game_network::CAPACITY
+            && self.sleds.values().all(Sled::valid)
+            && unique(
+                std::iter::once(&self.chest).chain(self.members.values().map(|m| &m.pack)),
+                self.next,
+            )
+            && self.chest.valid(defs, CHEST)
+            && self.members.len() <= game_network::CAPACITY
+            && self
+                .members
+                .values()
+                .all(|m| m.pack.valid(defs, PACK) && m.money <= shop::PURSE)
+    }
+}

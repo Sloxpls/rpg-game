@@ -10,7 +10,6 @@ What to do next. Finished work is in the [history](ROADMAP-HISTORY.md) and open 
 
 The owner wants a modular engine and games, so that code and assets can be reused and an AI tool only needs to read a small part of the project for one task. Each step below needs its own approval and keeps how the game plays.
 
-- [ ] **M1.10** Split the `gear` code of Winter Valley into separate fishing, sled upkeep, shop, camp and save modules with few links between them.
 - [ ] **M1.11** Split other large files where one task needs only part of them. Start with the menu and the vehicle simulation.
 - [ ] **M1.12** Add a shared asset folder that every game can use. Each game keeps its own special assets.
 - [ ] **M1.13** Move reusable parts of the sky and terrain streaming into the engine.
@@ -29,13 +28,13 @@ The owner wants a modular engine and games, so that code and assets can be reuse
 | Milestone | Outcome | Status and related work |
 | --- | --- | --- |
 | M0 | [Audit](../ENGINE_MIGRATION_PLAN.md#step-1-audit) and [boundary proposal](decisions/013-engine-boundaries.md) | Review complete. |
-| M1 | [Workspace and consumer boundaries](ROADMAP-HISTORY.md#m1-workspace-and-consumer-boundaries) | M1.01ÔÇôM1.09 verified. Each prototype runs independently and uses the common private-session code. |
+| M1 | [Workspace and consumer boundaries](ROADMAP-HISTORY.md#m1-workspace-and-consumer-boundaries) | M1.01–M1.10 verified. Each prototype runs independently and uses the common private-session code. |
 | M2 | [Physics validation](#m2-through-m5-simulation) | Extend phase 3 with measurements and missing cases. |
 | M3 | Reusable mechanics | Compare with current winter driving. Requires M2 evidence. |
 | M4 | Object definitions and characters | Build from 4, 6, 7 and 11. |
-| M5 | Terrain and traction | 6.02ÔÇô6.04 unlock 1.12. See 9 and 16 for test scenes. |
-| M6 | [Presentation and shared gameplay](#m6-through-m9-products-and-tools) | V0.1.4e verified Blender sled presentation. [Phase 10](ROADMAP-HISTORY.md#phase-10) verified the shared sky and snowmobile headlight locally. Select from 5, 7ÔÇô13 as real game slices need them. |
-| M7 | Saves and networked simulation | 14 and [MP](#phase-mp). MP.13 verified locally for seed, equipment and woodpile. MP.04 remains open before MP.09ÔÇô10. |
+| M5 | Terrain and traction | 6.02–6.04 unlock 1.12. See 9 and 16 for test scenes. |
+| M6 | [Presentation and shared gameplay](#m6-through-m9-products-and-tools) | V0.1.4e verified Blender sled presentation. [Phase 10](ROADMAP-HISTORY.md#phase-10) verified the shared sky and snowmobile headlight locally. Select from 5, 7–13 as real game slices need them. |
+| M7 | Saves and networked simulation | 14 and [MP](#phase-mp). MP.13 verified locally for seed, equipment and woodpile. MP.04 remains open before MP.09–10. |
 | M8 | [Independent game slices](#game-directions) | Winter Valley 0.1 verified locally. Design approval required for each slice. |
 | M9 | Optimization and tooling | 2, 5.28, 15 and 16. Measure throughout development. |
 
@@ -46,14 +45,14 @@ The owner wants a modular engine and games, so that code and assets can be reuse
 - [ ] **M3.01** Compare a contact-based chassis against the sandbox on a fixed route. Measure acceleration, braking, hill climbing, flight, landing and response to a shifted load. Keep the existing driving test available for comparison.
 - [ ] **M3.02** Demonstrate a second assembly reusing suspension and contact behavior with different geometry and tuning. Check reaction forces and grip limits.
 - [ ] **M4.01** Load and validate a versioned object profile. Reject malformed content and invalid references. Spawn two instances with independent runtime state.
-- [ ] **M4.02** Exercise interaction, mount, dismount and a rider or cargo mass change. Verify the effect on motion and restore on removal. Reuse 11.01ÔÇô11.12 where applicable.
-- [ ] **M5.01** Complete matching terrain geometry and collision in 6.02ÔÇô6.04, then revisit camera clipping in 1.12. Test the same slope and ridge from both directions.
+- [ ] **M4.02** Exercise interaction, mount, dismount and a rider or cargo mass change. Verify the effect on motion and restore on removal. Reuse 11.01–11.12 where applicable.
+- [ ] **M5.01** Complete matching terrain geometry and collision in 6.02–6.04, then revisit camera clipping in 1.12. Test the same slope and ridge from both directions.
 - [ ] **M5.02** Compare snow, ice and hard ground on the same route. Measure slip and stopping distance. Bound any sinkage prototype and verify the visual surface follows physical state.
 
 ## M6 through M9 products and tools
 
 - [ ] **M6.01** Exercise common input, rendering and positional audio in both consumers. Use one concrete action or item transaction in each before extracting shared gameplay. Keep game rules local.
-- [ ] **M7.01** Verify round-trip saves, format migration and recovery from corrupt data with stable IDs. Build on 14.01ÔÇô14.12. The local host owns world saves.
+- [ ] **M7.01** Verify round-trip saves, format migration and recovery from corrupt data with stable IDs. Build on 14.01–14.12. The local host owns world saves.
 - [ ] **M7.02** Extend the [walking prototype](#phase-mp) to replicated props and vehicles after MP.04. Run a headless host with two clients under simulated delay and loss. Verify authority, late join and ownership changes. Keep offline singleplayer independent.
 - [ ] **M8.01** After design approval, demonstrate the [fantasy RPG slice](#fantasy-rpg) without adding RPG rules to the engine.
 - [ ] **M8.02** After design approval, demonstrate the [snowmobile slice](#snowmobile-game) without introducing fishing or trade rules into the engine.
@@ -61,7 +60,7 @@ The owner wants a modular engine and games, so that code and assets can be reuse
 
 ## Phase MP
 
-Part of M7. Keep singleplayer offline and simulation on the local host. The prototype uses Iroh with optional relaying. Verify the [cross-network and clipboard checks](DEVELOPMENT.md#network-verification) before MP.09ÔÇô10. Confirm relay terms before release. The owner reports a working internet session and the forced public-relay test passes. The path type between two networks was not recorded, so MP.04 stays open.
+Part of M7. Keep singleplayer offline and simulation on the local host. The prototype uses Iroh with optional relaying. Verify the [cross-network and clipboard checks](DEVELOPMENT.md#network-verification) before MP.09–10. Confirm relay terms before release. The owner reports a working internet session and the forced public-relay test passes. The path type between two networks was not recorded, so MP.04 stays open.
 
 - [ ] **MP.04** Copy and paste a self-contained invitation with a temporary token. Test direct and relayed connections across networks without router changes. Reject malformed, expired or revoked invitations. Never export private keys or log tokens.
 - [ ] **MP.09** Replicate physics objects and collisions. Compare both clients after impacts.
@@ -83,7 +82,7 @@ Mount, cross a hill, lose and recover grip on ice, reach a lake, fish, carry the
 
 ## Performance targets to validate
 
-Use an optimized build on the Ryzen 9 7900X, RTX 3060 12 GB and 32 GB RAM at 3440 ├ù 1440. Record the scene, settings and build for every comparison.
+Use an optimized build on the Ryzen 9 7900X, RTX 3060 12 GB and 32 GB RAM at 3440 × 1440. Record the scene, settings and build for every comparison.
 
 | Metric | Proposed target |
 | --- | --- |

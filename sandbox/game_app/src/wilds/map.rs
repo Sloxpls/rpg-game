@@ -232,7 +232,7 @@ pub(super) fn update(
     keys: Res<ButtonInput<KeyCode>>,
     time: Res<Time>,
     (mut atlas, mut images): (ResMut<Atlas>, ResMut<Assets<Image>>),
-    camp: Option<Res<crate::gear::model::Camp>>,
+    state: Option<Res<crate::gear::world::WorldState>>,
     players: Query<(&Transform, Has<CameraTarget>), With<Player>>,
     #[cfg(feature = "debug-tools")] debug: Option<Res<game_app::debug_input::DebugControls>>,
 ) {
@@ -257,7 +257,7 @@ pub(super) fn update(
     let here = pose.translation.xz();
     let key = sector(here + Vec2::splat(SIDE as f32 / 2.));
     let centre = (key * SIDE).as_vec2();
-    let seed = camp.map_or(DEFAULT_SEED, |c| c.seed);
+    let seed = state.map_or(DEFAULT_SEED, |c| c.seed);
     if atlas.origin != Some((seed, key)) {
         atlas.base = chart(seed, centre);
         atlas.origin = Some((seed, key));

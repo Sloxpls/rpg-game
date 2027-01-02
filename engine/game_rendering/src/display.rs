@@ -31,7 +31,7 @@ impl Mode {
 #[derive(Deserialize, Resource, Clone)]
 #[serde(deny_unknown_fields)]
 pub struct Settings {
-    title: String,
+    pub title: String,
     width: u32,
     height: u32,
     mode: Mode,

@@ -1,0 +1,226 @@
+//! Fuel, drive belt and damage of snowmobiles. The driver's computer measures the use, because
+//! it simulates the machine. The host keeps the values, saves them and decides about repairs.
+use super::{action::*, items::*, places::*, world::*};
+use bevy::prelude::*;
+use serde::{Deserialize, Serialize};
+
+mod meters;
+pub(super) mod view;
+pub(super) use meters::{Garage, Meters, measure};
+
+pub const CAN: Item = 6;
+pub const BELT: Item = 7;
+pub const KIT: Item = 8;
+/// Belt and body are stored in hundredths of a percent.
+pub const WHOLE: u32 = 10_000;
+/// Millilitres in one percent of a fuel can.
+const CAN_PART: u32 = 50;
+/// A field repair restores half of the body.
+const KIT_REPAIRS: u32 = WHOLE / 2;
+/// A single report can never claim more than this. Fuel and belt last far longer in practice.
+const MOST: Sled = Sled {
+    fuel: 200,
+    belt: 500,
+    body: WHOLE,
+};
+/// How close a player must be to a machine, in metres.
+const REACH: f32 = 2.5;
+
+#[derive(Resource, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Tuning {
+    pub tank: u32,
+    idle: f32,
+    full: f32,
+    belt_minutes: f32,
+    spin_wear: f32,
+    knock: f32,
+    harm: f32,
+    weak: f32,
+    limp: f32,
+}
+
+impl Tuning {
+    pub fn load(path: &str) -> Result<Self, String> {
+        let tuning: Self = game_core::read_ron(path)?;
+        tuning.validate().map_err(|e| format!("{path}: {e}"))?;
+        Ok(tuning)
+    }
+
+    fn validate(&self) -> Result<(), String> {
+        for (name, value, min, max) in [
+            ("tank", self.tank as f32, 100., 100_000.),
+            ("idle", self.idle, 0., 10_000.),
+            ("full", self.full, self.idle.max(0.), 10_000.),
+            ("belt_minutes", self.belt_minutes, 1., 10_000.),
+            ("spin_wear", self.spin_wear, 0., 10.),
+            ("knock", self.knock, 1., 100.),
+            ("harm", self.harm, 0., 100.),
+            ("weak", self.weak, 1., 100.),
+            ("limp", self.limp, 0., 1.),
+        ] {
+            if !(min..=max).contains(&value) {
+                return Err(format!("{name} must be in {min}..={max}"));
+            }
+        }
+        Ok(())
+    }
+
+    pub fn new_sled(&self) -> Sled {
+        Sled {
+            fuel: self.tank,
+            belt: WHOLE,
+            body: WHOLE,
+        }
+    }
+
+    /// Fuel, belt and body used up in a moment of driving.
+    fn usage(&self, throttle: f32, belt_speed: f32, slip: f32, knock: f32, dt: f32) -> [f32; 3] {
+        let load = throttle.abs().min(1.);
+        // Most of the fuel follows the engine's work, some just its throttle.
+        let work = load * (0.4 + 0.6 * (belt_speed.abs() / 20.).min(1.));
+        let fuel = (self.idle + (self.full - self.idle) * work) * dt / 60.;
+        let belt = load * (1. + slip.abs() * self.spin_wear) * dt / (self.belt_minutes * 60.);
+        let body = (knock - self.knock).max(0.) * self.harm / 100.;
+        [fuel, belt * WHOLE as f32, body * WHOLE as f32]
+    }
+
+    /// Share of the engine's pull that is missing.
+    fn weakness(&self, left: [f32; 3]) -> f32 {
+        if left[0] <= 0. || left[1] <= 0. {
+            return 1.;
+        }
+        let health = (left[2] / WHOLE as f32 * 100. / self.weak).clamp(0., 1.);
+        (1. - self.limp) * (1. - health)
+    }
+}
+
+impl Default for Tuning {
+    fn default() -> Self {
+        ron::from_str(include_str!("../../../../config/upkeep.ron")).expect("shipped settings")
+    }
+}
+
+/// What is left of a machine: millilitres of fuel, belt and body.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Sled {
+    pub fuel: u32,
+    pub belt: u32,
+    pub body: u32,
+}
+
+impl Sled {
+    pub fn valid(&self) -> bool {
+        self.fuel <= 100_000 && self.belt <= WHOLE && self.body <= WHOLE
+    }
+
+    fn parts(&self) -> [f32; 3] {
+        [self.fuel as f32, self.belt as f32, self.body as f32]
+    }
+
+    fn wear(&mut self, used: Sled) {
+        self.fuel = self.fuel.saturating_sub(used.fuel.min(MOST.fuel));
+        self.belt = self.belt.saturating_sub(used.belt.min(MOST.belt));
+        self.body = self.body.saturating_sub(used.body.min(MOST.body));
+    }
+
+    /// Use one carried item on this machine. Returns what remains of the item's condition.
+    fn apply(&mut self, unit: Instance, tank: u32) -> Option<u8> {
+        match unit.kind {
+            CAN => {
+                let poured = tank
+                    .saturating_sub(self.fuel)
+                    .min(u32::from(unit.condition) * CAN_PART);
+                self.fuel += poured;
+                // A can stays, full or empty. The camp fills it again.
+                (poured > 0).then(|| unit.condition - poured.div_ceil(CAN_PART) as u8)
+            }
+            BELT if self.belt < WHOLE * 9 / 10 && unit.condition > 0 => {
+                self.belt = WHOLE * u32::from(unit.condition) / 100;
+                Some(0)
+            }
+            KIT if self.body < WHOLE && unit.condition > 0 => {
+                self.body = (self.body + KIT_REPAIRS).min(WHOLE);
+                Some(0)
+            }
+            _ => None,
+        }
+    }
+}
+
+impl WorldState {
+    /// Service a machine at the camp or use a carried item on it. Only call on the host, with
+    /// the machine within reach of the player.
+    pub fn repair(
+        &mut self,
+        tuning: &Tuning,
+        player: u64,
+        at: Vec3,
+        request: u64,
+        machine: Option<u8>,
+    ) -> bool {
+        let Some(m) = self.members.get_mut(&player) else {
+            return false;
+        };
+        if !m.accept(request) {
+            return false;
+        }
+        let sled = machine.and_then(|id| self.sleds.get_mut(&id));
+        m.success = if request as u8 == SERVICE {
+            let mut changed = false;
+            if target(at) == Some(Target::Service) {
+                for can in m.pack.0.values_mut().filter(|u| u.kind == CAN) {
+                    changed |= can.condition < 100;
+                    can.condition = 100;
+                }
+                if let Some(sled) = sled {
+                    changed |= *sled != tuning.new_sled();
+                    *sled = tuning.new_sled();
+                }
+            }
+            changed
+        } else {
+            let id = (request as u32) >> 8;
+            let unit = m.pack.0.get(&id).copied();
+            match unit
+                .zip(sled)
+                .map(|(u, sled)| (u, sled.apply(u, tuning.tank)))
+            {
+                Some((unit, Some(left))) => {
+                    if unit.kind == CAN {
+                        m.pack.0.get_mut(&id).unwrap().condition = left;
+                    } else {
+                        m.pack.0.remove(&id);
+                    }
+                    true
+                }
+                _ => false,
+            }
+        };
+        m.success
+    }
+}
+
+/// Tell the player what came of a refill or a repair.
+pub(super) fn reply(m: &Member, op: u8) -> &'static str {
+    match (m.success, op) {
+        (true, SERVICE) => "Refuelled and repaired",
+        (true, _) => "Done",
+        (false, SERVICE) => "Nothing to fix. Park the sled closer",
+        (false, _) => "Not needed, empty or too far from a sled",
+    }
+}
+
+/// What using the selected item does to a machine within reach.
+pub(super) fn verb(kind: Item) -> Option<&'static str> {
+    match kind {
+        CAN => Some("Pour fuel"),
+        BELT => Some("Replace drive belt"),
+        KIT => Some("Repair"),
+        _ => None,
+    }
+}
+
+#[cfg(test)]
+mod tests;

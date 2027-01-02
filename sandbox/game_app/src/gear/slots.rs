@@ -1,5 +1,5 @@
 //! The host owns slot assignments. A gesture names a serial, never a client-supplied item.
-use super::model::*;
+use super::items::*;
 
 impl Bag {
     fn count(&self, slot: u8) -> usize {
@@ -25,6 +25,13 @@ impl Bag {
         } else {
             None
         }
+    }
+    /// Why a stack cannot change places with the one in slot `to` of another bag.
+    pub(super) fn swap_refusal(&self, dst: &Bag, limit: u32, id: Serial, to: u8) -> Option<String> {
+        let grams = self.slot_grams(self.0.get(&id)?.slot);
+        let room = u64::from(limit) + dst.slot_grams(to % SLOTS);
+        let room = room.saturating_sub(dst.grams());
+        (grams > room).then(|| too_heavy(grams, room))
     }
     pub fn first(&self, slot: u8) -> Option<(Serial, Instance)> {
         self.0
@@ -80,41 +87,6 @@ impl Bag {
 fn too_heavy(grams: u64, room: u64) -> String {
     let [grams, room] = [grams, room].map(|g| g as f32 / 1000.);
     format!("Too heavy. That weighs {grams:.2} kg and there is room for {room:.2} kg")
-}
-impl Camp {
-    /// Why the host refused to move an item, as far as this player can see.
-    pub(super) fn explain(&self, defs: &Catalog, m: &Member, op: u32) -> String {
-        let id = op >> 8;
-        let add = |bag: &Bag, limit, unit: Option<(Item, u32)>| {
-            unit.and_then(|(kind, grams)| bag.refusal(defs, limit, kind, grams))
-        };
-        let plain = |kind: Item| Some((kind, defs.0.get(&kind)?.grams));
-        let held = |bag: &Bag| bag.0.get(&id).map(|u| (u.kind, u.grams));
-        let reason = match op as u8 {
-            1 if self.logs == 0 => Some("The woodpile is empty".into()),
-            1 => add(&m.pack, PACK, plain(WOOD)),
-            2 => add(&self.chest, CHEST, held(&m.pack)),
-            3 => add(&m.pack, PACK, held(&self.chest)),
-            BUY => add(&m.pack, PACK, Item::try_from(id).ok().and_then(plain)),
-            code @ 8..152 => {
-                let (from_chest, to) = (code - 8 >= 72, (code - 8) % 72);
-                let (src, dst, limit) = if from_chest {
-                    (&self.chest, &m.pack, PACK)
-                } else {
-                    (&m.pack, &self.chest, CHEST)
-                };
-                // Whole stacks change places.
-                src.0.get(&id).and_then(|u| {
-                    let grams = src.slot_grams(u.slot);
-                    let room = u64::from(limit) + dst.slot_grams(to % SLOTS);
-                    let room = room.saturating_sub(dst.grams());
-                    (grams > room).then(|| too_heavy(grams, room))
-                })
-            }
-            _ => None,
-        };
-        reason.unwrap_or_else(|| "Out of reach, or someone else was first".into())
-    }
 }
 fn move_stack(src: &mut Bag, dst: &mut Bag, from: u8, to: u8) {
     let mut group = Vec::new();

@@ -1,4 +1,4 @@
-﻿mod audio_controls;
+mod audio_controls;
 mod cursor;
 #[cfg(feature = "debug-tools")]
 mod debug;
@@ -51,8 +51,8 @@ fn build_app(visible: bool) -> Result<App, String> {
     let settings = display::Settings::load("config/window.ron")
         .map_err(|e| context("game_app", "config/window.ron", e))?;
     let mut app = build_area(visible, settings, "assets", "wilderness")?;
-    app.insert_resource(gear::model::Catalog::load("content/items.ron")?)
-        .insert_resource(gear::sled::Tuning::load("config/upkeep.ron")?)
+    app.insert_resource(gear::items::Catalog::load("content/items.ron")?)
+        .insert_resource(gear::upkeep::Tuning::load("config/upkeep.ron")?)
         .add_plugins((menu::MenuPlugin, gear::GearPlugin));
     Ok(app)
 }
@@ -72,7 +72,7 @@ fn build_with_assets(
 }
 
 fn build_area(
-    _visible: bool,
+    visible: bool,
     settings: display::Settings,
     asset_root: &str,
     id: &str,
@@ -137,7 +137,7 @@ fn build_area(
             .before(game_core::ReadActions),
     )
     .insert_resource(area)
-    .add_plugins((plugins, display))
+    .add_plugins((plugins.set(display.window(visible)), display))
     .add_plugins((
         AudioEnginePlugin,
         WorldPlugin,
@@ -200,4 +200,3 @@ mod material_probe;
 
 #[cfg(test)]
 mod tests;
-

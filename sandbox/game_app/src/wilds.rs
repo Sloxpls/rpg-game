@@ -98,7 +98,7 @@ fn retain(active: &mut HashMap<IVec2, Entity>, wanted: &HashSet<IVec2>, commands
 fn stream(
     mut commands: Commands,
     mut world: ResMut<Stream>,
-    camp: Option<Res<crate::gear::model::Camp>>,
+    state: Option<Res<crate::gear::world::WorldState>>,
     (trails, file): (
         Option<Res<trail::Trails>>,
         Option<Res<crate::gear::WorldFile>>,
@@ -107,7 +107,7 @@ fn stream(
     players: Query<(&Transform, Has<CameraTarget>), With<Player>>,
 ) {
     let mut trails = trails.map(|trails| trails.clone());
-    let seed = camp.map_or(DEFAULT_SEED, |c| c.seed);
+    let seed = state.map_or(DEFAULT_SEED, |c| c.seed);
     if world.seed != Some(seed) {
         world.seed = Some(seed);
         let fresh = trail::Trails::new(seed);
