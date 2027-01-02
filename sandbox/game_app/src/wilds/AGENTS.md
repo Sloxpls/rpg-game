@@ -12,7 +12,7 @@ Run a filter with `cargo test --locked -p game_app --bin game_app <filter>`.
 | Lakes and fishing spots | `app/wilds/lakes.rs` | `lakes` |
 | Villages | `app/wilds/village.rs` for placement and names, `village/house.rs` for buildings, `village/keeper.rs` for NPCs, decisions 020 and 024 | `village` |
 | Marked snowmobile routes | `app/wilds/routes.rs`, `app/wilds/village.rs`, decision 026 | `wilds::routes` |
-| Reindeer | `app/wilds/wildlife.rs` | `wilds::wildlife` |
+| Reindeer | `app/wilds/wildlife.rs` for herds and movement, `wildlife/animation.rs` for gait and joints | `wilds::wildlife` |
 | Persisted snow | `app/wilds/save.rs`, decision 016 | `wilds::save` |
 
 Read `app/wilds.rs` for registration and chunk lifecycle. When changing a surface, check both collision and visible geometry against the same seed. For a visual change alone keep physics untouched.
