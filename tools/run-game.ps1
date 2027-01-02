@@ -2,6 +2,11 @@
 $ErrorActionPreference = 'Stop'
 Push-Location (Split-Path -Parent $PSScriptRoot)
 try {
+    # The same download folder as the portal. Switching between two makes Cargo rebuild everything.
+    $localCache = Join-Path $PWD 'target/cargo-home'
+    if (!$env:CARGO_HOME -and (Test-Path -LiteralPath (Join-Path $localCache 'registry'))) {
+        $env:CARGO_HOME = $localCache
+    }
     cargo build --profile play --locked -p game_app
     if ($LASTEXITCODE) { throw 'Build failed' }
     $target = (cargo metadata --no-deps --format-version 1 --locked | ConvertFrom-Json).target_directory
