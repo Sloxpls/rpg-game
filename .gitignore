@@ -5,3 +5,5 @@
 
 # Local audio backups
 *.wav.backup
+
+/config/audio.ron
