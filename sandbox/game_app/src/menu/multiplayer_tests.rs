@@ -52,6 +52,16 @@ fn tap(app: &mut App, key: KeyCode) {
         .reset_all();
     app.update();
 }
+/// Answer the question that Esc asks.
+fn leave(app: &mut App) {
+    tap(app, KeyCode::Escape);
+    assert_eq!(
+        *app.world().resource::<State<Phase>>().get(),
+        Phase::Sandbox
+    );
+    tap(app, KeyCode::ArrowDown);
+    tap(app, KeyCode::Enter);
+}
 fn poses(app: &mut App) -> Vec<(u64, Vec3, bool, bool)> {
     let world = app.world_mut();
     let mut players: Vec<_> = world
@@ -430,7 +440,7 @@ fn multiplayer_walkers_share_authoritative_world_and_keep_independent_cameras() 
                 && !camp.chest.0.contains_key(&2)
         })
     });
-    tap(&mut guest, KeyCode::Escape);
+    leave(&mut guest);
     until(&mut host, &mut guest, |h, _| poses(h).len() == 1);
     assert!(guest.world().get_resource::<NetworkPlay>().is_none());
     assert_eq!(
@@ -449,7 +459,7 @@ fn multiplayer_walkers_share_authoritative_world_and_keep_independent_cameras() 
             .count(),
         0
     );
-    tap(&mut host, KeyCode::Escape);
+    leave(&mut host);
     assert!(host.world().resource::<Selection>().session.is_none());
 }
 
@@ -583,7 +593,7 @@ fn each_driver_simulates_its_own_machine_across_a_slow_connection() {
     for _ in 0..100 {
         tick(&mut host, &mut guest);
     }
-    tap(&mut guest, KeyCode::Escape);
+    leave(&mut guest);
     until(&mut host, &mut guest, |h, _| poses(h).len() == 1);
     tick(&mut host, &mut guest);
     let parked = machines(&mut host);
@@ -632,11 +642,11 @@ fn returning_profile_restores_gear_after_host_restart() {
         (host, guest, id)
     };
     let stop = |mut h: App, mut g: App| {
-        tap(&mut g, KeyCode::Escape);
+        leave(&mut g);
         until(&mut h, &mut g, |h, _| {
             h.world().resource::<WorldState>().members.len() == 1
         });
-        tap(&mut h, KeyCode::Escape);
+        leave(&mut h);
     };
     let (mut h, mut g, id) = start("alice.key");
     until(&mut h, &mut g, |_, g| !poses(g)[1].3);
@@ -944,9 +954,12 @@ fn pressed_snow_is_shared_reaches_late_guests_and_survives_a_restart() {
         g.update();
         !pressed_snow(h).is_empty() && pressed_snow(h) == pressed_snow(late)
     });
-    let snow = pressed_snow(&h);
     drop((g, late));
+    // Machines still settle behind the question, so compare with the snow at the moment of leaving.
     tap(&mut h, KeyCode::Escape);
+    tap(&mut h, KeyCode::ArrowDown);
+    let snow = pressed_snow(&h);
+    tap(&mut h, KeyCode::Enter);
     assert!(h.world().resource::<Selection>().session.is_none());
 
     let (h, g) = connect_pair(open("server"), open("client"));
@@ -1009,9 +1022,9 @@ fn fuel_and_wear_follow_the_driver_and_stay_with_each_owner() {
     }
     assert!(poses(&mut g)[1].1.distance(at) < 0.3);
     guest_drive(&mut g, 0.);
-    tap(&mut g, KeyCode::Escape);
+    leave(&mut g);
     until(&mut h, &mut g, |h, _| poses(h).len() == 1);
-    tap(&mut h, KeyCode::Escape);
+    leave(&mut h);
 
     // The worn machine waits for its owner, and the host's own is still nearly new.
     let (mut h, mut g) = start();
@@ -1025,8 +1038,8 @@ fn fuel_and_wear_follow_the_driver_and_stay_with_each_owner() {
         .unwrap()
         .1;
     assert!(other.fuel > new.fuel * 9 / 10 && other.body == WHOLE);
-    tap(&mut g, KeyCode::Escape);
-    tap(&mut h, KeyCode::Escape);
+    leave(&mut g);
+    leave(&mut h);
     drop((h, g));
     std::fs::remove_dir_all(dir).unwrap();
 }
@@ -1077,7 +1090,7 @@ fn rejoining_a_running_game_never_adds_a_machine() {
         }
         let burnt = fuel(&h);
         if round < 2 {
-            tap(&mut g, KeyCode::Escape);
+            leave(&mut g);
         }
         drop(g);
         g = guest();

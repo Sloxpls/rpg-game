@@ -83,12 +83,96 @@ fn menu_routes_and_recreates_one_player() {
         tap(&mut app, KeyCode::Escape);
         tap(&mut app, KeyCode::Enter);
         assert_eq!(players(&mut app), 1);
+        // Esc only asks. Esc again or Enter goes back to the game.
+        for resume in [KeyCode::Escape, KeyCode::Enter] {
+            tap(&mut app, KeyCode::Escape);
+            assert!(app.world().resource::<Pause>().open());
+            assert_eq!(players(&mut app), 1);
+            tap(&mut app, resume);
+            assert!(!app.world().resource::<Pause>().open());
+            assert_eq!(players(&mut app), 1);
+        }
         tap(&mut app, KeyCode::Escape);
+        tap(&mut app, KeyCode::ArrowDown);
+        tap(&mut app, KeyCode::Enter);
+        assert!(!app.world().resource::<Pause>().open());
         assert_eq!(players(&mut app), 0);
     }
     tap(&mut app, KeyCode::ArrowUp);
     tap(&mut app, KeyCode::Enter);
     assert_eq!(app.should_exit(), Some(AppExit::Success));
+}
+
+#[test]
+fn no_input_reaches_the_game_behind_the_question() {
+    use bevy::state::app::StatesPlugin;
+    #[derive(Resource, Default)]
+    struct Presses(u32);
+    let mut app = App::new();
+    app.add_plugins((MinimalPlugins, StatesPlugin))
+        .init_resource::<ButtonInput<KeyCode>>()
+        .init_resource::<ButtonInput<MouseButton>>()
+        .init_resource::<Actions>()
+        .init_resource::<RideActions>()
+        .init_resource::<Presses>()
+        .add_plugins(MenuPlugin)
+        .add_systems(
+            PreUpdate,
+            (|mut actions: ResMut<Actions>| actions.drive = 1.).in_set(ReadActions),
+        )
+        .add_systems(
+            Update,
+            |keys: Res<ButtonInput<KeyCode>>,
+             mouse: Res<ButtonInput<MouseButton>>,
+             mut presses: ResMut<Presses>| {
+                presses.0 += keys.get_just_pressed().len() as u32;
+                presses.0 += mouse.get_just_pressed().len() as u32;
+            },
+        );
+    app.world_mut()
+        .resource_mut::<NextState<Phase>>()
+        .set(Phase::Sandbox);
+    app.update();
+    app.update();
+    assert_eq!(app.world().resource::<Actions>().drive, 1.);
+    // A held key repeats, which must not answer the question.
+    for _ in 0..3 {
+        app.world_mut()
+            .resource_mut::<ButtonInput<KeyCode>>()
+            .press(KeyCode::Escape);
+        app.update();
+        assert!(app.world().resource::<Pause>().open());
+    }
+    app.world_mut()
+        .resource_mut::<ButtonInput<KeyCode>>()
+        .press(KeyCode::KeyF);
+    app.world_mut()
+        .resource_mut::<ButtonInput<MouseButton>>()
+        .press(MouseButton::Left);
+    app.update();
+    assert_eq!(app.world().resource::<Presses>().0, 0);
+    assert_eq!(app.world().resource::<Actions>().drive, 0.);
+    // The third choice closes the game.
+    for key in [KeyCode::ArrowUp, KeyCode::Enter] {
+        assert_eq!(app.should_exit(), None);
+        app.world_mut()
+            .resource_mut::<ButtonInput<KeyCode>>()
+            .press(key);
+        app.update();
+    }
+    assert_eq!(app.should_exit(), Some(AppExit::Success));
+}
+
+#[test]
+fn host_guest_and_solo_get_their_own_question() {
+    let net = |authoritative| NetworkPlay {
+        local_id: 1,
+        authoritative,
+    };
+    let middle = |net: Option<&NetworkPlay>| pause::question(net).1[1];
+    assert_eq!(middle(None), "Main Menu");
+    assert_eq!(middle(Some(&net(true))), "End Game");
+    assert_eq!(middle(Some(&net(false))), "Disconnect");
 }
 
 #[test]

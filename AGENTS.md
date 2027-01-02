@@ -32,7 +32,7 @@ Find the task below and open those files first. Then follow imports as needed. D
 | Snowmobile and rider looks | `app/avatar.rs`, `app/avatar/sled.rs`, `app/avatar/sled/model.rs` | `-p game_app --lib avatar` |
 | Engine sound and volume | `app/snowmobile_audio.rs`, `app/audio_controls.rs`, `engine/game_audio/src/`, `config/audio.ron`, [audio guide](docs/SPITFIRE_AUDIO.md) | `-p game_app --lib audio` |
 | Keys and camera | `config/controls.ron`, `app/controls.rs`, `config/camera.ron`, `engine/game_camera/src/lib.rs` | `-p game_app --lib controls`, `-p game_camera` |
-| Menu and lobby | `app/menu.rs`, `app/menu/lobby.rs` (session, status texts), looks in `app/menu/view.rs` | `menu` |
+| Menu and lobby | `app/menu.rs`, `app/menu/lobby.rs` (session, status texts), `app/menu/pause.rs` (Esc during play), looks in `app/menu/view.rs` | `menu` |
 | Multiplayer | `app/multiplayer.rs`, `app/multiplayer/vehicles.rs`, `app/multiplayer/track.rs`, decision 015 | `multiplayer` |
 | Transport and invitations | `shared/game_network/src/` | `-p game_network` |
 | Window and graphics settings | `engine/game_rendering/src/display.rs`, `config/window.ron` | `-p game_rendering` |

@@ -27,6 +27,25 @@ fn label(value: &str, size: f32, color: Color) -> impl Bundle {
     )
 }
 
+fn button(i: usize, name: &str) -> impl Bundle {
+    (
+        Choice(i),
+        RelativeCursorPosition::default(),
+        Node {
+            width: px(340),
+            max_width: percent(90),
+            height: px(48),
+            align_items: AlignItems::Center,
+            padding: UiRect::horizontal(px(20)),
+            border: UiRect::left(px(4)),
+            ..default()
+        },
+        BorderColor::all(NORMAL),
+        BackgroundColor(NORMAL),
+        children![(MenuText::Button(i), label(name, 20., Color::WHITE))],
+    )
+}
+
 pub(super) fn open(mut commands: Commands) {
     commands
         .spawn((
@@ -53,22 +72,7 @@ pub(super) fn open(mut commands: Commands) {
                 },
             ));
             for (i, name) in OPTIONS.iter().enumerate() {
-                root.spawn((
-                    Choice(i),
-                    RelativeCursorPosition::default(),
-                    Node {
-                        width: px(340),
-                        max_width: percent(90),
-                        height: px(48),
-                        align_items: AlignItems::Center,
-                        padding: UiRect::horizontal(px(20)),
-                        border: UiRect::left(px(4)),
-                        ..default()
-                    },
-                    BorderColor::all(NORMAL),
-                    BackgroundColor(NORMAL),
-                    children![(MenuText::Button(i), label(name, 20., Color::WHITE))],
-                ));
+                root.spawn(button(i, name));
             }
             root.spawn((
                 MenuText::Hint,
@@ -109,12 +113,74 @@ pub(super) fn draw(
         if node.display != display {
             node.display = display;
         }
-        let active = choice.0 == s.index;
-        bg.set_if_neq(BackgroundColor(if active {
-            Color::srgb(0.12, 0.34, 0.5)
-        } else {
-            NORMAL
-        }));
-        border.set_if_neq(BorderColor::all(if active { ICE } else { NORMAL }));
+        mark(choice.0 == s.index, &mut bg, &mut border);
     }
+}
+
+fn mark(active: bool, bg: &mut Mut<BackgroundColor>, border: &mut Mut<BorderColor>) {
+    bg.set_if_neq(BackgroundColor(if active {
+        Color::srgb(0.12, 0.34, 0.5)
+    } else {
+        NORMAL
+    }));
+    border.set_if_neq(BorderColor::all(if active { ICE } else { NORMAL }));
+}
+
+/// The question over the game.
+#[derive(Component)]
+pub(super) struct Question;
+
+pub(super) fn ask(
+    mut commands: Commands,
+    pause: Res<Pause>,
+    net: Option<Res<NetworkPlay>>,
+    shown: Query<Entity, With<Question>>,
+    mut buttons: Query<(&Choice, &mut BackgroundColor, &mut BorderColor)>,
+) {
+    let Some(index) = pause.marked() else {
+        for question in &shown {
+            commands.entity(question).despawn();
+        }
+        return;
+    };
+    for (choice, mut bg, mut border) in &mut buttons {
+        mark(choice.0 == index, &mut bg, &mut border);
+    }
+    if !shown.is_empty() {
+        return;
+    }
+    let (about, options) = pause::question(net.as_deref());
+    commands
+        .spawn((
+            Question,
+            DespawnOnExit(Phase::Sandbox),
+            // Above the map, the backpack and its tooltip.
+            GlobalZIndex(200),
+            Node {
+                position_type: PositionType::Absolute,
+                width: percent(100),
+                height: percent(100),
+                flex_direction: FlexDirection::Column,
+                align_items: AlignItems::Center,
+                justify_content: JustifyContent::Center,
+                row_gap: px(10),
+                ..default()
+            },
+            BackgroundColor(DARK.with_alpha(0.82)),
+        ))
+        .with_children(|root| {
+            // With the text on top, the released cursor appears over Resume, in the middle.
+            root.spawn(label("Leave the game?", 42., Color::WHITE));
+            root.spawn((
+                label(about, 17., ICE),
+                Node {
+                    margin: UiRect::bottom(px(14)),
+                    max_width: percent(90),
+                    ..default()
+                },
+            ));
+            for (i, name) in options.into_iter().enumerate() {
+                root.spawn(button(i, name));
+            }
+        });
 }

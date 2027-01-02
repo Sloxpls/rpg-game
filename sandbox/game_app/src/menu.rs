@@ -12,6 +12,7 @@ use view::Choice;
 mod lobby;
 #[cfg(test)]
 mod multiplayer_tests;
+mod pause;
 #[cfg(all(test, feature = "debug-tools"))]
 mod probe;
 #[cfg(test)]
@@ -20,6 +21,7 @@ mod view;
 #[cfg(test)]
 use lobby::PROTOCOL;
 pub(super) use lobby::Selection;
+pub(super) use pause::Pause;
 #[cfg(all(test, feature = "debug-tools"))]
 pub(super) use probe::add_pointer_test;
 
@@ -30,9 +32,15 @@ impl Plugin for MenuPlugin {
         app.insert_state(Phase::Menu)
             .add_plugins(crate::audio_controls::AudioControlsPlugin)
             .init_resource::<Selection>()
+            .init_resource::<Pause>()
             .insert_resource(StartMode::Menu)
             .init_resource::<Clipboard>()
-            .configure_sets(PreUpdate, ReadActions.run_if(not(in_state(Phase::Menu))))
+            .configure_sets(
+                PreUpdate,
+                ReadActions
+                    .run_if(not(in_state(Phase::Menu)))
+                    .run_if(not(pause::open)),
+            )
             .add_systems(
                 OnEnter(Phase::Menu),
                 (view::open, reset, enter_start_mode).chain(),
@@ -40,15 +48,19 @@ impl Plugin for MenuPlugin {
             .add_plugins(crate::multiplayer::MultiplayerPlugin)
             .add_systems(
                 PreUpdate,
-                leave_game
+                pause::control
                     .after(bevy::input::InputSystems)
                     .before(ReadActions)
                     .run_if(in_state(Phase::Sandbox)),
             )
             .add_systems(
                 Update,
-                (navigate, view::draw).chain().run_if(in_state(Phase::Menu)),
-            );
+                (
+                    (navigate, view::draw).chain().run_if(in_state(Phase::Menu)),
+                    view::ask.run_if(in_state(Phase::Sandbox)),
+                ),
+            )
+            .add_systems(OnExit(Phase::Sandbox), pause::close);
     }
 }
 
@@ -62,21 +74,6 @@ fn enter_start_mode(
         StartMode::Singleplayer => next.set(Phase::Sandbox),
         StartMode::Host => selection.host(),
         StartMode::Join => selection.show(Screen::Join),
-    }
-}
-
-fn leave_game(
-    inventory: Option<Res<crate::gear::Panel>>,
-    keys: Res<ButtonInput<KeyCode>>,
-    mut next: ResMut<NextState<Phase>>,
-    #[cfg(feature = "debug-tools")] debug: Option<Res<game_app::debug_input::DebugControls>>,
-) {
-    #[cfg(feature = "debug-tools")]
-    if debug.is_some_and(|d| d.console) {
-        return;
-    }
-    if keys.just_pressed(KeyCode::Escape) && !inventory.is_some_and(|p| p.open) {
-        next.set(Phase::Menu);
     }
 }
 
@@ -106,6 +103,34 @@ fn reset(
     }
 }
 
+/// Move the mark with the arrows or the mouse. Returns whether the marked choice was made.
+fn point(
+    keys: &ButtonInput<KeyCode>,
+    mouse: &ButtonInput<MouseButton>,
+    buttons: &Query<(&Choice, &RelativeCursorPosition)>,
+    count: usize,
+    index: &mut usize,
+    last: &mut Option<usize>,
+) -> bool {
+    let hover = buttons
+        .iter()
+        .find(|(choice, pos)| choice.0 < count && pos.cursor_over())
+        .map(|(c, _)| c.0);
+    let click = mouse.just_pressed(MouseButton::Left) && hover.is_some();
+    if (click || hover != *last)
+        && let Some(i) = hover
+    {
+        *index = i;
+    }
+    *last = hover;
+    if keys.just_pressed(KeyCode::ArrowDown) {
+        *index = (*index + 1) % count;
+    } else if keys.just_pressed(KeyCode::ArrowUp) {
+        *index = (*index + count - 1) % count;
+    }
+    click || keys.just_pressed(KeyCode::Enter)
+}
+
 fn navigate(
     (keys, mouse): (Res<ButtonInput<KeyCode>>, Res<ButtonInput<MouseButton>>),
     mut selection: ResMut<Selection>,
@@ -115,26 +140,8 @@ fn navigate(
     buttons: Query<(&Choice, &RelativeCursorPosition)>,
 ) {
     let count = selection.screen.options().len();
-    let hover = buttons
-        .iter()
-        .find(|(choice, pos)| choice.0 < count && pos.cursor_over())
-        .map(|(c, _)| c.0);
-    let click = mouse.just_pressed(MouseButton::Left) && hover.is_some();
     let s = &mut *selection;
-    if (click || hover != s.hover)
-        && let Some(i) = hover
-    {
-        s.index = i;
-    }
-    s.hover = hover;
-    if keys.just_pressed(KeyCode::ArrowDown) || keys.just_pressed(KeyCode::ArrowUp) {
-        let step = if keys.just_pressed(KeyCode::ArrowDown) {
-            1
-        } else {
-            count - 1
-        };
-        s.index = (s.index + step) % count;
-    }
+    let chosen = point(&keys, &mouse, &buttons, count, &mut s.index, &mut s.hover);
     if keys.just_pressed(KeyCode::Escape) {
         s.back();
     } else if s.screen == Screen::Join
@@ -142,7 +149,7 @@ fn navigate(
         && keys.just_pressed(KeyCode::KeyV)
     {
         s.paste_join(&mut clipboard);
-    } else if click || keys.just_pressed(KeyCode::Enter) {
+    } else if chosen {
         match (s.screen, s.index) {
             (Screen::Main, 0) => next.set(Phase::Sandbox),
             (Screen::Main, 1) => s.host(),

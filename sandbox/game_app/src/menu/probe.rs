@@ -313,3 +313,84 @@ fn multiplayer_guest_window() {
     );
     assert_eq!(app.run(), AppExit::Success);
 }
+
+#[test]
+#[ignore = "requires desktop GPU and workspace working directory"]
+fn pause_window() {
+    use bevy::render::view::screenshot::{Screenshot, save_to_disk};
+    std::env::set_current_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/../..")).unwrap();
+    let mut app = crate::build_app(false).unwrap();
+    app.insert_resource(bevy::time::TimeUpdateStrategy::ManualDuration(
+        std::time::Duration::from_secs_f64(1. / 60.),
+    ));
+    let drive = |mut frame: Local<u32>,
+                 mut window: Single<&mut Window>,
+                 mut keys: ResMut<ButtonInput<KeyCode>>,
+                 mut mouse: ResMut<ButtonInput<MouseButton>>,
+                 pause: Res<Pause>,
+                 buttons: Query<(&Choice, &bevy::ui::UiGlobalTransform)>,
+                 mut commands: Commands,
+                 mut exit: MessageWriter<AppExit>| {
+        *frame += 1;
+        let mut shot = |name: &str| {
+            commands
+                .spawn(Screenshot::primary_window())
+                .observe(save_to_disk(format!("target/pause-{name}.png")));
+        };
+        match *frame {
+            7 => keys.press(KeyCode::Enter),
+            8 => keys.release(KeyCode::Enter),
+            90 | 130 => {
+                assert!(!pause.open());
+                keys.press(KeyCode::Escape);
+            }
+            91 | 131 => keys.release(KeyCode::Escape),
+            // The cursor is released in the middle, and a click there only resumes.
+            95 => {
+                let middle = window.physical_size().as_dvec2() / 2.;
+                window
+                    .bypass_change_detection()
+                    .set_physical_cursor_position(Some(middle));
+            }
+            110 => shot("resume"),
+            115 => {
+                assert!(pause.open());
+                mouse.press(MouseButton::Left);
+            }
+            116 => mouse.release(MouseButton::Left),
+            120 => assert!(!pause.open()),
+            125 => shot("closed"),
+            135 => {
+                let (_, at) = buttons.iter().find(|(choice, _)| choice.0 == 1).unwrap();
+                let at = at.translation.as_dvec2();
+                window
+                    .bypass_change_detection()
+                    .set_physical_cursor_position(Some(at));
+            }
+            145 => shot("leave"),
+            150 => mouse.press(MouseButton::Left),
+            151 => mouse.release(MouseButton::Left),
+            170 => shot("menu"),
+            200 => {
+                exit.write(AppExit::Success);
+            }
+            _ => {}
+        }
+    };
+    app.add_systems(
+        PreUpdate,
+        drive
+            .after(bevy::input::InputSystems)
+            .before(bevy::ui::UiSystems::Focus)
+            .before(pause::control),
+    )
+    .add_systems(Last, |mut frame: Local<u32>, phase: Res<State<Phase>>| {
+        *frame += 1;
+        match *frame {
+            90..=149 => assert_eq!(*phase.get(), Phase::Sandbox),
+            160.. => assert_eq!(*phase.get(), Phase::Menu),
+            _ => {}
+        }
+    });
+    assert_eq!(app.run(), AppExit::Success);
+}

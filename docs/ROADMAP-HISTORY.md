@@ -25,6 +25,10 @@ The goal was a complete loop for two players over the internet. Each drives to t
 
 - [x] **V0.1.7a** Jig for a 1-40 second wait, reel in a hooked fish, handle it with the stick and choose whether to keep or drop it. Allow inventory drops, pickup and deletion.
 
+- [x] **V0.1.9a** Ask before Esc leaves the game, with Resume, a choice that fits solo, host or guest, and Quit Game. Requested by the owner.
+
+**V0.1.9a verification.** On Windows, 218 workspace tests, lint and the architecture, headless and feature checks passed. New tests cover resuming, a held Esc, quitting and that no key, click or steering reaches the game behind the question. Every multiplayer test now leaves through it. The new `pause_window` probe clicks Resume and Main Menu. Five other window probes passed. Play across two separate networks was not tested.
+
 - [x] **V0.1.9** Spread different villages over the wilderness, with houses to enter, a shopkeeper and local prices. Requested by the owner.
 
 **V0.1.9 verification.** On Windows, 216 workspace tests, lint and the architecture, headless and feature checks passed. New tests cover spacing, names, level ground and free plots for villages in several worlds, a walker who enters every house of a village and is stopped by the counter, one shopkeeper per village, and prices that differ between villages but not between host and guest. In a headless game over a local connection a guest sells a fish and buys a jig at local prices. The new `village_window` probe pictures two villages by day and night, the shop, a home, the map and a blizzard seen from indoors. Eight other window probes passed. Play across two separate networks was not tested.

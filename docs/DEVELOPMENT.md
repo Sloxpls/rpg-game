@@ -341,7 +341,7 @@ The window component test checks three display modes and invalid requests. For a
 
 ## Winter drive smoke test
 
-The test opens the desktop menu, clicks Host Game and Join Game (returning with Esc), then clicks Singleplayer. Check `target/menu-8.png`, `target/menu-15.png` and `target/menu-25.png` for focus, copy/paste actions and status. The headless menu tests cover keyboard navigation, returning to the menu, re-entry, Quit and connection lifecycle. The GPU test uses direct-only connectivity and does not change the desktop clipboard.
+The test opens the desktop menu, clicks Host Game and Join Game (returning with Esc), then clicks Singleplayer. Check `target/menu-8.png`, `target/menu-15.png` and `target/menu-25.png` for focus, copy/paste actions and status. The headless menu tests cover keyboard navigation, returning to the menu, re-entry, Quit and connection lifecycle. The GPU test uses direct-only connectivity and does not change the desktop clipboard. `pause_window` covers Esc during play and writes `target/pause-*.png`.
 
 Run `cargo test -p game_app --bin game_app winter_drive -- --ignored --nocapture` with a graphics adapter and desktop session. Inspect `target/winter-*.png` for the procedurally generated slopes, dismount, remount, map (frame 509), camera views and collision overlay. Run `cargo test --locked -p game_app --bin game_app wilds::` for chunk seams, habitat distribution, ice traversal, unloading and map samples. The original debug window test still uses the meadow.
 

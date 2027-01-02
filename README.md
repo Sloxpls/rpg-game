@@ -14,7 +14,7 @@ cargo run --release --locked -p game_app
 
 The first release build can take several minutes. Cargo reuses the build on later launches. Press **F1** during play to check FPS and GPU time. For quick development builds, use `cargo run -p game_app`. Compare FPS in release builds with the same scene, resolution and VSync setting.
 
-In **Winter Valley**, click **Singleplayer** or use the arrow keys and Enter. **Esc** leaves the course and returns to the menu, discarding the current run. If the debug console is open, Esc closes it first. **Quit** exits the game.
+In **Winter Valley**, click **Singleplayer** or use the arrow keys and Enter. **Esc** during play asks whether you want to leave: **Resume**, **Main Menu** or **Quit Game**. Press **Esc** again to go on playing. The game keeps running behind the question. Gear and money are saved, but you start at the camp next time. If the backpack or the debug console is open, Esc closes that first. **Quit** exits the game.
 
 ## Open the developer portal
 
@@ -37,7 +37,7 @@ Each command opens its game's mode menu. Press Esc during play to return to the 
 2. Select **Copy Invite** and send the code privately to your friend. The bearer invitation contains the host's public endpoint address and a temporary token, valid for 15 minutes.
 3. Your friend copies the code, opens **Join Game** and selects **Paste & Connect** (or Ctrl+V).
 4. Both sides show the private lobby and connected players. The host selects **Start Game** and everyone enters Winter Valley. Up to eight players (including the host) can join, including after the game starts.
-5. Everyone starts on a snowmobile. Drive, park and walk with the usual controls. You can take any free snowmobile. Every player has their own camera. Esc disconnects a guest or ends the game if pressed by the host.
+5. Everyone starts on a snowmobile. Drive, park and walk with the usual controls. You can take any free snowmobile. Every player has their own camera. **Esc** asks before it disconnects a guest or, for the host, ends the game for everyone.
 
 Iroh tries direct encrypted connectivity or uses its default public relays. No VPN installation or manual router configuration is needed by the protocol. If the relay is unavailable, the host displays a direct-only warning; remote reachability then depends on the network. The host automatically replaces the code every 15 minutes. If it expires, select **Copy Invite** again and send the new code privately. Connected players stay in the session. Walking, jumping and crouching are simulated by the host. Each snowmobile is simulated by its driver's computer, so steering responds at once. The host decides who rides which machine. A machine stays where it is when its driver leaves the game. Physics props, save synchronization, reconnect and prediction are future checkpoints. Direct local connections are verified; public-relay and cross-network availability still require verification. See [network verification](docs/DEVELOPMENT.md#network-verification).
 
