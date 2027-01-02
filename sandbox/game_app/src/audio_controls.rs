@@ -12,9 +12,10 @@ impl Plugin for AudioControlsPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<AudioSettings>()
             .init_resource::<VolumeControl>()
+            .init_resource::<MusicDrag>()
             .add_systems(OnEnter(Phase::Menu), open)
-            .add_systems(Update, adjust.run_if(in_state(Phase::Menu)))
-            .add_systems(OnExit(Phase::Menu), save);
+            .add_systems(Update, (adjust, adjust_music).chain().run_if(in_state(Phase::Menu)))
+            .add_systems(OnExit(Phase::Menu), (save, reset_music_drag));
     }
 }
 #[derive(Resource)]
@@ -40,6 +41,18 @@ struct VolumeTrack;
 struct VolumeFill;
 #[derive(Component)]
 struct VolumeLabel;
+
+#[derive(Component)]
+struct MusicTrack;
+
+#[derive(Component)]
+struct MusicFill;
+
+#[derive(Component)]
+struct MusicLabel;
+
+#[derive(Resource, Default)]
+struct MusicDrag(bool);
 fn open(mut commands: Commands) {
     commands
         .spawn((
@@ -89,6 +102,40 @@ fn open(mut commands: Commands) {
                     BackgroundColor(Color::srgb(0.55, 0.87, 1.)),
                 ));
             });
+            root.spawn((
+                MusicLabel,
+                Text::new("Music volume"),
+                TextFont {
+                    font_size: FontSize::Px(18.),
+                    ..default()
+                },
+                TextColor(Color::WHITE),
+            ));
+
+            root.spawn((
+                MusicTrack,
+                RelativeCursorPosition::default(),
+                Node {
+                    width: percent(100),
+                    height: px(32),
+                    padding: UiRect::all(px(4)),
+                    ..default()
+                },
+                BackgroundColor(Color::srgb(0.10, 0.19, 0.29)),
+            ))
+            .with_children(|track| {
+                track.spawn((
+                    MusicFill,
+                    FocusPolicy::Pass,
+                    Node {
+                        width: percent(35),
+                        height: percent(100),
+                        ..default()
+                    },
+                    BackgroundColor(Color::srgb(0.55, 0.87, 1.)),
+                ));
+            });
+
             root.spawn((
                 Text::new("Drag to adjust · hover + Left / Right"),
                 TextFont {
@@ -273,4 +320,76 @@ fn volume_slider_window() {
     );
     app.run();
     std::fs::remove_file(path).unwrap();
+}
+
+
+#[allow(clippy::too_many_arguments)]
+fn adjust_music(
+    mouse: Res<ButtonInput<MouseButton>>,
+    keys: Res<ButtonInput<KeyCode>>,
+    mut settings: ResMut<AudioSettings>,
+    mut control: ResMut<VolumeControl>,
+    mut drag: ResMut<MusicDrag>,
+    tracks: Query<&RelativeCursorPosition, With<MusicTrack>>,
+    mut fills: Query<&mut Node, With<MusicFill>>,
+    mut labels: Query<&mut Text, With<MusicLabel>>,
+) {
+    for cursor in &tracks {
+        if cursor.cursor_over()
+            && mouse.just_pressed(MouseButton::Left)
+        {
+            drag.0 = true;
+        }
+
+        let mut value = settings.music;
+
+        if drag.0
+            && mouse.pressed(MouseButton::Left)
+            && let Some(position) = cursor.normalized
+        {
+            value = (position.x + 0.5).clamp(0.0, 1.0);
+        }
+
+        let keyboard = cursor.cursor_over()
+            && (keys.just_pressed(KeyCode::ArrowLeft)
+                || keys.just_pressed(KeyCode::ArrowRight));
+
+        if keyboard {
+            value = (value
+                + if keys.just_pressed(KeyCode::ArrowRight) {
+                    0.05
+                } else {
+                    -0.05
+                })
+                .clamp(0.0, 1.0);
+        }
+
+        if value.is_finite() && value != settings.music {
+            settings.music = value;
+            control.dirty = true;
+        }
+
+        if (drag.0 && !mouse.pressed(MouseButton::Left))
+            || keyboard
+        {
+            drag.0 = false;
+            persist(&mut control, &settings);
+        }
+    }
+
+    for mut fill in &mut fills {
+        fill.width = percent(settings.music * 100.);
+    }
+
+    for mut label in &mut labels {
+        label.0 = format!(
+            "Music volume  {:.0}%{}",
+            settings.music * 100.,
+            if control.error { " - Save failed" } else { "" }
+        );
+    }
+}
+
+fn reset_music_drag(mut drag: ResMut<MusicDrag>) {
+    drag.0 = false;
 }

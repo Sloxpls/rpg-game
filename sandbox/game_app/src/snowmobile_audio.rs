@@ -17,6 +17,7 @@ const CHANNELS: [&str; 4] = [
 #[serde(default, deny_unknown_fields)]
 pub struct AudioSettings {
     pub master: f32,
+    pub music: f32,
     pub startup: f32,
     pub idle: f32,
     pub medium: f32,
@@ -27,6 +28,7 @@ impl Default for AudioSettings {
     fn default() -> Self {
         Self {
             master: 0.8,
+            music: 0.35,
             startup: 0.55,
             idle: 0.25,
             medium: 0.8,
@@ -63,6 +65,7 @@ impl AudioSettings {
     fn validate(&self) -> Result<(), String> {
         for (name, value) in [
             ("master", self.master),
+            ("music", self.music),
             ("startup", self.startup),
             ("idle", self.idle),
             ("medium", self.medium),

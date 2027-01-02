@@ -1,3 +1,4 @@
+mod menu_music;
 mod audio_controls;
 mod cursor;
 #[cfg(feature = "debug-tools")]
@@ -53,7 +54,7 @@ fn build_app(visible: bool) -> Result<App, String> {
     let mut app = build_area(visible, settings, "assets", "wilderness")?;
     app.insert_resource(gear::items::Catalog::load("content/items.ron")?)
         .insert_resource(gear::upkeep::Tuning::load("config/upkeep.ron")?)
-        .add_plugins((menu::MenuPlugin, gear::GearPlugin));
+        .add_plugins((menu::MenuPlugin, gear::GearPlugin, menu_music::MenuMusicPlugin));
     Ok(app)
 }
 
