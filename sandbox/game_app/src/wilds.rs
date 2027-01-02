@@ -23,6 +23,7 @@ use std::collections::{HashMap, HashSet};
 pub struct WildsPlugin;
 impl Plugin for WildsPlugin {
     fn build(&self, app: &mut App) {
+        wildlife::install(app);
         sky::install(app);
         snowfall::install(app);
         app.add_systems(
@@ -574,3 +575,5 @@ fn machines_cross_forest_rocks_and_hills_without_sinking_or_flying_off() {
     // Trees and rocks damage a machine. Bumps and jumps on the way do not.
     assert!((1..40).contains(&knocks), "{knocks}");
 }
+
+mod wildlife;
