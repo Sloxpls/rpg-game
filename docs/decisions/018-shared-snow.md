@@ -33,6 +33,6 @@ A generated 10 km drive gave 435 kB on disk. Saving took 0.10 s on the other thr
 ## Consequences
 
 - After a crash up to 30 seconds of tracks can be missing.
-- Nothing fills tracks yet. Snowfall can do that later, but then the order of changes matters and the host has to decide it.
+- The merge rules apply between blizzard resets. See [decision 022](022-winter-valley-weather.md#blizzard-track-resets) for reset ordering.
 - A guest whose jump is refused by the host keeps the strokes it made there on its own screen until it rejoins.
 - People on foot still walk at the height of the untouched snow.

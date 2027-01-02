@@ -1,8 +1,10 @@
 //! Snow that machines have pressed down. One fine grid per terrain quad, created on first use.
 //! The physics and the visible surface read the same grid.
-//! Strokes and quads merge to the same result in any order and any number of times, so players
-//! can exchange them freely. See decision 018.
-use super::land::{ICE, STEP, height, loose_snow};
+//! Strokes and quads merge in any order between blizzard resets. See decision 018.
+use super::{
+    land::{ICE, STEP, height, loose_snow},
+    weather::Weather,
+};
 use bevy::prelude::*;
 use game_core::ExternalMotion;
 use game_physics::{Vehicle, VehicleState};
@@ -140,6 +142,7 @@ impl Stroke {
 #[derive(Default)]
 pub struct Field {
     seed: u32,
+    generation: u64,
     /// None marks a quad with lake ice, which keeps its surface.
     tiles: HashMap<IVec2, Option<Box<Tile>>>,
     changed: HashSet<IVec2>,
@@ -162,6 +165,22 @@ impl Field {
 
     pub fn seed(&self) -> u32 {
         self.seed
+    }
+
+    pub fn generation(&self) -> u64 {
+        self.generation
+    }
+
+    pub fn reset(&mut self, generation: u64) {
+        self.generation = generation;
+        // Include the neighbours opened for shared edge nodes so their meshes are rebuilt too.
+        self.changed.extend(
+            self.tiles
+                .drain()
+                .filter_map(|(quad, tile)| tile.map(|_| quad)),
+        );
+        self.drawn.clear();
+        self.unsaved = true;
     }
 
     fn open(&mut self, tile: IVec2) -> bool {
@@ -371,6 +390,7 @@ impl Trails {
 
 #[derive(Component, Default)]
 pub struct Wake {
+    generation: u64,
     /// Where each runner last pressed, and how deep.
     last: Vec<Option<(Vec2, f32)>>,
     /// Strokes the machine still stands on.
@@ -387,15 +407,32 @@ type Machine<'a> = (
 );
 
 /// Press the snow under every machine this computer simulates. Others send theirs.
-pub fn mark(mut commands: Commands, trails: Option<Res<Trails>>, mut machines: Query<Machine>) {
+pub fn mark(
+    mut commands: Commands,
+    trails: Option<Res<Trails>>,
+    weather: Option<Res<Weather>>,
+    mut machines: Query<Machine>,
+) {
     let Some(trails) = trails else { return };
+    if weather.is_some_and(|weather| weather.fills_tracks()) {
+        return;
+    }
+    let (seed, generation) = {
+        let field = trails.read();
+        (field.seed(), field.generation())
+    };
     for (entity, pose, vehicle, state, external, wake) in &mut machines {
         let Some(mut wake) = wake else {
             commands.entity(entity).insert(Wake::default());
             continue;
         };
         let wake = &mut *wake;
-        let seed = trails.read().seed;
+        if wake.generation != generation {
+            *wake = Wake {
+                generation,
+                ..default()
+            };
+        }
         if external {
             wake.last.clear();
         }

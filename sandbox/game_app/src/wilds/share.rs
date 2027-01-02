@@ -35,6 +35,8 @@ const RECENT: usize = 1000;
 const STROKES: u8 = 1;
 const QUADS: u8 = 2;
 const HEAD: usize = 5;
+const RESET: u8 = 5;
+const GENERATION_BYTES: usize = size_of::<u64>();
 
 const CLOCK: u8 = 3;
 const WEATHER: u8 = 4;
@@ -48,12 +50,14 @@ struct Feed {
     quads: Vec<IVec2>,
     clock_update: Option<(u64, Duration)>,
     weather_revision: Option<u64>,
+    snow_generation: u64,
 }
 
 #[derive(Resource, Default)]
 pub struct Exchange {
     clock: f32,
     now: f32,
+    blizzard: bool,
     /// The host's list of guests.
     feeds: Vec<Feed>,
     /// Strokes from others, waiting for the machine to arrive in the picture.
@@ -107,6 +111,7 @@ impl Feed {
             quads,
             clock_update: None,
             weather_revision: None,
+            snow_generation: 0,
         }
     }
 
@@ -130,6 +135,18 @@ impl Feed {
                 self.weather_revision = Some(weather.revision);
             }
         }
+    }
+
+    fn send_reset(&mut self, session: &NetworkSession, seed: u32, generation: u64) -> bool {
+        if self.snow_generation != generation {
+            let mut message = head(RESET, seed);
+            message.extend(generation.to_le_bytes());
+            if !session.send_message(self.id, message) {
+                return false;
+            }
+            self.snow_generation = generation;
+        }
+        true
     }
 
     fn send(&mut self, field: &Field, session: &NetworkSession) {
@@ -163,6 +180,21 @@ impl Feed {
 }
 
 impl Exchange {
+    fn reset_in_blizzard(&mut self, trails: &Trails, weather: &Weather) {
+        let starting = weather.fills_tracks() && !self.blizzard;
+        self.blizzard = weather.fills_tracks();
+        if starting {
+            let mut field = trails.write();
+            let generation = field.generation() + 1;
+            field.reset(generation);
+            self.arrivals.clear();
+            for feed in &mut self.feeds {
+                feed.strokes.clear();
+                feed.quads.clear();
+            }
+        }
+    }
+
     /// Collect what the guests pressed and give everyone what they miss.
     fn host(
         &mut self,
@@ -188,12 +220,21 @@ impl Exchange {
         for feed in &mut self.feeds {
             feed.strokes.extend(&own);
         }
-        let seed = trails.read().seed();
-        for (id, command) in commands {
+        let (seed, generation) = {
+            let field = trails.read();
+            (field.seed(), field.generation())
+        };
+        for (id, command) in commands.into_iter().filter(|_| !self.blizzard) {
             let Some((_, at)) = players.iter().find(|(player, _)| *player == id) else {
                 continue;
             };
-            let Some(mut strokes) = Stroke::read_all(&command) else {
+            let Some((sent, body)) = command.split_first_chunk::<GENERATION_BYTES>() else {
+                continue;
+            };
+            if u64::from_le_bytes(*sent) != generation {
+                continue;
+            }
+            let Some(mut strokes) = Stroke::read_all(body) else {
                 continue;
             };
             strokes.retain(|stroke| stroke.end().distance(*at) < REACH && stroke.possible(seed));
@@ -204,12 +245,13 @@ impl Exchange {
         }
         for feed in &mut self.feeds {
             feed.send_clock(session, clock, now);
+            // The ordered stream must carry the reset before weather and snow for the new field.
+            if !feed.send_reset(session, seed, generation) {
+                continue;
+            }
             feed.send_weather(session, weather, now);
-        }
-        if send {
-            let field = trails.read();
-            for feed in &mut self.feeds {
-                feed.send(&field, session);
+            if send {
+                feed.send(&trails.read(), session);
             }
         }
     }
@@ -221,18 +263,6 @@ impl Exchange {
         send: bool,
         (clock, weather, now): (&mut SkyClock, &mut Weather, Duration),
     ) {
-        self.outgoing.extend(trails.write().take_drawn());
-        while send && !self.outgoing.is_empty() {
-            let count = self.outgoing.len().min((MAX_COMMAND - 1) / Stroke::BYTES);
-            let mut command = vec![SNOW];
-            for stroke in &self.outgoing[..count] {
-                stroke.write(&mut command);
-            }
-            if !session.send_command(command) {
-                break;
-            }
-            self.outgoing.drain(..count);
-        }
         // Unread messages wait in the network queue, which slows the host down.
         if self.inbox.is_empty() {
             for message in session.take_messages() {
@@ -258,12 +288,40 @@ impl Exchange {
                     self.arrivals.push_back((self.now + DELAY, strokes));
                 }),
                 QUADS => unpack_quads(&mut trails.write(), body).ok(),
+                RESET => body.try_into().ok().map(|bytes| {
+                    let mut field = trails.write();
+                    let generation = u64::from_le_bytes(bytes);
+                    if generation > field.generation() {
+                        field.reset(generation);
+                        self.arrivals.clear();
+                        self.outgoing.clear();
+                    }
+                }),
                 _ => None,
             };
             if understood.is_none() {
                 warn!("Ignoring damaged snow from the host");
             }
             self.inbox.pop_front();
+        }
+        let mut field = trails.write();
+        self.outgoing.extend(field.take_drawn());
+        let generation = field.generation();
+        drop(field);
+        while send && !weather.fills_tracks() && !self.outgoing.is_empty() {
+            let count = self
+                .outgoing
+                .len()
+                .min((MAX_COMMAND - 1 - GENERATION_BYTES) / Stroke::BYTES);
+            let mut command = vec![SNOW];
+            command.extend(generation.to_le_bytes());
+            for stroke in &self.outgoing[..count] {
+                stroke.write(&mut command);
+            }
+            if !session.send_command(command) {
+                break;
+            }
+            self.outgoing.drain(..count);
         }
     }
 }
@@ -278,6 +336,9 @@ pub fn exchange(
     players: Query<(&SessionPlayer, &Transform)>,
 ) {
     let Some(trails) = trails else { return };
+    if mode.as_ref().is_none_or(|mode| mode.authoritative) {
+        exchange.reset_in_blizzard(&trails, &weather);
+    }
     let session = selection.as_ref().and_then(|menu| menu.session.as_ref());
     let (Some(mode), Some(session)) = (mode, session) else {
         // Nobody to tell in singleplayer.

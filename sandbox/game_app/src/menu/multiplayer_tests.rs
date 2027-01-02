@@ -962,8 +962,33 @@ fn pressed_snow_is_shared_reaches_late_guests_and_survives_a_restart() {
     tap(&mut h, KeyCode::Enter);
     assert!(h.world().resource::<Selection>().session.is_none());
 
-    let (h, g) = connect_pair(open("server"), open("client"));
+    let (mut h, mut g) = connect_pair(open("server"), open("client"));
     assert_eq!(pressed_snow(&h), snow);
+    until(&mut h, &mut g, |h, g| pressed_snow(h) == pressed_snow(g));
+    #[cfg(feature = "debug-tools")]
+    {
+        use crate::wilds::weather::{self, Kind};
+
+        assert!(weather::request(h.world_mut(), Kind::Blizzard).unwrap());
+        // Change back before the guest reads the blizzard. The reset still has to arrive.
+        h.update();
+        assert!(pressed_snow(&h).is_empty());
+        assert!(!pressed_snow(&g).is_empty());
+        assert!(weather::request(h.world_mut(), Kind::Clear).unwrap());
+        until(&mut h, &mut g, |h, g| {
+            pressed_snow(h).is_empty()
+                && pressed_snow(g).is_empty()
+                && weather::current(g.world()).0 == Kind::Clear
+        });
+        for _ in 0..15 {
+            tick(&mut h, &mut g);
+        }
+        assert!(pressed_snow(&h).is_empty() && pressed_snow(&g).is_empty());
+        leave(&mut h);
+        drop((h, g));
+        (h, g) = connect_pair(open("server"), open("client"));
+        assert!(pressed_snow(&h).is_empty());
+    }
     drop((h, g));
     for guest in ["client", "late"] {
         assert!(!dir.join(guest).exists());

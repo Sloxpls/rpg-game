@@ -8,6 +8,8 @@ What to do next. Finished work is in the [history](ROADMAP-HISTORY.md) and open 
 
 - [ ] **V0.1.11** Ride the red X snowmobile routes from the first village and onward. Check that the marks are easy to follow both ways and that the bends, slopes and clearings are rideable. See [decision 026](decisions/026-snowmobile-routes.md).
 
+- [ ] **10.25** Verify the blizzard trail reset in a two-player desktop session. Drive through deep snow, switch to Blizzard and compare the restored ground on the host and guest, including a guest who joins during the storm. Automated driving, local network and save/reopen checks cover the reset.
+
 [Version 0.1](ROADMAP-HISTORY.md#version-01) of Winter Valley is verified locally. Nobody has yet played the whole loop by hand between two separate networks. The next gameplay step requires owner approval.
 
 - [ ] **V0.1.4h** Spitfire audio: synchronize startup and idle, clean up on dismount, process seamless engine loops and expose persistent audio gains. See [audio verification](SPITFIRE_AUDIO.md).

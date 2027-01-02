@@ -276,7 +276,7 @@ fn carve(
         let Ok((_, mut land)) = lands.get_mut(id) else {
             continue;
         };
-        if let Some(&near) = land.near.get(&quad) {
+        if let Some(&near) = land.near.get(&quad).filter(|_| field.touched(quad)) {
             let mesh = Mesh3d(meshes.add(land.quad(quad, &field)));
             commands.entity(near).insert(mesh);
         } else {
@@ -443,19 +443,21 @@ fn a_machine_leaves_a_rut_that_is_seen_and_felt() {
     let mut app = App::new();
     app.add_plugins((
         MinimalPlugins,
+        bevy::state::app::StatesPlugin,
         TransformPlugin,
         game_physics::SimulationPlugin,
         game_physics::VehiclePlugin,
+        WildsPlugin,
     ))
-    .init_resource::<Stream>()
+    .insert_state(Phase::Sandbox)
+    .init_resource::<ButtonInput<KeyCode>>()
     .init_resource::<Assets<Mesh>>()
+    .init_resource::<Assets<Image>>()
+    .init_resource::<Assets<StandardMaterial>>()
     .insert_resource(Time::<Fixed>::from_hz(60.))
     .insert_resource(bevy::time::TimeUpdateStrategy::ManualDuration(
         std::time::Duration::from_secs_f64(1. / 60.),
-    ))
-    .add_systems(PreUpdate, stream)
-    .add_systems(FixedUpdate, trail::mark.after(game_physics::DriveVehicles))
-    .add_systems(Update, carve);
+    ));
     app.finish();
     app.cleanup();
     let seed = DEFAULT_SEED;
@@ -525,6 +527,25 @@ fn a_machine_leaves_a_rut_that_is_seen_and_felt() {
             .any(|land| land.near.contains_key(&(track / 3.).floor().as_ivec2()));
         assert_eq!(near, expected);
     }
+    weather::accept(app.world_mut(), &[weather::Kind::Blizzard as u8]);
+    app.update();
+    assert_eq!(felt(&app, track), 0.);
+    assert!(pressed_snow(&app).is_empty());
+    assert!(
+        app.world_mut()
+            .query::<&chunk::Land>()
+            .iter(app.world())
+            .all(|land| land.near.is_empty())
+    );
+    *app.world_mut().get_mut::<Transform>(machine).unwrap() = pose;
+    *app.world_mut().get_mut::<VehicleState>(machine).unwrap() = default();
+    let (_, storm_end) = drive(&mut app, 120);
+    assert!(start.distance(storm_end.translation.xz()) > 10.);
+    assert!(pressed_snow(&app).is_empty());
+
+    weather::accept(app.world_mut(), &[weather::Kind::Clear as u8]);
+    drive(&mut app, 60);
+    assert!(!pressed_snow(&app).is_empty());
 }
 
 #[test]

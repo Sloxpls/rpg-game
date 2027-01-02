@@ -68,12 +68,12 @@ fn parse(raw: &[u8], seed: u32) -> Result<Field, Reject> {
 }
 
 fn store(trails: &Trails, file: &SaveFile) -> io::Result<()> {
-    // Changes made from here on belong to the next save, even if this one includes some.
-    trails.write().set_unsaved(false);
     let write = || -> io::Result<()> {
-        let (seed, quads) = {
-            let field = trails.read();
-            (field.seed(), field.pressed())
+        let (seed, generation, quads) = {
+            let mut field = trails.write();
+            // Changes made from here on belong to the next save.
+            field.set_unsaved(false);
+            (field.seed(), field.generation(), field.pressed())
         };
         let mut data = ZlibEncoder::new(HEADER.to_vec(), Compression::fast());
         data.write_all(&seed.to_le_bytes())?;
@@ -81,16 +81,28 @@ fn store(trails: &Trails, file: &SaveFile) -> io::Result<()> {
         for batch in quads.chunks(BATCH) {
             let cells: Vec<_> = {
                 let field = trails.read();
+                if field.generation() != generation {
+                    // A reset discarded this snapshot and marked the new field for saving.
+                    return Ok(());
+                }
                 batch
                     .iter()
-                    .map(|&quad| *field.cells(quad).expect("quads are never removed"))
+                    .map(|&quad| {
+                        *field
+                            .cells(quad)
+                            .expect("quads survive within a generation")
+                    })
                     .collect()
             };
             for (&quad, cells) in batch.iter().zip(&cells) {
                 write_quad(&mut data, quad, cells)?;
             }
         }
-        file.write(&data.finish()?)
+        let data = data.finish()?;
+        if trails.read().generation() != generation {
+            return Ok(());
+        }
+        file.write(&data)
     };
     write().inspect_err(|_| trails.write().set_unsaved(true))
 }

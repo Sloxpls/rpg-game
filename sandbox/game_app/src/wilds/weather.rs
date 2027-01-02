@@ -79,6 +79,10 @@ pub(super) fn advance(
 }
 
 impl Weather {
+    pub(super) fn fills_tracks(&self) -> bool {
+        self.target == Kind::Blizzard
+    }
+
     fn new(now: Duration, networked: bool, seed: u64) -> Self {
         Self {
             networked,
